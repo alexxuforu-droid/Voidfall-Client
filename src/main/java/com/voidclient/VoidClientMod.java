@@ -1,0 +1,263 @@
+package com.voidclient;
+
+import com.voidclient.ai.AIDecisionEngine;
+import com.voidclient.ai.GoalPlanner;
+import com.voidclient.ai.ResourceTracker;
+import com.voidclient.ai.EfficiencyAnalyzer;
+import com.voidclient.ai.PatternLearner;
+import com.voidclient.ai.WorldUnderstanding;
+import com.voidclient.ai.ScheduleSystem;
+import com.voidclient.ai.PipelineSystem;
+import com.voidclient.ai.ErrorRecovery;
+import com.voidclient.ai.ModuleStateMachine;
+import com.voidclient.command.VoidCommand;
+import com.voidclient.config.VoidConfig;
+import com.voidclient.module.ModuleManager;
+import com.voidclient.safety.SafetySystem;
+import com.voidclient.safety.FallClutch;
+import com.voidclient.safety.ConnectionWatch;
+import com.voidclient.safety.AntiStuck;
+import com.voidclient.core.AlertSystem;
+import com.voidclient.core.MacroSystem;
+import com.voidclient.core.AutomationEngine;
+import com.voidclient.core.HumanLikeMovement;
+import com.voidclient.core.HotkeyManager;
+import com.voidclient.core.TaskChainEngine;
+import com.voidclient.core.ConditionalTriggerEngine;
+import com.voidclient.core.PathFinder;
+import com.voidclient.core.PlayerController;
+import com.voidclient.core.ToolManager;
+import com.voidclient.stats.Statistics;
+import com.voidclient.notification.NotificationManager;
+import com.voidclient.preset.PresetManager;
+import com.voidclient.ui.VoidUI;
+import com.voidclient.ui.HudOverlay;
+import com.voidclient.visual.ESPModule;
+import com.voidclient.visual.render.ESPRenderer;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class VoidClientMod implements ClientModInitializer {
+    public static final String MOD_ID = "voidclient";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    
+    private static VoidClientMod INSTANCE;
+    
+    private KeyBinding openUIKey;
+    private KeyBinding quickStartKey;
+    private KeyBinding emergencyStopKey;
+    private KeyBinding pauseKey;
+    private KeyBinding toggleHudKey;
+    
+    private VoidConfig config;
+    private ModuleManager moduleManager;
+    private SafetySystem safetySystem;
+    private AutomationEngine automationEngine;
+    
+    private boolean enabled = true;
+    private long startTime;
+    
+    @Override
+    public void onInitializeClient() {
+        INSTANCE = this;
+        startTime = System.currentTimeMillis();
+        LOGGER.info("Initializing Void Client v4.0.0...");
+        // Brutal genocide: wrap every init in try-catch so one failing system doesn't crash whole mod (Knot error recovery)
+        try { config = VoidConfig.load(); } catch (Exception e) { LOGGER.error("Config load failed, using defaults", e); config = VoidConfig.getInstance(); }
+        try { safetySystem = new SafetySystem(); } catch (Exception e) { LOGGER.error("SafetySystem init failed", e); safetySystem = null; }
+        try { moduleManager = ModuleManager.getInstance(); } catch (Exception e) { LOGGER.error("ModuleManager failed", e); moduleManager = null; }
+        try { automationEngine = AutomationEngine.getInstance(); } catch (Exception e) { LOGGER.error("AutomationEngine failed", e); }
+        // Other systems — each guarded
+        try { Statistics.getInstance(); } catch (Exception e) { LOGGER.error("Statistics failed", e); }
+        try { PresetManager.getInstance(); } catch (Exception e) { LOGGER.error("PresetManager failed", e); }
+        try { NotificationManager.getInstance(); } catch (Exception e) { LOGGER.error("NotificationManager failed", e); }
+        try { HudOverlay.getInstance(); } catch (Exception e) { LOGGER.error("HudOverlay failed", e); }
+        try { ToolManager.getInstance(); } catch (Exception e) { LOGGER.error("ToolManager failed", e); }
+        try { HumanLikeMovement.getInstance(); } catch (Exception e) { LOGGER.error("HumanLikeMovement failed", e); }
+        try { FallClutch.getInstance(); } catch (Exception e) { LOGGER.error("FallClutch failed", e); }
+        try { AlertSystem.getInstance(); } catch (Exception e) { LOGGER.error("AlertSystem failed", e); }
+        try { MacroSystem.getInstance(); } catch (Exception e) { LOGGER.error("MacroSystem failed", e); }
+        try { HotkeyManager.getInstance().loadFromConfig(); } catch (Exception e) { LOGGER.error("HotkeyManager failed", e); }
+        try { HudOverlay.getInstance().loadPositions(); } catch (Exception e) { LOGGER.error("HudOverlay loadPositions failed", e); }
+        // Phase 3: AI Systems — each guarded, start() last
+        try { AIDecisionEngine.getInstance().start(); } catch (Exception e) { LOGGER.error("AIDecisionEngine failed", e); }
+        try { GoalPlanner.getInstance(); } catch (Exception e) { LOGGER.error("GoalPlanner failed", e); }
+        try { ResourceTracker.getInstance(); } catch (Exception e) { LOGGER.error("ResourceTracker failed", e); }
+        try { EfficiencyAnalyzer.getInstance(); } catch (Exception e) { LOGGER.error("EfficiencyAnalyzer failed", e); }
+        try { PatternLearner.getInstance(); } catch (Exception e) { LOGGER.error("PatternLearner failed", e); }
+        try { WorldUnderstanding.getInstance(); } catch (Exception e) { LOGGER.error("WorldUnderstanding failed", e); }
+        try { ScheduleSystem.getInstance(); } catch (Exception e) { LOGGER.error("ScheduleSystem failed", e); }
+        try { PipelineSystem.getInstance(); } catch (Exception e) { LOGGER.error("PipelineSystem failed", e); }
+        try { ErrorRecovery.getInstance(); } catch (Exception e) { LOGGER.error("ErrorRecovery failed", e); }
+        try { ModuleStateMachine.getInstance(); } catch (Exception e) { LOGGER.error("ModuleStateMachine failed", e); }
+        try { PipelineSystem.getInstance().createMiningPipeline(); } catch (Exception e) { LOGGER.error("Mining pipeline failed", e); }
+        try { PipelineSystem.getInstance().createFarmingPipeline(); } catch (Exception e) { LOGGER.error("Farming pipeline failed", e); }
+        try { registerKeybinds(); } catch (Exception e) { LOGGER.error("Keybinds failed", e); }
+        try { registerEvents(); } catch (Exception e) { LOGGER.error("Events failed", e); }
+        try { registerCommands(); } catch (Exception e) { LOGGER.error("Commands failed", e); }
+        try { ConnectionWatch.register(); } catch (Exception e) { LOGGER.error("ConnectionWatch failed", e); }
+        try { registerShutdownHook(); } catch (Exception e) { LOGGER.error("ShutdownHook failed", e); }
+        LOGGER.info("Void Client v4.0.0 initialized! " + (moduleManager != null ? moduleManager.getModules().size() : 0) + " modules registered");
+    }
+    
+    private void registerKeybinds() {
+        openUIKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.openui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "category.voidclient"));
+        quickStartKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.quickstart", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.voidclient"));
+        emergencyStopKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.emergencystop", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, "category.voidclient"));
+        pauseKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.pause", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P, "category.voidclient"));
+        toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.togglehud", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, "category.voidclient"));
+    }
+    
+    private void registerEvents() {
+        // World render hook — this is what actually draws ESP boxes/tracers in the world.
+        // Without this, ESPRenderer.render() is never called (Sprint 1 fix).
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (client.player == null || client.world == null) return;
+
+            ESPModule esp = (ESPModule) moduleManager.getModule("ESP");
+            if (esp == null || !esp.isEnabled()) return;
+
+            ESPRenderer.getInstance().render(
+                null, // DrawContext is HUD-only; world overlays don't use it
+                context.matrixStack(),
+                context.consumers(),
+                context.camera(),
+                context.tickCounter().getTickDelta(false)
+            );
+        });
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player == null || client.world == null) return;
+
+            // ESP renderer animation timer
+            ESPRenderer.getInstance().tick();
+
+            // Keybinds
+            while (openUIKey.wasPressed()) toggleUI();
+            while (quickStartKey.wasPressed()) toggleQuickStart();
+            while (emergencyStopKey.wasPressed()) emergencyStop();
+            while (pauseKey.wasPressed()) togglePause();
+            while (toggleHudKey.wasPressed()) HudOverlay.getInstance().toggle();
+            
+            // Per-module hotkeys (Phase 1.3)
+            HotkeyManager.getInstance().tick(client);
+            
+            // Tick all core systems in correct order (each system ticks ONCE)
+            safetySystem.tick();
+            PlayerController.getInstance().tick();
+            PathFinder.getInstance().tick();
+            moduleManager.tick();
+            // AutomationEngine.tick() handles HumanLikeMovement, ToolManager, TaskScheduler, Notifications internally
+            automationEngine.tick();
+            // New systems
+            FallClutch.getInstance().tick();
+            MacroSystem.getInstance().tick();
+            
+            // Phase 2: Task chaining
+            TaskChainEngine.getInstance().tick();
+            
+            // Phase 2: Conditional triggers
+            ConditionalTriggerEngine.getInstance().tick();
+            
+            // Phase 3: AI Systems
+            AIDecisionEngine.getInstance().tick();
+            GoalPlanner.getInstance();
+            ResourceTracker.getInstance().update();
+            EfficiencyAnalyzer.getInstance().analyze();
+            PatternLearner.getInstance().update();
+            WorldUnderstanding.getInstance().tick();
+            ScheduleSystem.getInstance();
+            PipelineSystem.getInstance();
+            ErrorRecovery.getInstance();
+            ModuleStateMachine.getInstance();
+            
+            // Phase 1.1/1.5 safety systems
+            ConnectionWatch.tick(client);
+            AntiStuck.getInstance().tick(client);
+            
+            // Save stats periodically
+            if (System.currentTimeMillis() - lastStatSave > 300000) { // 5 minutes
+                Statistics.getInstance().save();
+                lastStatSave = System.currentTimeMillis();
+            }
+        });
+    }
+    
+    private void registerCommands() {
+        VoidCommand.register();
+        LOGGER.info("Void Client commands registered");
+    }
+    
+    private void registerShutdownHook() {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            LOGGER.info("Void Client shutting down, saving statistics...");
+            Statistics.getInstance().save();
+            config.save();
+            ResourceTracker.getInstance().save();
+            ScheduleSystem.getInstance().shutdown();
+            AIDecisionEngine.getInstance().stop();
+        }));
+    }
+    
+    private long lastStatSave = System.currentTimeMillis();
+    
+    public void toggleUI() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.currentScreen instanceof VoidUI) {
+            client.setScreen(null);
+        } else {
+            client.setScreen(new VoidUI());
+        }
+    }
+    
+    public void toggleQuickStart() {
+        var modules = moduleManager.getModules();
+        boolean anyEnabled = modules.stream().anyMatch(m -> m.isEnabled());
+        
+        if (anyEnabled) {
+            moduleManager.stopAll();
+            NotificationManager.getInstance().info("All modules stopped");
+        } else if (!modules.isEmpty()) {
+            modules.get(0).enable();
+            NotificationManager.getInstance().success("Started: " + modules.get(0).getName());
+        }
+    }
+    
+    public void emergencyStop() {
+        moduleManager.stopAll();
+        automationEngine.stopAllTasks();
+        HumanLikeMovement.getInstance().stop();
+        PathFinder.getInstance().stopPathing();
+        NotificationManager.getInstance().error("EMERGENCY STOP!");
+    }
+    
+    public void togglePause() {
+        boolean anyRunning = moduleManager.getModules().stream().anyMatch(m -> m.isEnabled() && !m.isPaused());
+        if (anyRunning) {
+            moduleManager.pauseAll();
+            NotificationManager.getInstance().warning("All modules paused");
+        } else {
+            moduleManager.resumeAll();
+            NotificationManager.getInstance().success("All modules resumed");
+        }
+    }
+    
+    public static VoidClientMod getInstance() { return INSTANCE; }
+    public VoidConfig getConfig() { return config; }
+    public ModuleManager getModuleManager() { return moduleManager; }
+    public SafetySystem getSafetySystem() { return safetySystem; }
+    public AutomationEngine getAutomationEngine() { return automationEngine; }
+    public long getUptime() { return System.currentTimeMillis() - startTime; }
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+}

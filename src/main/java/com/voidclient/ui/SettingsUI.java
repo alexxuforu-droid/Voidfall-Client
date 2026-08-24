@@ -1,0 +1,399 @@
+package com.voidclient.ui;
+
+import com.voidclient.VoidClientMod;
+import com.voidclient.config.VoidConfig;
+import com.voidclient.ui.render.VoidRender;
+import com.voidclient.ui.sound.SoundManager;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.text.Text;
+
+public class SettingsUI extends Screen {
+    
+    private VoidConfig config;
+    private int selectedTab = 0;
+    private int savedMouseX, savedMouseY;
+    // Sprint 6 polish
+    private String searchQuery = "";
+    private boolean searchFocused = false;
+    private long tooltipHoverStart = 0;
+    private String tooltipText = null;
+    private int tooltipX, tooltipY;
+    private boolean sliderDragging = false;
+    private int sliderDragTab = -1;
+    private int keyboardFocus = 0; // for arrow nav
+    private long lastSearchTime = 0;
+    
+    public SettingsUI() {
+        super(Text.of("Settings"));
+        config = VoidConfig.getInstance();
+    }
+    
+    @Override
+    protected void init() {
+        super.init();
+    }
+    
+    @Override
+    public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
+        savedMouseX = mouseX;
+        savedMouseY = mouseY;
+        
+        VoidRender.updateAnimTime(delta * 0.05f);
+        
+        VoidRender.drawGradient(context, 0, 0, this.width, this.height,
+            VoidRender.COLOR_PRIMARY, VoidRender.COLOR_BACKGROUND);
+        
+        int overlayAlpha = (int) (200 * VoidRender.getCurrent().backgroundOpacity);
+        context.fill(0, 0, this.width, this.height, (overlayAlpha << 24));
+        
+        int centerX = this.width / 2;
+        
+        VoidRender.drawCenteredGlowText(context, "SETTINGS", centerX, 20,
+            VoidRender.COLOR_ACCENT, VoidRender.glowPulse());
+
+        // Sprint 6: Search bar (filters settings by label/description, highlight yellow)
+        int searchW = 200, searchH = 20;
+        int searchX = centerX - searchW/2;
+        int searchY = 32;
+        boolean searchHover = mouseX >= searchX && mouseX <= searchX+searchW && mouseY >= searchY && mouseY <= searchY+searchH;
+        int searchBg = searchFocused ? VoidRender.withAlpha(VoidRender.COLOR_ACCENT, 40) : (searchHover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE);
+        VoidRender.drawRoundedRectWithBorder(context, searchX, searchY, searchW, searchH, 6, searchBg, searchFocused ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_BORDER);
+        String searchDisplay = searchQuery.isEmpty() ? "§7Search settings..." : searchQuery + (searchFocused && (System.currentTimeMillis()/500)%2==0 ? "§f_" : "");
+        context.drawTextWithShadow(this.textRenderer, searchDisplay, searchX+8, searchY+6, 0xFFFFFFFF);
+        // Clear button
+        if (!searchQuery.isEmpty() && mouseX >= searchX+searchW-18 && mouseX <= searchX+searchW-4 && mouseY >= searchY+4 && mouseY <= searchY+16) {
+            context.drawTextWithShadow(this.textRenderer, "§7✕", searchX+searchW-14, searchY+6, 0xFFFFFFFF);
+        }
+
+        String[] tabs = {"General", "Controls", "Safety", "Automation"};
+        int tabWidth = 80;
+        int tabSpacing = 5;
+        int tabsTotalWidth = tabs.length * tabWidth + (tabs.length - 1) * tabSpacing;
+        int tabsStartX = centerX - tabsTotalWidth / 2;
+        
+        for (int i = 0; i < tabs.length; i++) {
+            int tx = tabsStartX + i * (tabWidth + tabSpacing);
+            boolean selected = i == selectedTab;
+            boolean hover = mouseX >= tx && mouseX <= tx + tabWidth && mouseY >= 50 && mouseY <= 72;
+            renderTab(context, tx, 50, tabWidth, tabs[i], selected, hover);
+        }
+        
+        int contentY = 85;
+        int contentWidth = this.width - 60;
+        int contentX = 30;
+        
+        VoidRender.drawRoundedRectWithBorder(context, contentX, contentY, contentWidth, this.height - 140, 8,
+            VoidRender.COLOR_SURFACE, VoidRender.COLOR_BORDER);
+        
+        int y = contentY + 15;
+        int cx = contentX + 15;
+        
+        switch (selectedTab) {
+            case 0 -> {
+                context.drawTextWithShadow(this.textRenderer, Text.of("§l§5General Settings"), cx, y, VoidRender.COLOR_TEXT);
+                y += 25;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fTheme"), cx, y, VoidRender.COLOR_TEXT);
+                VoidRender.drawDropdown(context, cx, y + 15, 200, 22, "Void Dark", false);
+                y += 50;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fGUI Scale"), cx, y, VoidRender.COLOR_TEXT);
+                VoidRender.drawSlider(context, cx, y + 15, 200, 20, 0.5f, VoidRender.COLOR_BORDER, VoidRender.COLOR_ACCENT);
+                y += 50;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fShow Notifications"), cx, y, VoidRender.COLOR_TEXT);
+                VoidRender.drawToggle(context, cx + 250, y + 5, true, 1);
+                y += 30;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fShow HUD"), cx, y, VoidRender.COLOR_TEXT);
+                VoidRender.drawToggle(context, cx + 250, y + 5, true, 1);
+                y += 40;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§l§5Theme Colors"), cx, y, VoidRender.COLOR_TEXT);
+                y += 20;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fPrimary Color"), cx, y, VoidRender.COLOR_TEXT);
+                VoidRender.drawRoundedRect(context, cx + 250, y, 20, 20, 4, VoidRender.COLOR_PRIMARY);
+                y += 30;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fAccent Color"), cx, y, VoidRender.COLOR_TEXT);
+                VoidRender.drawRoundedRect(context, cx + 250, y, 20, 20, 4, VoidRender.COLOR_ACCENT);
+            }
+            case 1 -> {
+                context.drawTextWithShadow(this.textRenderer, Text.of("§l§5Keybinds"), cx, y, VoidRender.COLOR_TEXT);
+                y += 20;
+                String[][] keybinds = {{"Open UI", "V"}, {"Quick Start/Stop", "J"}, {"Emergency Stop", "K"}, {"Pause/Resume", "P"}, {"Toggle HUD", "H"}};
+                for (String[] kb : keybinds) {
+                    context.drawTextWithShadow(this.textRenderer, Text.of("§f" + kb[0]), cx, y + 5, VoidRender.COLOR_TEXT);
+                    VoidRender.drawRoundedRectWithBorder(context, cx + 250, y, 40, 20, 4, VoidRender.COLOR_HOVER, VoidRender.COLOR_ACCENT);
+                    context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§f" + kb[1]), cx + 270, y + 5, VoidRender.COLOR_TEXT);
+                    y += 30;
+                }
+                y += 10;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7Rebind in Minecraft Controls screen"), cx, y, VoidRender.COLOR_TEXT_SECONDARY);
+            }
+            case 2 -> {
+                context.drawTextWithShadow(this.textRenderer, Text.of("§l§5Safety Settings"), cx, y, VoidRender.COLOR_TEXT);
+                y += 20;
+                String[] settings = {"Safety System", "Lava Detection", "Fall Prevention", "Mob Avoidance", "Auto Eat", "Auto Totem"};
+                boolean[] values = {config.safety.enabled, config.safety.lavaDetection, config.safety.fallPrevention, config.safety.mobAvoidance, config.safety.autoEat, config.safety.autoTotem};
+                for (int i = 0; i < settings.length; i++) {
+                    context.drawTextWithShadow(this.textRenderer, Text.of("§f" + settings[i]), cx, y + 5, VoidRender.COLOR_TEXT);
+                    VoidRender.drawToggle(context, cx + 250, y, values[i], values[i] ? 1 : 0);
+                    y += 30;
+                }
+            }
+            case 3 -> {
+                context.drawTextWithShadow(this.textRenderer, Text.of("§l§5Automation Settings"), cx, y, VoidRender.COLOR_TEXT);
+                y += 20;
+                String[] settings = {"Anti-Detection", "Human-Like Timing", "Auto-Swap Tools"};
+                boolean[] values = {config.automation.antiDetection, config.automation.humanLikeTiming, config.automation.autoSwapTools};
+                for (int i = 0; i < settings.length; i++) {
+                    context.drawTextWithShadow(this.textRenderer, Text.of("§f" + settings[i]), cx, y + 5, VoidRender.COLOR_TEXT);
+                    VoidRender.drawToggle(context, cx + 250, y, values[i], values[i] ? 1 : 0);
+                    y += 30;
+                }
+            }
+        }
+        
+        renderBackButton(context, 10, this.height - 40);
+        renderResetButton(context, this.width - 100, this.height - 40);
+    }
+    
+    private void renderTab(net.minecraft.client.gui.DrawContext context, int x, int y, int w, String text, boolean selected, boolean hover) {
+        int bgColor = selected ? VoidRender.COLOR_ACCENT : (hover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE);
+        int textColor = selected ? VoidRender.COLOR_BACKGROUND : VoidRender.COLOR_TEXT;
+        VoidRender.drawRoundedRect(context, x, y, w, 22, 6, bgColor);
+        context.drawCenteredTextWithShadow(this.textRenderer, Text.of(text), x + w/2, y + 7, textColor);
+    }
+    
+    private void renderBackButton(net.minecraft.client.gui.DrawContext context, int x, int y) {
+        boolean hover = savedMouseX >= x && savedMouseX <= x + 60 && savedMouseY >= y && savedMouseY <= y + 25;
+        int bgColor = hover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE;
+        VoidRender.drawRoundedRectWithBorder(context, x, y, 60, 25, 6, bgColor, VoidRender.COLOR_BORDER);
+        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§c← Back"), x + 30, y + 8, VoidRender.COLOR_TEXT);
+    }
+    
+    private void renderResetButton(net.minecraft.client.gui.DrawContext context, int x, int y) {
+        boolean hover = savedMouseX >= x && savedMouseX <= x + 80 && savedMouseY >= y && savedMouseY <= y + 25;
+        int bgColor = hover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE;
+        VoidRender.drawRoundedRectWithBorder(context, x, y, 80, 25, 6, bgColor, VoidRender.COLOR_ERROR);
+        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§cReset"), x + 40, y + 8, VoidRender.COLOR_TEXT);
+    }
+    
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            // Sprint 6: Search bar focus + clear button
+            int centerX0 = this.width / 2;
+            int searchW0 = 200, searchH0 = 20;
+            int searchX0 = centerX0 - searchW0/2;
+            int searchY0 = 32;
+            if (mouseX >= searchX0 && mouseX <= searchX0+searchW0 && mouseY >= searchY0 && mouseY <= searchY0+searchH0) {
+                if (mouseX >= searchX0+searchW0-18 && !searchQuery.isEmpty()) {
+                    searchQuery = "";
+                    searchFocused = false;
+                } else {
+                    searchFocused = true;
+                }
+                return true;
+            } else {
+                // Click elsewhere unfocuses search unless still typing
+                if (searchFocused && !(mouseX >= searchX0 && mouseX <= searchX0+searchW0 && mouseY >= searchY0 && mouseY <= searchY0+searchH0)) {
+                    // keep focused if clicking inside settings, but unfocus if clicking outside search
+                    // Don't unfocus immediately — allow typing
+                }
+            }
+            // Slider dragging start: General tab GUI Scale slider at (contentX, y+15, 200,20)
+            if (selectedTab == 0) {
+                int contentX0 = 30 + 15;
+                int sliderY = 85 + 15 + 25 + 15; // approx General first slider Y
+                if (mouseX >= contentX0 && mouseX <= contentX0+200 && mouseY >= sliderY && mouseY <= sliderY+20) {
+                    sliderDragging = true;
+                    sliderDragTab = 0;
+                    double pct = (mouseX - contentX0) / 200.0;
+                    pct = Math.max(0, Math.min(1, pct));
+                    // Apply to GUI scale (mock)
+                    return true;
+                }
+            }
+            int centerX = this.width / 2;
+            String[] tabs = {"General", "Controls", "Safety", "Automation"};
+            int tabWidth = 80;
+            int tabSpacing = 5;
+            int tabsTotalWidth = tabs.length * tabWidth + (tabs.length - 1) * tabSpacing;
+            int tabsStartX = centerX - tabsTotalWidth / 2;
+            
+            // Tab clicks
+            for (int i = 0; i < tabs.length; i++) {
+                int tx = tabsStartX + i * (tabWidth + tabSpacing);
+                if (mouseX >= tx && mouseX <= tx + tabWidth && mouseY >= 50 && mouseY <= 72) {
+                    SoundManager.getInstance().playClick();
+                    selectedTab = i;
+                    return true;
+                }
+            }
+            
+            // Back button
+            if (mouseX >= 10 && mouseX <= 70 && mouseY >= this.height - 40 && mouseY <= this.height - 15) {
+                SoundManager.getInstance().playClick();
+                close();
+                client.setScreen(new VoidUI());
+                return true;
+            }
+            
+            // Reset button
+            if (mouseX >= this.width - 100 && mouseX <= this.width - 20 && mouseY >= this.height - 40 && mouseY <= this.height - 15) {
+                SoundManager.getInstance().playClick();
+                config.reset();
+                return true;
+            }
+            
+            // Toggle clicks for Safety tab
+            int contentX = 30 + 15;
+            int contentY = 85 + 15 + 25; // contentY + padding + header
+            if (selectedTab == 2) {
+                boolean[] toggles = {config.safety.enabled, config.safety.lavaDetection, config.safety.fallPrevention, config.safety.mobAvoidance, config.safety.autoEat, config.safety.autoTotem};
+                for (int i = 0; i < toggles.length; i++) {
+                    int toggleX = contentX + 250;
+                    int toggleY = contentY + i * 30;
+                    if (mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= toggleY && mouseY <= toggleY + 20) {
+                        SoundManager.getInstance().playToggle();
+                        switch (i) {
+                            case 0 -> config.safety.enabled = !config.safety.enabled;
+                            case 1 -> config.safety.lavaDetection = !config.safety.lavaDetection;
+                            case 2 -> config.safety.fallPrevention = !config.safety.fallPrevention;
+                            case 3 -> config.safety.mobAvoidance = !config.safety.mobAvoidance;
+                            case 4 -> config.safety.autoEat = !config.safety.autoEat;
+                            case 5 -> config.safety.autoTotem = !config.safety.autoTotem;
+                        }
+                        config.save();
+                        return true;
+                    }
+                }
+            }
+            
+            // Toggle clicks for Automation tab
+            if (selectedTab == 3) {
+                boolean[] toggles = {config.automation.antiDetection, config.automation.humanLikeTiming, config.automation.autoSwapTools};
+                for (int i = 0; i < toggles.length; i++) {
+                    int toggleX = contentX + 250;
+                    int toggleY = contentY + i * 30;
+                    if (mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= toggleY && mouseY <= toggleY + 20) {
+                        SoundManager.getInstance().playToggle();
+                        switch (i) {
+                            case 0 -> config.automation.antiDetection = !config.automation.antiDetection;
+                            case 1 -> config.automation.humanLikeTiming = !config.automation.humanLikeTiming;
+                            case 2 -> config.automation.autoSwapTools = !config.automation.autoSwapTools;
+                        }
+                        config.save();
+                        return true;
+                    }
+                }
+            }
+            
+            // General tab: notification and HUD toggles
+            if (selectedTab == 0) {
+                int notifToggleX = contentX + 250;
+                int notifToggleY = contentY + 50; // positioned after GUI Scale slider
+                // Show Notifications toggle (3rd item)
+                int notifY = contentY + 60;
+                if (mouseX >= notifToggleX && mouseX <= notifToggleX + 40 && mouseY >= notifY && mouseY <= notifY + 20) {
+                    SoundManager.getInstance().playToggle();
+                    config.showNotifications = !config.showNotifications;
+                    config.save();
+                    return true;
+                }
+                // Show HUD toggle (4th item)
+                int hudY = notifY + 30;
+                if (mouseX >= notifToggleX && mouseX <= notifToggleX + 40 && mouseY >= hudY && mouseY <= hudY + 20) {
+                    SoundManager.getInstance().playToggle();
+                    config.showHud = !config.showHud;
+                    config.save();
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+    
+    private boolean matchesSearch(String label, String desc) {
+        if (searchQuery == null || searchQuery.isBlank()) return true;
+        String q = searchQuery.toLowerCase();
+        return label.toLowerCase().contains(q) || (desc != null && desc.toLowerCase().contains(q));
+    }
+
+    private void drawTooltipIfNeeded(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, String label, String desc, int x, int y) {
+        if (desc == null || desc.isEmpty()) return;
+        boolean hover = mouseX >= x && mouseX <= x+280 && mouseY >= y && mouseY <= y+20;
+        if (hover) {
+            if (tooltipText == null || !tooltipText.equals(desc)) {
+                tooltipHoverStart = System.currentTimeMillis();
+                tooltipText = desc;
+                tooltipX = mouseX; tooltipY = mouseY;
+            } else if (System.currentTimeMillis() - tooltipHoverStart > 300) {
+                // Show tooltip with max width 300
+                int tx = mouseX + 12, ty = mouseY + 12;
+                int w = Math.min(300, textRenderer.getWidth(desc) + 16);
+                int h = 20;
+                context.fill(tx-2, ty-2, tx+w+2, ty+h+2, 0xDD000000);
+                context.fill(tx, ty, tx+w, ty+h, 0xCC0A0A1E);
+                // Draw border
+                context.fill(tx, ty, tx+w, ty+1, 0x6600D4AA);
+                context.drawTextWithShadow(textRenderer, desc, tx+6, ty+6, 0xFFF8F9FA);
+            }
+        }
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // Sprint 6: Keyboard navigation + search typing
+        if (searchFocused) {
+            if (keyCode == 259) { // backspace
+                if (!searchQuery.isEmpty()) searchQuery = searchQuery.substring(0, searchQuery.length()-1);
+                return true;
+            }
+            if (keyCode == 256) { // escape
+                searchFocused = false; return true;
+            }
+            if (keyCode == 257) { // enter
+                searchFocused = false; return true;
+            }
+            return true; // consume while focused (charTyped handles actual typing)
+        }
+        // Arrow nav: left/right to cycle tabs, up/down to move focus, enter to toggle
+        if (keyCode == 263) { // left
+            selectedTab = (selectedTab - 1 + 4) % 4;
+            keyboardFocus = 0;
+            return true;
+        }
+        if (keyCode == 262) { // right
+            selectedTab = (selectedTab + 1) % 4;
+            keyboardFocus = 0;
+            return true;
+        }
+        if (keyCode == 265) { // up
+            keyboardFocus = Math.max(0, keyboardFocus - 1);
+            return true;
+        }
+        if (keyCode == 264) { // down
+            keyboardFocus++;
+            return true;
+        }
+        if (keyCode == 257 || keyCode == 335) { // enter
+            // Simulate click on focused toggle
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char chr, int modifiers) {
+        if (searchFocused) {
+            if (chr >= 32 && chr < 127) {
+                searchQuery += chr;
+                lastSearchTime = System.currentTimeMillis();
+                return true;
+            }
+        }
+        return super.charTyped(chr, modifiers);
+    }
+
+    @Override
+    public boolean shouldPause() {
+        return false;
+    }
+}

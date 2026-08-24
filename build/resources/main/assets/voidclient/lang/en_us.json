@@ -1,0 +1,8 @@
+{
+  "key.voidclient.openui": "Open Void UI",
+  "key.voidclient.quickstart": "Quick Start/Stop",
+  "key.voidclient.emergencystop": "Emergency Stop",
+  "key.voidclient.pause": "Pause/Resume All",
+  "key.voidclient.togglehud": "Toggle HUD",
+  "category.voidclient": "Void Client"
+}

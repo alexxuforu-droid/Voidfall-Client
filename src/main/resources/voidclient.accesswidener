@@ -1,0 +1,7 @@
+accessWidener v2 named
+
+# MinecraftClient
+accessible field net/minecraft/client/MinecraftClient currentFps I
+accessible field net/minecraft/client/MinecraftClient world Lnet/minecraft/client/world/ClientWorld;
+accessible field net/minecraft/client/MinecraftClient player Lnet/minecraft/client/network/ClientPlayerEntity;
+accessible field net/minecraft/client/MinecraftClient interactionManager Lnet/minecraft/client/network/ClientPlayerInteractionManager;

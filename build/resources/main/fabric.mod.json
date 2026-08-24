@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "voidclient",
+  "version": "4.0.0",
+  "name": "Void Client",
+  "description": "Client-side automation mod for Minecraft",
+  "authors": [
+    "Void Team"
+  ],
+  "contact": {
+    "homepage": "https://voidclient.com",
+    "sources": "https://github.com/voidclient/void-client"
+  },
+  "license": "MIT",
+  "icon": "assets/voidclient/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.voidclient.VoidClientMod"
+    ]
+  },
+  "mixins": [
+    "voidclient.mixins.json"
+  ],
+  "accessWidener": "voidclient.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": "~1.21",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

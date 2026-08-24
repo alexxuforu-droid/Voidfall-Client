@@ -1,0 +1,42 @@
+package com.voidclient.module.combat;
+
+import com.voidclient.VoidClientMod;
+import com.voidclient.module.Module;
+import com.voidclient.module.ModuleCategory;
+import com.voidclient.module.ModuleSetting;
+
+public class ReachModule extends Module {
+    public ReachModule() {
+        super("Reach", "Extend interaction range within server limits (3.0->3.5)", ModuleCategory.COMBAT);
+    }
+
+    @Override
+    protected void registerSettings() {
+        addSetting(ModuleSetting.number("reach", "Reach", "Extended reach (3.0-3.5, 0.05 steps)", 30, 35, 33));
+        addSetting(ModuleSetting.toggle("onlyCombat", "Only Combat", "Only extend for entity attacks", true));
+    }
+
+    @Override
+    public void onEnable() { VoidClientMod.LOGGER.info("Reach enabled: " + getNumber("reach")/10.0); }
+
+    @Override
+    public void onDisable() {}
+
+    @Override
+    public void onTick() {
+        if (player == null) return;
+        double reach = getNumber("reach") / 10.0; // 3.3
+        if (reach > 3.5) reach = 3.5;
+        if (reach < 3.0) reach = 3.0;
+        // Note: actual reach extension is via mixin on PlayerEntity.getBlockInteractionRange / getEntityInteractionRange
+        // This module just holds the config; mixin reads getReach()
+        // We also handle packet-level extension for entity interaction beyond vanilla 3.0
+        if (getToggle("onlyCombat")) {
+            // Only apply when targeting entity — checked in mixin
+        }
+    }
+
+    public double getReach() {
+        try { return getNumber("reach") / 10.0; } catch (Exception e) { return 3.0; }
+    }
+}
