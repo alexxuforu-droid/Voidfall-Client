@@ -2,7 +2,9 @@ package com.voidclient.ui;
 
 import com.voidclient.VoidClientMod;
 import com.voidclient.config.VoidConfig;
+import com.voidclient.ui.render.VoidMotion;
 import com.voidclient.ui.render.VoidRender;
+import com.voidclient.ui.render.VoidWidgets;
 import com.voidclient.ui.sound.SoundManager;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -22,6 +24,12 @@ public class SettingsUI extends VoidScreen {
     private int sliderDragTab = -1;
     private int keyboardFocus = 0; // for arrow nav
     private long lastSearchTime = 0;
+    // P3 rollout: VoidWidgets v3 state
+    private final String[] themeOptions = {"Void Dark", "Neon", "Light"};
+    private int themeSelected = 0;
+    private boolean themeOpen = false;
+    private float guiScaleValue = 0.5f;
+    private boolean guiScaleActive = false;
     
     public SettingsUI() {
         super(Text.of("Settings"));
@@ -92,10 +100,12 @@ public class SettingsUI extends VoidScreen {
                 context.drawTextWithShadow(this.textRenderer, Text.of("§l§5General Settings"), cx, y, VoidRender.COLOR_TEXT);
                 y += 25;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§fTheme"), cx, y, VoidRender.COLOR_TEXT);
-                VoidRender.drawDropdown(context, cx, y + 15, 200, 22, "Void Dark", false);
+                // P3 rollout: Dropdown v3 (gravity fall, cascade 25ms, accent left-bar)
+                int ddHover = VoidWidgets.dropdown("settings:theme", context, this.textRenderer, cx, y + 15, 200, 22, themeOptions, themeSelected, themeOpen, savedMouseX, savedMouseY);
                 y += 50;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§fGUI Scale"), cx, y, VoidRender.COLOR_TEXT);
-                VoidRender.drawSlider(context, cx, y + 15, 200, 20, 0.5f, VoidRender.COLOR_BORDER, VoidRender.COLOR_ACCENT);
+                // P3 rollout: Slider v3 (ticks + spring knob + value bubble)
+                VoidWidgets.slider("settings:scale", context, this.textRenderer, cx, y + 15, 200, guiScaleValue, 0f, 1f, 0.1f, String.format("%.0f%%", guiScaleValue * 100), guiScaleActive);
                 y += 50;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§fShow Notifications"), cx, y, VoidRender.COLOR_TEXT);
                 VoidRender.drawToggle(context, cx + 250, y + 5, true, 1);
@@ -196,16 +206,40 @@ public class SettingsUI extends VoidScreen {
                     // Don't unfocus immediately — allow typing
                 }
             }
-            // Slider dragging start: General tab GUI Scale slider at (contentX, y+15, 200,20)
+            // P3 rollout: Slider v3 + Dropdown v3 hitboxes (General tab)
             if (selectedTab == 0) {
-                int contentX0 = 30 + 15;
-                int sliderY = 85 + 15 + 25 + 15; // approx General first slider Y
-                if (mouseX >= contentX0 && mouseX <= contentX0+200 && mouseY >= sliderY && mouseY <= sliderY+20) {
+                int contentX0 = 30 + 15; // cx
+                int themeY = 85 + 15 + 25 + 15; // theme dropdown y+15
+                int sliderY = themeY + 50 + 15;
+                // theme dropdown control
+                if (mouseX >= contentX0 && mouseX <= contentX0 + 200 && mouseY >= themeY && mouseY <= themeY + 22) {
+                    themeOpen = !themeOpen;
+                    if (themeOpen) VoidMotion.restart("dd:settings:theme");
+                    SoundManager.getInstance().playClick();
+                    return true;
+                }
+                if (themeOpen) {
+                    // option pick
+                    int rowH = 13;
+                    for (int i = 0; i < themeOptions.length; i++) {
+                        int oy = themeY + 22 + 4 + i * rowH;
+                        if (mouseX >= contentX0 && mouseX <= contentX0 + 200 && mouseY >= oy && mouseY <= oy + rowH) {
+                            themeSelected = i;
+                            themeOpen = false;
+                            SoundManager.getInstance().playClick();
+                            return true;
+                        }
+                    }
+                    // click outside while open = close
+                    themeOpen = false;
+                }
+                // slider drag (spring knob)
+                if (mouseX >= contentX0 && mouseX <= contentX0 + 200 && mouseY >= sliderY && mouseY <= sliderY + 20) {
                     sliderDragging = true;
+                    guiScaleActive = true;
                     sliderDragTab = 0;
                     double pct = (mouseX - contentX0) / 200.0;
-                    pct = Math.max(0, Math.min(1, pct));
-                    // Apply to GUI scale (mock)
+                    guiScaleValue = (float) Math.max(0, Math.min(1, pct));
                     return true;
                 }
             }
@@ -307,6 +341,27 @@ public class SettingsUI extends VoidScreen {
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (sliderDragging) {
+            int contentX0 = 30 + 15;
+            double pct = (mx - contentX0) / 200.0;
+            guiScaleValue = (float) Math.max(0, Math.min(1, pct));
+            return true;
+        }
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        if (button == 0 && sliderDragging) {
+            sliderDragging = false;
+            guiScaleActive = false;
+            return true;
+        }
+        return super.mouseReleased(mx, my, button);
     }
     
     private boolean matchesSearch(String label, String desc) {

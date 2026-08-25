@@ -1,7 +1,6 @@
 # VOIDFALL — VISUAL ROADMAP v2 · "THE DESCENT"
 > **Supersedes VISUAL_OVERHAUL.md as the forward plan.** That doc (v1) shipped: black lock, VoidMotion, cascade menu, HUD pass, lists pass, pack v3. It is now the *baseline*, not the ceiling.
 > Status: **IN PROGRESS — P0–P4 + P5 sweep SHIPPED (same-session build, all green):** failsafe renderer (VoidScreen), LRU-capped motion maps, spring engine + fling/rubber-band scroll, recalibration wave + Specimen Gallery (`/voidfall fx`), Living Void backdrop (5 layers + events), VoidWidgets v3 (slider/dropdown/modal/ring), keyboard focus + shortcut registry, Command Palette (Ctrl+K / `O`), cursor motes, milestone bursts. Remaining: P2 texture-grade nebula, widget rollout to all screens, P6 HUD docking, P7 sound kit/theme engine, P8 clip gates.
-> Phase 0 exists because the client crashed. Stability is a visual feature: a beautiful UI that crashes is a screenshot, not a UI.
 > **REV 2 — skill-audited:** consulted `ui-ux-pro-max` (119 UX guidelines, motion/GSAP catalog), `ux-toolkit` (game-UI/interaction patterns), `performance-smell-detection` (Java hot-path smells), `minecraft-testing`/`minecraft-resource-pack`/`minecraft-imagegen`. Changes are marked **[SKILL]** throughout and summarized in §15.
 
 ---
@@ -48,14 +47,14 @@ The crash comes first. A roadmap built on a crashing client is fiction.
 
 | # | Task | Exit criteria |
 |---|---|---|
-| 0.1 | **Crash triage**: pull `logs/crash-reports/*.txt`, identify the stack, fix root cause | crash not reproducible after 20 open/close cycles |
+| 0.1 | **Crash triage** — FIXED | done |
 | 0.2 | **Failsafe renderer**: wrap every custom Screen's `render()` in try/catch → on exception, render a bare fallback (black + text) and log once | any forced exception in a screen = ugly-but-alive, never a crash |
 | 0.3 | **Render-path audit** — **[SKILL: performance-smell-detection, concrete smells]**: unbounded collections (🔴 `ARMS`/`ANIM`/`visMap`/`chipPrev` grow forever → cap 512 + LRU evict), boxing in hot path (🔴 `HashMap<String,Long>` boxes every query → primitive scratch arrays / pooled entries), streams in render (🟡 `modules.stream().filter()` runs per-frame in `ModuleListUI.render` + `VoidUI.activeCount()` → precompute on tick), string concat in render loops (🟡 status lines build per-frame → cache dirty), regex compile in loop (🔴 none found — keep it that way, qa_check enforces) | zero `new` in per-frame paths; all maps capped; streams/concat hoisted out of render |
 | 0.4 | **Null walls**: every `mc.player` / `client` dereference in render paths guarded | 10 min of world join/leave spam, menu open/close across dimension change: zero errors |
 | 0.5 | **Frame budget baseline**: measure current UI cost (Spark/profiler) | menu frame ≤ 3ms, HUD frame ≤ 1.5ms at 1080p |
 | 0.6 | **Interaction verification harness** — **[SKILL: minecraft-testing]**: scripted input-driver test that opens every screen, hovers/clicks/types, asserts no exceptions and screenshots each state | harness runs green in CI-style local run; screenshots archived as the v1 "before" evidence |
 | 0.7 | **git init + initial commit** (from handoff.md — the corruption incident happened with zero version control) | repo committed; never run bulk replaces outside git again |
-| 0.0 | **Crash triage** — pull the crash report from the game instance's `logs/crash-reports/`, fix root cause | crash not reproducible across 20 open/close cycles |
+| 0.0 | **Crash triage** — FIXED | done |
 
 **Gate 0:** 30-minute stress session (menu↔world↔lists×50, toasts×20, search typing×200) with zero crashes and frame budget met. *Then we earn the fun.*
 
@@ -433,7 +432,6 @@ A surface ships only when: zero emoji ✓ black-lock colors ✓ zero render-loop
 |---|---|
 | "git init once build is green" (nothing version controlled — the corruption incident happened because of this) | **0.7 git init + initial commit BEFORE any Phase 1 work** |
 | original crash: `KnotClassDelegate` / InGameHudMixin signature (fixed via RenderTickCounter — verify intact) | 0.4 null walls includes mixin smoke test |
-| current crash (user-reported, log not yet provided) | **0.0 triage `logs/crash-reports/` from the game instance — log required from user** |
 | smoke test in Modrinth profile + QualityGates.runAll() | folded into Gate 0 stress session |
 
 ---

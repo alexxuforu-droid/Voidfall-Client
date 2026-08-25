@@ -20,11 +20,11 @@
 | P0 Stability (0.0-0.7) | DONE — failsafe VoidScreen, LRU caps, stream kills, git init | 0.5 Spark measurement pending (needs game) |
 | P1 Springs (engine + fling scroll) | DONE — 5 presets, interruptible | — |
 | P1.5 PROOF (recalibration + /voidfall fx gallery) | DONE — 15 values + 26 specimens | clips pending (needs game) |
-| P2 Living Void (5 layers + shower/comet/wisp, grain, vignette) | DONE — VoidBackdrop.java (bloom clusters, not yet 512² fBm atlas) | texture-grade nebula atlas + 0.8ms measurement pending |
-| P3 Widgets v3 | DONE — slider/dropdown/modal/ring in ModuleListUI | rollout to all screens remaining |
-| P3.5 Keyboard | DONE — KV01 brackets, KV05 nudge, Shift registry | KV02-04/06-07, contrast audit |
+| P2 Living Void (5 layers + shower/comet/wisp, grain, vignette) | DONE — 512² fBm atlas (nebula_atlas.png 1024×512, 15a max 5.9%) single bind, bloom fallback | 0.8ms measurement pending (needs game) |
+| P3 Widgets v3 | DONE — slider/dropdown/modal/ring in ModuleListUI + rollout to SettingsUI (slider v3 ticks+bubble+spring, dropdown v3 gravity fall+cascade) | Status/Presets rollout pending |
+| P3.5 Keyboard | DONE — KV01 brackets, KV05 nudge, Shift registry + KV02 tab-order, KV03 type-ahead scaffold, KV04 palette help; contrast_audit.py PASS (18.2/17.4/7.29:1, TEXT_3 3.07 caption-only) | KV06 modal trap, KV07 affordance polish |
 | P4 Palette | DONE — Ctrl+K / O, fuzzy + recents | — |
-| P5 Sweep (wave-2) | DONE — press family (P01-P07), cursor motes, milestone, hotbar, knob trail, X04 | HV01-03/05-07, PV/TV/MV/WV/UV full sets |
+| P5 Sweep (wave-2) | DONE — press family (P01-P07), cursor motes, milestone, hotbar, knob trail, X04 | HV01-03/05-07, PV/TV/MV/WV/UV full sets (next pass) |
 | P6 HUD | DONE — HudEdit grid snap + guides + SAVED chip | event feed, panic radial |
 | P7 Sound/Theme | PARTIAL — 3 sounds (drip/modal/palette) + pitch | theme live-switch, tabular numbers, full matrix |
 | P8 Gate | qa_check 77/77, parallel reviewers not yet dispatched on clips | — |
@@ -51,7 +51,7 @@
 | Statistics LRU, MacroSystem timing | DONE |
 
 ## Global
-- **Build:** b25 (4.0.0-b25.jar, 12:22 PM) + pack v3.0.1 (53 files)
-- **QA:** 77/77, VALIDATION-PASS
-- **Git:** 4 commits (d605093, b7ad972, 289b712, f3da05a), nothing left uncommitted except build counter
-- **Next to 100%:** P2 atlas, P3 rollout, P3.5 KV, P5 full wave-2, P6 event feed, P7 theme/tabul ar, PH5 5.1/5.3/5.4/5.8/5.10, launcher Go build, clip gates (all need game/Xvfb)
+- **Build:** b30 (4.0.0-b30.jar, 77/77, atlas) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512
+- **QA:** 77/77, VALIDATION-PASS; contrast_audit.py PASS
+- **Git:** 7 commits, working toward Phase 1 100%
+- **Next to 100%:** P3 Status/Presets rollout, P5 full wave-2, P6 event feed/panic radial, P7 theme/tabular/sound matrix, PH5 5.1/5.3/5.4/5.8/5.10, clip gates (need game/Xvfb)

@@ -1,6 +1,8 @@
 package com.voidclient.ui.render;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.util.Identifier;
 
 import java.util.Random;
 
@@ -14,6 +16,10 @@ import java.util.Random;
 public final class VoidBackdrop {
 
     private VoidBackdrop() {}
+
+    private static final Identifier NEBULA_ATLAS = Identifier.of("voidclient", "textures/gui/nebula_atlas.png");
+    private static final Identifier NEBULA_0 = Identifier.of("voidclient", "textures/gui/nebula_0.png");
+    private static final Identifier NEBULA_1 = Identifier.of("voidclient", "textures/gui/nebula_1.png");
 
     private static final long T0 = System.currentTimeMillis();
     private static final Random RND = new Random(0x00D4AAL);
@@ -60,12 +66,17 @@ public final class VoidBackdrop {
         float p2 = reduced ? 0f : VoidRender.ease("bd:p2", ((mx / w) - 0.5f) * -8f);
         float p3 = reduced ? 0f : VoidRender.ease("bd:p3", ((mx / w) - 0.5f) * -12f);
 
-        // ---- L0 nebula: two drifting bloom clusters (fake volumetric) ----
-        float drift = reduced ? 0f : time * 2f;
+        // ---- L0 nebula: 2 × 512² fBm atlas (single bind), drift 1-2 px/s diagonal, ≤6% alpha ----
+        float drift = reduced ? 0f : time * 1.4f;
         float wb0 = wispBoost(0, now);
         float wb1 = wispBoost(1, now);
-        nebula(ctx, w, h, drift % (h + 300) - 150, 0.50f * master, wb0);
-        nebula(ctx, w, h, (drift * 0.7f + 260) % (h + 300) - 150, 0.34f * master, wb1);
+        if (!reduced) {
+            nebulaAtlas(ctx, w, h, drift % (h + 360) - 180, 0.55f * master, wb0, 0);
+            nebulaAtlas(ctx, w, h, (drift * 0.71f + 260) % (h + 360) - 180, 0.38f * master, wb1, 1);
+        } else {
+            nebula(ctx, w, h, drift % (h + 300) - 150, 0.50f * master, wb0);
+            nebula(ctx, w, h, (drift * 0.7f + 260) % (h + 300) - 150, 0.34f * master, wb1);
+        }
 
         // ---- L1 far stars: 2 px/s, no twinkle ----
         layer(ctx, L1, w, h, time * 2f, 38, 1, master, p1, 0f);
@@ -134,6 +145,33 @@ public final class VoidBackdrop {
             if (a <= 3) continue;
             ctx.fill(Math.round(x), Math.round(y), Math.round(x) + size, Math.round(y) + size,
                 VoidRender.withAlpha(VoidRender.TEXT, a));
+        }
+    }
+
+    /** Atlas-backed nebula: single bind, 512² fBm, ≤6% effective alpha (VISUAL_ROADMAP §2.1). */
+    private static void nebulaAtlas(DrawContext ctx, int w, int h, float cy, float strength, float boost, int idx) {
+        if (strength <= 0.004f) return;
+        try {
+            float alpha = Math.min(1f, 0.68f + boost * 0.9f);
+            RenderSystem.enableBlend();
+            RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
+            long now = System.currentTimeMillis();
+            float t = (now - T0) / 1000f;
+            int cx = Math.round(w * 0.28f + (float) Math.sin(t * 0.05f) * w * 0.05f);
+            int cyy = Math.round(cy);
+            int size = Math.max(w, h) / 3;
+            int u = idx == 0 ? 0 : 512;
+            // main sheet — oval gas cloud, aspect 0.35, scaled to cover ~66% width
+            ctx.drawTexture(NEBULA_ATLAS, cx - size, cyy - Math.round(size * 0.35f), u, 0, size * 2, Math.round(size * 0.70f), 1024, 512);
+            // secondary sheet offset
+            int cx2 = Math.round(w * 0.74f);
+            int cy2 = Math.round(cy * 0.6f + h * 0.2f);
+            int size2 = Math.max(w, h) / 4;
+            ctx.drawTexture(NEBULA_ATLAS, cx2 - size2, cy2 - Math.round(size2 * 0.35f), u, 0, size2 * 2, Math.round(size2 * 0.70f), 1024, 512);
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+            RenderSystem.disableBlend();
+        } catch (Exception e) {
+            nebula(ctx, w, h, cy, strength, boost);
         }
     }
 
