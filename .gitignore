@@ -5,3 +5,9 @@ launcher/libs/
 voidfall-theme-pack.zip
 build_out.txt
 *.log
+logs/
+nul
+out/
+.run/
+remappedSrc/
+.mixin.out/
