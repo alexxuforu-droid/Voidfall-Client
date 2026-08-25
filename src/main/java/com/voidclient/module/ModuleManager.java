@@ -199,6 +199,7 @@ public class ModuleManager {
         register(new ESPModule());
         register(new com.voidclient.module.visual.ZoomModule());
         register(new com.voidclient.module.visual.FullbrightV2Module());
+        register(new com.voidclient.module.visual.FreeCamModule());
         register(new StructureRecognitionModule());
         
         VoidClientMod.LOGGER.info("Registered " + modules.size() + " modules");
