@@ -448,6 +448,9 @@ public class ESPRenderer {
             blockOverlayTimestamps.put(pos.asLong(), now);
             Box box = new Box(pos).offset(-camPos.x, -camPos.y, -camPos.z);
             float pulse = 0.35f + 0.1f * (float)Math.sin(animTime * 2 + pos.hashCode() * 0.05f);
+            // PH5 5.4 v2 — fill + outline, pulsing per-block
+            net.minecraft.client.render.VertexConsumer fill = vertexConsumers.getBuffer(net.minecraft.client.render.RenderLayer.getDebugFilledBox());
+            net.minecraft.client.render.WorldRenderer.drawBox(matrices, fill, box, 0.6f, 0.8f, 1f, pulse * 0.22f);
             net.minecraft.client.render.VertexConsumer cons = vertexConsumers.getBuffer(net.minecraft.client.render.RenderLayer.getLines());
             net.minecraft.client.render.WorldRenderer.drawBox(matrices, cons, box, 0.6f, 0.8f, 1f, pulse);
         }
