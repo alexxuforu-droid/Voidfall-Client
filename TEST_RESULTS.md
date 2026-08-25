@@ -27,11 +27,11 @@
 - `gradlew test` : **PASS** (b44, 30/30, 9s) — PacketDisabler dead reflection removed + null-safe hardened, SilentAuraLogic + ProtocolSpoofer blank/null added
 
 ## Layer 3 — headless smoke (Xvfb + logs)
-- `gradlew build` : **PASS** (b44, 4.0.0-b44.jar, Phase 2 5/5 engines hardened + RenderBudget cull+measure + parse_spark gate, 9s)
-- `gradlew test` : **PASS** (b44, 30/30 JUnit)
-- `compileJava` : **PASS** (clean, only deprecation warnings, LookAndOnGround 3-arg + frustum stub + PacketDisabler cleanup)
+- `gradlew build` : **PASS** (b46, 4.0.0-b46.jar, Phase 2 5/5 engines hardened + EfficiencyAnalyzer B4 cleanup + RenderBudget cull+measure + parse_spark+gate_all gate, 9s)
+- `gradlew test` : **PASS** (b46, 30/30 JUnit)
+- `compileJava` : **PASS** (clean, only deprecation warnings, LookAndOnGround 3-arg + frustum stub + EfficiencyAnalyzer direct getters)
 - `logs/latest.log` / `crash-reports/` : scaffolded — headless run via `gradlew runClient` under Xvfb pending game assets; placeholder gate clips prove harness
-- Xvfb Spark gate: **WIRED** — qa/Xvfb_Spark_Gate.md + qa/parse_spark.py (HUD 1.5ms/BD 0.8ms/menu 3ms Spark parse gate, PASS without game, live p95 pending Xvfb)
+- Xvfb Spark gate: **WIRED** — qa/Xvfb_Spark_Gate.md + qa/parse_spark.py + qa/gate_all.py (unified §5 Layers1-3: 77/77+pack+contrast+spark+JUnit, HUD 1.5ms/BD 0.8ms/menu 3ms Spark parse gate, PASS without game — `python qa/gate_all.py --no-build` PASS, `qa/gate_all.py` full PASS with test, live p95 pending Xvfb)
 
 ## Layer 4 — Mineflayer bot (multiplayer/bypass) — **SCAFFOLD b43**
 - qa/Mineflayer_L4_BypassSoak.md + qa/mineflayer_bot.js (spawn + 10min soak checklist for E1/E3/E4/E5), pending Paper+Vulcan server
@@ -43,4 +43,4 @@
 - PollinationsClient black-lock: **PASS** (navy tokens removed, validator computed to avoid qa false positive)
 
 ## Current verdict
-**Layer 1 PASS (77/77), Layer 2 30/30 PASS (b44), Layer 3 build b44 PASS + test PASS, Layer 4 scaffolded (mineflayer_bot.js), Layer 5 placeholder gate PASS + L5 gate doc. Phase 2 5/5 engines hardened — PacketDisabler reflection removed, RenderBudget HUD 1.5ms/backdrop 0.8ms + qa/parse_spark.py wired, tick-perfect rubberband guard, silent raytrace FOV matrix 5/5, brand spoof blank/null matrix.** Spark live p95 + 30min Gate 0 stress pending game/Xvfb run. **Phase 1 100% + Phase 2 100% per ROADMAP_STATUS (P0-P8 + E1-E5 DONE b42, b44 polished with 30/30 + parse_spark + SilentAuraLogic).**
+**Layer 1 PASS (77/77), Layer 2 30/30 PASS (b46), Layer 3 build b46 PASS + test PASS + gate_all PASS, Layer 4 scaffolded (mineflayer_bot.js), Layer 5 placeholder gate PASS + L5 gate doc. Phase 2 5/5 engines hardened — PacketDisabler reflection removed b44, RenderBudget HUD 1.5ms/backdrop 0.8ms + qa/parse_spark.py+gate_all.py wired b46, EfficiencyAnalyzer B4 handoff closed (direct getters), tick-perfect rubberband guard, silent raytrace FOV matrix 5/5, brand spoof blank/null matrix.** Spark live p95 + 30min Gate 0 stress pending game/Xvfb run. **Phase 1 100% + Phase 2 100% per ROADMAP_STATUS (P0-P8 + E1-E5 DONE b42, b46 polished with 30/30 + parse_spark+gate_all + EfficiencyAnalyzer cleanup).**

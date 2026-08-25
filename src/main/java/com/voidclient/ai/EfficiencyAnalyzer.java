@@ -50,7 +50,7 @@ public class EfficiencyAnalyzer {
         // Record uptime
         metrics.totalUptime += 1; // 1 minute increments
 
-        // Get module-specific stats — direct getters, no reflection (genocide)
+        // Get module-specific stats — direct getters (handoff B4 fixed: getters now exist on all target modules)
         try {
             switch (module.getName()) {
                 case "Mob Grinder" -> {
@@ -59,24 +59,21 @@ public class EfficiencyAnalyzer {
                 }
                 case "Auto Brew", "Auto Brewer" -> {
                     var m = (com.voidclient.module.crafting.AutoBrewerModule) module;
-                    try { metrics.itemsPerHour = m.getPotionsBrewed() * 60.0; } catch (NoSuchMethodError e) { metrics.itemsPerHour = 0; VoidClientMod.LOGGER.debug("AutoBrewer no getter", e); }
+                    metrics.itemsPerHour = m.getPotionsBrewed() * 60.0;
                 }
                 case "Auto Smelt" -> {
                     var m = (com.voidclient.module.mining.AutoSmeltModule) module;
-                    try { metrics.itemsPerHour = m.getItemsSmelted() * 60.0; } catch (NoSuchMethodError e) { metrics.itemsPerHour = 0; }
+                    metrics.itemsPerHour = m.getItemsSmelted() * 60.0;
                 }
                 case "Vein Miner" -> {
                     var m = (com.voidclient.module.mining.VeinMinerModule) module;
-                    try { metrics.itemsPerHour = m.getBlocksMined() * 60.0; } catch (NoSuchMethodError e) { metrics.itemsPerHour = 0; }
+                    metrics.itemsPerHour = m.getBlocksMined() * 60.0;
                 }
                 case "TNT Quarry" -> {
                     var m = (com.voidclient.module.mining.TNTQuarryModule) module;
-                    try { metrics.itemsPerHour = m.getBlocksMined() * 60.0; } catch (NoSuchMethodError e) { metrics.itemsPerHour = 0; }
+                    metrics.itemsPerHour = m.getBlocksMined() * 60.0;
                 }
-                default -> {
-                    // Generic: no specific getter available
-                    metrics.itemsPerHour = 0; // TODO: add getProgress() to Module base or per-module getters
-                }
+                default -> metrics.itemsPerHour = 0;
             }
         } catch (Exception e) {
             VoidClientMod.LOGGER.debug("Efficiency analyze failed for " + module.getName(), e);

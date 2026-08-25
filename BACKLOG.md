@@ -10,13 +10,14 @@
 | 3 | Tick-Perfect Motion (1:1 vanilla physics) | DONE b42 — vanilla mirror, zero rubberband | Performance + bypass |
 | 4 | Silent Combat/Aura (raytrace + rotation) | DONE b42 — silent LookAndOnGround, RaycastContext | Bypass |
 | 5 | Protocol Spoofer (brand/handshake) | DONE b42 — vanilla brand, block mod channels | Bypass |
-## Next — Phase 2 polish / §5 pipeline hardening — **b44 WIRED, pending live run**
+## Next — Phase 2 polish / §5 pipeline hardening — **b46 WIRED, pending live run**
 | # | Task | Status | Why |
 |---|---|---|---|
 | 6 | GameTest expansion (SilentAura raytrace, PacketDisabler jitter, RenderBudget budgets) | DONE b44 — 30/30 JUnit PASS (ProtocolSpoofer 4, RenderBudget 8, PacketDisabler 4, TickPerfectMotion 4, Quality 5, SilentAuraLogic 5) + null-safe guards + blank-brand matrix | Prove engines in CI |
-| 7 | Xvfb Spark live measurement (HUD 1.5ms / backdrop 0.8ms / menu 3ms) | WIRED b44 — qa/Xvfb_Spark_Gate.md + qa/parse_spark.py + RenderBudget instrumented; parse_spark PASS without game, live p95 pending Xvfb | Hard gate §11 |
+| 7 | Xvfb Spark live measurement (HUD 1.5ms / backdrop 0.8ms / menu 3ms) | WIRED b46 — qa/Xvfb_Spark_Gate.md + qa/parse_spark.py + qa/gate_all.py + RenderBudget instrumented; parse_spark + gate_all PASS without game, live p95 pending Xvfb | Hard gate §11 |
 | 8 | Mineflayer L4 bypass soak (real AC) | SCAFFOLD b43 — qa/Mineflayer_L4_BypassSoak.md + qa/mineflayer_bot.js; soak pending Paper+Vulcan | Validate E1+E3+E4+E5 together |
 | 9 | Screenshot L5 full gate (6 surfaces + clips) | SCAFFOLD b43 — qa/Screenshot_L5_Gate.md + placeholder 6/6 index.html harness proven | L12 video-verifiable |
+| 10 | §5 unified gate + EfficiencyAnalyzer handoff B4 cleanup | DONE b46 — EfficiencyAnalyzer direct getters (dead NoSuchMethodError removed, handoff B4 closed) + qa/gate_all.py unified Layers1-3 gate (77/77+pack+contrast+spark+JUnit), 30/30 PASS, b46 jar | Harden pipeline + close handoff debt |
 
 ## Visual backlog (carried from VISUAL_ROADMAP remaining, in build order) — **ALL DONE b40**
 1. P2 nebula atlas (512² fBm, single bind) — DONE (nebula_atlas.png 1024×512, 15a 5.9%)
