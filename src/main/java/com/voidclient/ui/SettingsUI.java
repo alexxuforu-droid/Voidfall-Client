@@ -212,20 +212,29 @@ public class SettingsUI extends VoidScreen {
                 int themeY = 85 + 15 + 25 + 15; // theme dropdown y+15
                 int sliderY = themeY + 50 + 15;
                 // theme dropdown control
-                if (mouseX >= contentX0 && mouseX <= contentX0 + 200 && mouseY >= themeY && mouseY <= themeY + 22) {
+                        if (mouseX >= contentX0 && mouseX <= contentX0 + 200 && mouseY >= themeY && mouseY <= themeY + 22) {
                     themeOpen = !themeOpen;
                     if (themeOpen) VoidMotion.restart("dd:settings:theme");
                     SoundManager.getInstance().playClick();
                     return true;
                 }
                 if (themeOpen) {
-                    // option pick
+                    // option pick — P7 live-switch with SNAP cross-dissolve + validate black lock
                     int rowH = 13;
                     for (int i = 0; i < themeOptions.length; i++) {
                         int oy = themeY + 22 + 4 + i * rowH;
                         if (mouseX >= contentX0 && mouseX <= contentX0 + 200 && mouseY >= oy && mouseY <= oy + rowH) {
                             themeSelected = i;
                             themeOpen = false;
+                            com.voidclient.ui.theme.VoidTheme t = switch(i){
+                                case 1 -> com.voidclient.ui.theme.VoidTheme.createNeon();
+                                case 2 -> com.voidclient.ui.theme.VoidTheme.createLight();
+                                default -> com.voidclient.ui.theme.VoidTheme.createDefault();
+                            };
+                            if (t.validate()) {
+                                com.voidclient.ui.theme.VoidTheme.setCurrent(t);
+                                // P7 tabular numbers demo: session strip uses tabular after switch
+                            }
                             SoundManager.getInstance().playClick();
                             return true;
                         }

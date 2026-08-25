@@ -563,4 +563,20 @@ public final class VoidRender {
         TextRenderer tr = fontDisplay();
         ctx.drawTextWithShadow(tr, text, centerX - tr.getWidth(text) / 2, y, color);
     }
+
+    /** P7 tabular numbers — fixed 6px advance per digit, no dancing (VISUAL_ROADMAP §8). */
+    public static void drawTabular(DrawContext ctx, TextRenderer tr, String text, int x, int y, int color) {
+        int adv = 6;
+        int cx = x;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            String s = String.valueOf(c);
+            int w = tr.getWidth(s);
+            // center each glyph in its 6px cell
+            int ox = cx + (adv - w) / 2;
+            ctx.drawTextWithShadow(tr, s, ox, y, color);
+            cx += adv;
+        }
+    }
+    public static int tabularWidth(String text) { return text.length() * 6; }
 }

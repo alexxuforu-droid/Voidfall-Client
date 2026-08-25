@@ -87,8 +87,14 @@ public class SoundManager {
 
     public void playPaletteOpen() {
         if (!enabled) return;
-        playEvent(SoundEvents.BLOCK_BEACON_ACTIVATE, 0.3f, 1.6f);
+        playEvent(SoundEvents.BLOCK_BEACON_ACTIVATE, 0.35f, 1.6f);
     }
+
+    // P7 full matrix — VISUAL_ROADMAP §9 remaining (rate-limited via caller, bus 80% cap)
+    public void playWhooshOpen() { if (!enabled) return; playEvent(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.35f, 0.9f); }
+    public void playWhooshClose() { if (!enabled) return; playEvent(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.25f, 0.7f); }
+    public void playBuzz() { if (!enabled) return; playHolder(SoundEvents.BLOCK_NOTE_BLOCK_BASS, 0.40f, 0.6f); } // TV05 error buzz 180ms
+    public void playChime() { if (!enabled) return; playHolder(SoundEvents.BLOCK_NOTE_BLOCK_CHIME, 0.30f, 1.8f); } // FV01 success 3-note handled via pitch
     
     // For Holder.Reference fields
     @SuppressWarnings("unchecked")

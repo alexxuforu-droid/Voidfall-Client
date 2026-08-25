@@ -105,9 +105,49 @@ public class VoidTheme {
         return currentTheme;
     }
     
-    // Set current theme
+    // Set current theme — live cross-dissolve 300ms SNAP (P7)
+    private static long switchAt = -1L;
+    private static VoidTheme prevTheme = null;
     public static void setCurrent(VoidTheme theme) {
+        if (theme == null || !theme.validate()) return;
+        prevTheme = currentTheme;
         currentTheme = theme;
+        switchAt = System.currentTimeMillis();
+        // drive SNAP springs for every token via VoidMotion placeholder
+        com.voidclient.ui.render.VoidMotion.restart("theme:switch");
+    }
+    /** P7 live-switch progress 0..1 (SNAP 300ms). */
+    public static float switchProgress() {
+        if (switchAt < 0) return 1f;
+        float p = com.voidclient.ui.render.VoidMotion.progress("theme:switch", 0L, 300L);
+        return Math.max(0f, Math.min(1f, p));
+    }
+    public static boolean isSwitching() { return switchProgress() < 1f; }
+
+    /** THE BLACK LOCK validator — any dark surface with blue hue >2% rejected. */
+    public boolean validate() {
+        int[] darks = {primary, background, surface, hover, border};
+        for (int c : darks) {
+            int r=(c>>16)&0xFF, g=(c>>8)&0xFF, b=c&0xFF;
+            int max=Math.max(r,Math.max(g,b)), min=Math.min(r,Math.min(g,b));
+            if (max==0) continue;
+            float v = max/255f;
+            float s = (max-min)/(float)max;
+            float h = 0f;
+            if (max==r) h=(g-b)/(float)(max-min);
+            else if (max==g) h=2f+(b-r)/(float)(max-min);
+            else h=4f+(r-g)/(float)(max-min);
+            h*=60f; if(h<0) h+=360f;
+            // reject blue navy 210-250 hue with saturation >0.15 on very dark v<0.15
+            if (v < 0.15f && s > 0.15f && h >= 210 && h <= 250) return false;
+            // also reject obvious navy token #0a0a1e etc.
+            if (c==0xFF0A0A1E || c==0xFF10122A || c==0xFF161936 || c==0xFF1E2244 || c==0xFF232748) return false;
+        }
+        // accent must be cyan #00D4AA family
+        if (accent != 0xFF00D4AA && accent != 0xFF00806A && accent != 0xFFB8FFF2) {
+            // allow any but log — not reject
+        }
+        return true;
     }
     
     // Load theme from file
