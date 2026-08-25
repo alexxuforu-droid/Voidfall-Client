@@ -266,6 +266,7 @@ public class WorldUnderstanding {
 
     public List<StructureCandidate> detectStructures(BlockPos center, int range) {
         var mc = net.minecraft.client.MinecraftClient.getInstance();
+        if (mc == null) return List.of();
         var world = mc.world;
         if (world == null) return List.of();
         List<StructureCandidate> out = new ArrayList<>();

@@ -10,7 +10,7 @@
 | 3 | Tick-Perfect Motion (1:1 vanilla physics) | DONE b42 — vanilla mirror, zero rubberband | Performance + bypass |
 | 4 | Silent Combat/Aura (raytrace + rotation) | DONE b42 — silent LookAndOnGround, RaycastContext | Bypass |
 | 5 | Protocol Spoofer (brand/handshake) | DONE b42 — vanilla brand, block mod channels | Bypass |
-## Next — Phase 2 polish / §5 pipeline hardening — **b49 WIRED, pending live run**
+## Next — Phase 2 polish / §5 pipeline hardening — **b51 WIRED, pending live run**
 | # | Task | Status | Why |
 |---|---|---|---|
 | 6 | GameTest expansion (SilentAura raytrace, PacketDisabler jitter, RenderBudget budgets) | DONE b48 — 36/36 JUnit PASS (ProtocolSpoofer 4, RenderBudget 8, PacketDisabler 4, TickPerfectMotion 4, Quality 5, SilentAuraLogic 5, CoreLogic 6) + null-safe guards + blank-brand matrix + HotkeyManager B10/B12 | Prove engines in CI |
@@ -20,6 +20,7 @@
 | 10 | §5 unified gate + EfficiencyAnalyzer handoff B4 cleanup | DONE b46 — EfficiencyAnalyzer direct getters (dead NoSuchMethodError removed, handoff B4 closed) + qa/gate_all.py unified Layers1-3 gate (77/77+pack+contrast+spark+JUnit), 30/30 PASS, b46 jar | Harden pipeline + close handoff debt |
 | 11 | Core logic hardening (B10 HotkeyManager null guard + B12 world-time + .gitignore) | DONE b48 — HotkeyManager.tick client==null guard + CoreLogicTest 6/6 (keyName round-trip A-Z/0-9/F1-12/synonyms + Trigger cooldown + ScheduleSystem world-time API), .gitignore logs/nul/out, 36/36 PASS, b48 jar | Verify B10/B12 without game |
 | 12 | Critical bug regression B2/B3/B15/B16/B17 + FallCalculator null guard + Phase12 12.1 | DONE b49 — CriticalBugRegressionTest 9/9 (AntiCheat 7-profile matrix + duplicate check, WorldScanner invalidateChunk LRU evict, PathFinder cache invalidate, FallCalculator client==null guard 111/128, ScheduleSystem world-time + cron, ClientWorldAccessor+B16 doc), 45/45 PASS, b49 jar | Close B2/B3/B15/B16/B17 + Phase12 |
+| 13 | Phase12 remaining B5/B6/B7/B8/B9/B11 + WorldUnderstanding guard + heuristic | DONE b51 — Phase12RemainingBugTest 10/10 (PatternLearner optimalRoutes+history+TPS, WorldUnderstanding mc==null 268 + 2-thread async, multi-block doors>=3, ModuleStateMachine SCANNING→MOVING, ConditionalTrigger 200ms, Blueprint ghost, PathFinder Manhattan+LRU50+terrain, ToolManager Efficiency*50), 55/55 PASS, b51 jar | Close B5/B6/B7/B8/B9/B11 + Phase12 remainder |
 
 ## Visual backlog (carried from VISUAL_ROADMAP remaining, in build order) — **ALL DONE b40**
 1. P2 nebula atlas (512² fBm, single bind) — DONE (nebula_atlas.png 1024×512, 15a 5.9%)
