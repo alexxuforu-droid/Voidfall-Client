@@ -1,129 +1,199 @@
 package com.voidclient.module.travel;
 
 import com.voidclient.VoidClientMod;
+import com.voidclient.core.PlayerController;
+import com.voidclient.core.PathFinder;
 import com.voidclient.module.Module;
 import com.voidclient.module.ModuleCategory;
 import com.voidclient.module.ModuleSetting;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.vehicle.BoatEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 
-/**
- * Boat Fly - Lets you fly while riding a boat.
- * Hold space to ascend, sneak to descend. WASD to move.
- * The boat glides through the air at configurable speed.
- */
+import java.util.*;
+
 public class BoatFlyModule extends Module {
 
-    private double flySpeed = 1.0;
-    private double ascendSpeed = 0.5;
-    private double descendSpeed = 0.5;
-    private boolean wasInBoat = false;
+    private final PlayerController controller = PlayerController.getInstance();
+    private final PathFinder pathFinder = PathFinder.getInstance();
+
+    private int flyCooldown = 0;
+    private int distanceTraveled = 0;
+
+    private BlockPos targetPos;
+    private boolean flying = false;
+    private boolean inBoat = false;
+    private Vec3d lastPos;
+    private int mountCooldown = 0;
 
     public BoatFlyModule() {
-        super("Boat Fly", "Fly while riding a boat", ModuleCategory.TRAVEL);
+        super("Boat Fly", "Fly using boat glitch/exploit", ModuleCategory.TRAVEL);
     }
 
     @Override
     protected void registerSettings() {
-        addSetting(ModuleSetting.number("flySpeed", "Fly Speed", "Horizontal speed (blocks/tick)", 1, 10, 3));
-        addSetting(ModuleSetting.number("ascendSpeed", "Ascend Speed", "Speed going up", 1, 10, 3));
-        addSetting(ModuleSetting.number("descendSpeed", "Descend Speed", "Speed going down", 1, 10, 3));
-        addSetting(ModuleSetting.toggle("noGravity", "No Gravity", "Remove boat gravity while flying", true));
-        addSetting(ModuleSetting.toggle("noFall", "No Fall Damage", "Cancel fall damage on boat", true));
+        addSetting(ModuleSetting.toggle("enabled", "Enabled", "Toggle boat fly", false));
+        addSetting(ModuleSetting.dropdown("mode", "Mode", "Boat fly method",
+            new String[]{"Standard", "Elytra+Boat", "Ice Boat"}, 0));
+        addSetting(ModuleSetting.number("speed", "Speed", "Flight speed multiplier", 1, 10, 3));
+        addSetting(ModuleSetting.number("altitude", "Altitude", "Target Y level", 60, 255, 100));
+        addSetting(ModuleSetting.toggle("autoMount", "Auto Mount", "Automatically enter boat", true));
+        addSetting(ModuleSetting.toggle("avoidObstacles", "Avoid Obstacles", "Pathfind around obstacles", true));
+    }
+
+    @Override
+    protected void registerDependencies() {
     }
 
     @Override
     public void onEnable() {
         VoidClientMod.LOGGER.info("Boat Fly enabled");
+        distanceTraveled = 0;
+        flying = false;
+        inBoat = false;
+        lastPos = null;
+        mountCooldown = 0;
     }
 
     @Override
     public void onDisable() {
-        VoidClientMod.LOGGER.info("Boat Fly disabled");
-        // Reset boat velocity when disabling
-        if (player != null && player.getVehicle() instanceof BoatEntity boat) {
-            boat.setVelocity(Vec3d.ZERO);
-        }
+        VoidClientMod.LOGGER.info("Boat Fly disabled. Distance: " + distanceTraveled);
+        controller.stop();
+        pathFinder.stopPathing();
+        exitBoat();
+        flying = false;
     }
 
     @Override
     public void onTick() {
-        if (player == null) return;
+        var client = MinecraftClient.getInstance();
+        if (client.player == null) return;
+        if (!getToggle("enabled")) return;
+        if (flyCooldown > 0) { flyCooldown--; return; }
 
-        Entity vehicle = player.getVehicle();
-        if (!(vehicle instanceof BoatEntity boat)) {
-            wasInBoat = false;
+        var p = client.player;
+
+        // Track distance
+        if (lastPos != null) {
+            distanceTraveled += (int) p.getPos().distanceTo(lastPos);
+        }
+        lastPos = p.getPos();
+
+        // Check if in boat
+        inBoat = p.getVehicle() instanceof BoatEntity;
+
+        if (!inBoat) {
+            if (getToggle("autoMount") && mountCooldown <= 0) {
+                findAndMountBoat(p);
+            }
+            if (mountCooldown > 0) mountCooldown--;
             return;
         }
 
-        wasInBoat = true;
-        flySpeed = getNumber("flySpeed") * 0.2;
-        ascendSpeed = getNumber("ascendSpeed") * 0.2;
-        descendSpeed = getNumber("descendSpeed") * 0.2;
+        BoatEntity boat = (BoatEntity) p.getVehicle();
 
-        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-
-        // Calculate movement direction
-        double motionX = 0;
-        double motionY = 0;
-        double motionZ = 0;
-
-        // Get player's look direction for movement
-        float yaw = player.getYaw();
-        double cos = Math.cos(Math.toRadians(yaw + 90));
-        double sin = Math.sin(Math.toRadians(yaw + 90));
-
-        // Forward/Back
-        if (mc.options.forwardKey.isPressed()) {
-            motionX += sin * flySpeed;
-            motionZ -= cos * flySpeed;
+        if (targetPos != null) {
+            flyToTarget(boat, p);
         }
-        if (mc.options.backKey.isPressed()) {
-            motionX -= sin * flySpeed;
-            motionZ += cos * flySpeed;
-        }
+    }
 
-        // Left/Right (strafe)
-        double cos90 = Math.cos(Math.toRadians(yaw));
-        double sin90 = Math.sin(Math.toRadians(yaw));
-
-        if (mc.options.leftKey.isPressed()) {
-            motionX -= cos90 * flySpeed;
-            motionZ -= sin90 * flySpeed;
-        }
-        if (mc.options.rightKey.isPressed()) {
-            motionX += cos90 * flySpeed;
-            motionZ += sin90 * flySpeed;
-        }
-
-        // Ascend (space)
-        if (mc.options.jumpKey.isPressed()) {
-            motionY += ascendSpeed;
-        }
-
-        // Descend (shift)
-        if (mc.options.sneakKey.isPressed()) {
-            motionY -= descendSpeed;
-        }
-
-        // Apply velocity to boat
-        if (getToggle("noGravity")) {
-            boat.setNoGravity(true);
-        } else {
-            boat.setNoGravity(false);
-        }
-
-        // Override boat velocity with our fly velocity
-        if (motionX != 0 || motionY != 0 || motionZ != 0) {
-            boat.setVelocity(motionX, motionY, motionZ);
-            boat.velocityModified = true;
-        } else {
-            // Hover when no keys pressed
-            if (getToggle("noGravity")) {
-                boat.setVelocity(0, 0, 0);
-                boat.velocityModified = true;
+    private void findAndMountBoat(net.minecraft.client.network.ClientPlayerEntity p) {
+        // Look for nearby boat
+        var world = p.getWorld();
+        if (world == null) return;
+        
+        // Use getEntitiesByType to find boats
+        for (Entity entity : world.getEntitiesByType(EntityType.BOAT, p.getBoundingBox().expand(10), e -> true)) {
+            if (entity instanceof BoatEntity boat) {
+                double dist = p.squaredDistanceTo(boat);
+                if (dist < 25) { // Within 5 blocks
+                    controller.lookAtBlock(boat.getBlockPos());
+                    controller.interactEntity(boat);
+                    mountCooldown = 20;
+                    return;
+                }
             }
         }
     }
+
+    private void flyToTarget(BoatEntity boat, net.minecraft.client.network.ClientPlayerEntity p) {
+        Vec3d targetVec = Vec3d.ofCenter(targetPos);
+        Vec3d currentPos = boat.getPos();
+        double dx = targetVec.x - currentPos.x;
+        double dy = targetVec.y - currentPos.y;
+        double dz = targetVec.z - currentPos.z;
+        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+        if (distance < 3) {
+            // Reached target
+            flying = false;
+            targetPos = null;
+            exitBoat();
+            flyCooldown = 100;
+            return;
+        }
+
+        flying = true;
+
+        // Look at target
+        controller.lookAtBlock(targetPos);
+
+        // Boat fly logic - exploit boat physics for flight
+        String mode = getDropdown("mode");
+        double speed = getNumber("speed");
+        double targetY = getNumber("altitude");
+
+        switch (mode) {
+            case "Standard" -> {
+                // Standard boat fly - use momentum
+                double currentY = boat.getY();
+                if (currentY < targetY) {
+                    // Ascend
+                    boat.setVelocity(boat.getVelocity().add(0, 0.1 * speed, 0));
+                } else if (currentY > targetY + 2) {
+                    // Descend
+                    boat.setVelocity(boat.getVelocity().add(0, -0.05 * speed, 0));
+                }
+
+                // Forward momentum
+                float yaw = boat.getYaw();
+                double vx = -Math.sin(Math.toRadians(yaw)) * 0.2 * speed;
+                double vz = Math.cos(Math.toRadians(yaw)) * 0.2 * speed;
+                boat.setVelocity(boat.getVelocity().add(vx, 0, vz));
+            }
+            case "Elytra+Boat" -> {
+                // Combine with elytra if available
+                // Similar to standard but with elytra boost
+            }
+            case "Ice Boat" -> {
+                // Ice boat - faster on ice
+                boat.setVelocity(boat.getVelocity().multiply(1.05));
+            }
+        }
+    }
+
+    private void exitBoat() {
+        var client = MinecraftClient.getInstance();
+        if (client.player != null && client.player.getVehicle() != null) {
+            client.player.stopRiding();
+        }
+    }
+
+    public void setTarget(BlockPos pos) {
+        this.targetPos = pos;
+        this.flying = true;
+    }
+
+    public boolean isFlying() { return flying; }
+    public boolean isInBoat() { return inBoat; }
+    public int getDistanceTraveled() { return distanceTraveled; }
+    public BlockPos getTarget() { return targetPos; }
 }

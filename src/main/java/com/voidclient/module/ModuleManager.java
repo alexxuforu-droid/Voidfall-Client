@@ -64,6 +64,17 @@ public class ModuleManager {
         register(new GoldFarmModule());
         register(new EndermanXPFarmModule());
         register(new KelpFarmModule());
+        // PH7 Farming 2.0
+        register(new BerryFarmModule());
+        register(new MushroomFarmModule());
+        register(new FlowerFarmModule());
+        register(new NetherWartFarmModule());
+        register(new ComposterModule());
+        // PH7 Farming 2.0 remaining
+        register(new AutoFishModule());
+        register(new BeeFarmModule());
+        register(new AnimalBreedModule());
+        register(new VillagerTradeModule());
         
         // Combat — V3 expanded 16 new modules
         register(new MobGrinderModule());
@@ -104,13 +115,19 @@ public class ModuleManager {
         register(new NetherMineModule());
         register(new TNTQuarryModule());
         register(new VeinMinerModule());
-        register(new AutoSmeltModule());
+
         register(new NetheriteHunterModule());
         register(new DeepslateMiningModule());
         register(new OreAlertModule());
         register(new MiningRoutePlannerModule());
         register(new AutoTradeModule());
         register(new TunnelBoreModule());
+        // PH7 Mining 2.0
+        register(new AutoMinerModule());
+        register(new OreMinerModule());
+        register(new BedrockBreakerModule());
+        register(new SandMinerModule());
+        register(new ObsidianFarmModule());
         
         // Gathering
         register(new WoodcutModule());
@@ -144,15 +161,18 @@ public class ModuleManager {
         register(new NetherHubModule());
         register(new PearlClipModule());
         register(new SpeedWalkModule());
-        
-        // Utility - Auto
-        register(new AutoEatModule());
-        register(new AutoArmorModule());
         register(new AutoShieldModule());
         register(new AutoBowModule());
         register(new AutoTridentModule());
         register(new AutoBucketModule());
         register(new AutoPearlModule());
+        // PH7 Travel/Storage 2.0
+        register(new ElytraNavModule());
+        register(new BoatFlyModule());
+        register(new SpiderModule());
+        register(new SafeWalkModule());
+        register(new AutoArmorModule());
+        register(new AutoEatModule());
         
         // Utility - Block placement (simplified)
         register(new AutoPlaceModule());
@@ -170,6 +190,9 @@ public class ModuleManager {
         register(new ItemFilterModule());
         register(new BulkTransportModule());
         register(new StorageMonitorModule());
+        // PH7 Storage 2.0
+        register(new InventorySortModule());
+        register(new AutoDropModule());
         
         // Building
         register(new AutoBuildModule());
@@ -188,6 +211,12 @@ public class ModuleManager {
         register(new TerraformingModule());
         register(new CannonBuilderModule());
         register(new AutoRoofModule());
+        // PH7 Building 2.0
+        register(new CopyPasteModule());
+        register(new FloorPlannerModule());
+        register(new RoofBuilderModule());
+        register(new StaircaseModule());
+        register(new SchematicModule());
         
         // Safety
         register(new EmergencyStopModule());

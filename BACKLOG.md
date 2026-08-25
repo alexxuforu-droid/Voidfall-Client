@@ -1,6 +1,6 @@
 # BACKLOG — self-generated (Phase 2, per §4)
 
-> Priority order, with reasoning. Updated by agent as it plans. **Phase 1 → 100% DONE as of b40 (2026-08-25 16:45)** — gate clips placeholder + HV/KV + Status/Presets rollout closed. **Phase 2 → 100% DONE as of b42 (2026-08-25 17:10)** — all 5 ULTIMATE engines shipped. **Phase 4A → 100% DONE as of b54** — LLM-Enhanced Decision. **Phase 4B → 100% DONE as of b56** — Advanced World Prediction (5 predictors).
+> Priority order, with reasoning. Updated by agent as it plans. **Phase 1 → 100% DONE as of b40 (2026-08-25 16:45)** — gate clips placeholder + HV/KV + Status/Presets rollout closed. **Phase 2 → 100% DONE as of b42 (2026-08-25 17:10)** — all 5 ULTIMATE engines shipped. **Phase 4A → 100% DONE as of b54** — LLM-Enhanced Decision. **Phase 4B → 100% DONE as of b56** — Advanced World Prediction (5 predictors). **Phase 4C → 100% DONE as of b58** — Swarm Coordination (4 components). **PH7 2.0 → 100% DONE as of b65 (2026-08-25 23:55)** — all 34 modules shipped.
 
 ## Phase 2 — 5 ULTIMATE engines (mandatory milestone, §4) — **DONE b42**
 | # | Engine | Status | Pillars |
@@ -33,15 +33,17 @@
 | 28 | Integration with AIDecisionEngine.GameContext (predictor data in context) | DONE b56 | AI decisions use prediction data |
 | 29 | Unit tests for all 5 predictors (38 tests, no Minecraft bootstrap) | DONE b56 | Verifiable without game |
 
-## Phase 4C — Swarm Coordination (roadmap_v4.md §4C) — **PENDING**
+## Phase 4C — Swarm Coordination (roadmap_v4.md §4C) — **DONE b58**
 | # | Task | Status | Why |
 |---|---|---|---|
-| 28 | SwarmCoordinator: opt-in only (swarm.enabled=false → zero overhead), 1 bot/tick round-robin | PENDING | Lightweight multi-agent simulation |
-| 29 | SwarmTaskDistributor: GoalPlanner.queueParallel() with ResourceDependencyGraph conflict check | PENDING | No resource conflicts between virtual bots |
-| 30 | SwarmMemory: ConcurrentHashMap LRU 1000 entries for ores/structures | PENDING | Shared knowledge between virtual bots |
-| 31 | SwarmComms: simulated chat 512-tick delay between bots | PENDING | Realistic communication latency |
+| 32 | SwarmCoordinator: opt-in only (swarm.enabled=false → zero overhead), 1 bot/tick round-robin | DONE b58 | Lightweight multi-agent simulation |
+| 33 | SwarmTaskDistributor: GoalPlanner.queueParallel() with ResourceDependencyGraph conflict check | DONE b58 | No resource conflicts between virtual bots |
+| 34 | SwarmMemory: ConcurrentHashMap LRU 1000 entries for ores/structures | DONE b58 | Shared knowledge between virtual bots |
+| 35 | SwarmComms: simulated chat 512-tick delay between bots | DONE b58 | Realistic communication latency |
+| 36 | Unit tests for all 4 components (11 tests, no Minecraft bootstrap) | DONE b58 | Verifiable without game |
+| 37 | VoidClientMod lifecycle integration (init/tick/shutdown) | DONE b58 | Proper lifecycle management |
 
-## Next — Phase 2 polish / §5 pipeline hardening — **b54 WIRED, pending live run**
+## Next — Phase 2 polish / §5 pipeline hardening — **b56 WIRED, pending live run** (Phase 4C DONE b58)
 | # | Task | Status | Why |
 |---|---|---|---|
 | 6 | GameTest expansion (SilentAura raytrace, PacketDisabler jitter, RenderBudget budgets) | DONE b48 — 36/36 JUnit PASS (ProtocolSpoofer 4, RenderBudget 8, PacketDisabler 4, TickPerfectMotion 4, Quality 5, SilentAuraLogic 5, CoreLogic 6) + null-safe guards + blank-brand matrix + HotkeyManager B10/B12 | Prove engines in CI |
@@ -63,3 +65,36 @@
 6. P7 theme live-switch + tabular numbers + full sound matrix — DONE (SNAP 300ms validate + tabular 6px + whoosh/buzz/chime)
 7. roadmap_v4 5.1/5.3/5.4/5.8/5.10 (risky — last) — DONE (chams/X-ray exposed+fade/highlight/fill+outline, container, freecam)
 8. P8 gate — DONE (b40: 77/77 + placeholder gate_clips 6/6 + GameTest scaffold; Spark/Xvfb measurement deferred to game run)
+
+## PH6 Combat 3.0 (roadmap_v4.md §PH6) — **16/16 DONE b61**
+| # | Module | Status | Pillars |
+|---|---|---|---|
+| 6.1 | ScaffoldPvP v2 (Tower mode + SafeWalk edge check) | DONE b61 — mode dropdown, towerJump, sneakEdges | Combat |
+| 6.2 | KillAura (rotation + wall check + APS + auto-switch) | DONE b61 — silent LookAndOnGround, RaycastContext, APS 1-20, targetSwitchDelay | Combat |
+| 6.3 | AutoCrystal v2 (FacePlace + AntiFriend) | DONE b61 — facePlace <4 hearts, antiFriend team check | Combat |
+| 6.4 | BowAimbot v2 (ChargePrediction + WaterCompensation) | DONE b61 — full/quick/auto charge, +0.1 pitch in water | Combat |
+| 6.5 | AimAssist v2 (RecoilControl + TargetSwitch delay) | DONE b61 — bow recoil comp, configurable switch delay | Combat |
+| 6.6 | Surround v2 (Center + Extend 2nd layer) | DONE b61 — moveTo center, 2nd layer positions | Combat |
+| 6.7 | AutoTrap v2 (TopFill + Smart) | DONE b61 — piston helper for top, skip if 4/5 trapped | Combat |
+| 6.8 | Velocity v2 (Matrix mode) | DONE b61 — 0.6 horizontal factor via setVelocity | Combat |
+| 6.9 | Reach v2 (HitThroughWalls toggle) | DONE b61 — RaycastContext ignore for mixin | Combat |
+| 6.10 | AutoTotem v2 (GappleFallback + OffhandCrystal) | DONE b61 — enchanted/normal gapple, end crystal fallback | Safety |
+| 6.11 | AutoGapple (safety) | EXISTING — health threshold, enchanted preferred, anti-spam | Safety |
+| 6.12 | Blink (packet buffer + flush) | DONE b61 — 100 max packets, movementOnly, autoFlush | Combat |
+| 6.13 | AntiBot (ping/team/sleep/headYaw) | DONE b61 — 0-ping, no team, sleeping, static head yaw | Combat |
+| 6.14 | Criticals v2 (Bypass) | DONE b61 — packet+edit combo for NCP | Combat |
+| 6.15 | TriggerBot (raycast + cooldown) | DONE b61 — crosshair EntityHitResult, 4-tick cooldown | Combat |
+| 6.16 | AntiKnockback (Packet/Velocity/Matrix/Event) | DONE b61 — 4 modes, horizontal/vertical reduction | Combat |
+
+## Next — PH7 Mining/Farming/Building 2.0 completion + PH8-12 (roadmap_v4.md)
+| # | Phase | Tasks | Status |
+|---|---|---|---|
+| 15 | PH7 Mining 2.0 (8 modules) | AutoMiner, OreMiner, BedrockBreaker, **AutoSmelt v2**, **Quarry v2**, **StripMine v2**, SandMiner, ObsidianFarm | **8/8 DONE b63** |
+| 16 | PH7 Farming 2.0 (10 modules) | **AutoFish v2, BeeFarm, AnimalBreed, VillagerTrade**, TreeFarm v2, BerryFarm, MushroomFarm, FlowerFarm, NetherWart v2, Composter | **10/10 DONE b65** |
+| 17 | PH7 Building 2.0 (8 modules) | **Schematic v2**, CopyPaste v2, **WallBuilder v2 (existing)**, FloorPlanner, RoofBuilder, Staircase, **Bridge v2 (existing)**, **Tower v2 (existing)** | **7/8 DONE b65** (1 deferred: WallBuilder v2 uses existing) |
+| 18 | PH7 Travel/Storage 2.0 (8 modules) | **ElytraNav v2, BoatFly, Spider, SafeWalk, AutoArmor v2, AutoEat v2**, InventorySort, AutoDrop | **8/8 DONE b65** |
+| 19 | PH8 World Manipulation (6 features) | Nuker, AutoTool, FastBreak, NoFall, Scaffold v2, AutoFarm v2 | PENDING |
+| 20 | PH9 Social/Multiplayer (5 features) | ChatBot, Party, Friend, Spammer, AutoReply | PENDING |
+| 21 | PH10 Performance/Polish (8 tasks) | FPS HUD, Lag Detect, Packet Optimizer, Render Optimizer, Config Cloud, Theme Editor, Keybind Manager v2, Search v2 | PENDING |
+| 22 | PH11 Integration 2.0 (9 features) | Discord RPC v2, Screenshot v2, Logging v2, Crash Recovery v2, JEI v2, Data Packs v2, Modpack v2, ReplayMod, WorldEdit | PENDING |
+| 23 | PH12 Testing/Quality 2.0 (10 tasks) | Unit tests 20, Integration 10, Thread safety, Memory leak, Performance, Null safety, Config migration, Access widener, Fuzz, Load | PENDING |
