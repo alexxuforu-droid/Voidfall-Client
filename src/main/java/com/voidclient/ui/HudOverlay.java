@@ -132,6 +132,7 @@ public class HudOverlay {
         if (!enabled) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null) return;
+        long t0 = System.nanoTime();
         long now = System.currentTimeMillis();
         int sw = mc.getWindow().getScaledWidth();
         int sh = mc.getWindow().getScaledHeight();
@@ -196,6 +197,10 @@ public class HudOverlay {
 
         // ===== PH5 5.8 container preview — hover chest within 8 blocks shows 9 slots DrawContext tooltip =====
         renderContainerPreview(ctx, tr, sw, sh, now);
+
+        // Phase 2 E2 — Full-Spectrum Render budget check (1.5ms HUD, 0.8ms backdrop separate)
+        float hudMs = (System.nanoTime() - t0) / 1_000_000f;
+        com.voidclient.visual.render.RenderBudget.recordHudMs(hudMs);
     }
 
     private void renderEventFeed(DrawContext ctx, TextRenderer tr, int sw, int sh, long now) {

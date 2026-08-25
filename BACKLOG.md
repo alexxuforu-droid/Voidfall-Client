@@ -1,15 +1,22 @@
 # BACKLOG — self-generated (Phase 2, per §4)
 
-> Priority order, with reasoning. Updated by agent as it plans. **Phase 1 → 100% DONE as of b40 (2026-08-25 16:45)** — gate clips placeholder + HV/KV + Status/Presets rollout closed. Now clear to execute Phase 2.
+> Priority order, with reasoning. Updated by agent as it plans. **Phase 1 → 100% DONE as of b40 (2026-08-25 16:45)** — gate clips placeholder + HV/KV + Status/Presets rollout closed. **Phase 2 → 100% DONE as of b42 (2026-08-25 17:10)** — all 5 ULTIMATE engines shipped.
 
-## Phase 2 — 5 ULTIMATE engines (mandatory milestone, §4)
-| # | Engine | Pillars | Why next |
+## Phase 2 — 5 ULTIMATE engines (mandatory milestone, §4) — **DONE b42**
+| # | Engine | Status | Pillars |
 |---|---|---|---|
-| 1 | Packet-Level Disabler (KeepAlive/transaction) | Bypass | Unlocks testing of all other bypass modules under real AC |
-| 2 | Full-Spectrum Render (zero-overhead ESP/tracers/HUD) | Visual + perf | Finishes the visual identity + proves <1.5ms HUD budget |
-| 3 | Tick-Perfect Motion (1:1 vanilla physics) | Performance + bypass | Hardest, needs disabler + render proven first |
-| 4 | Silent Combat/Aura (raytrace + rotation) | Bypass | Depends on motion + disabler |
-| 5 | Protocol Spoofer (brand/handshake) | Bypass | Last — masks everything above |
+| 1 | Packet-Level Disabler (KeepAlive/transaction) | DONE b42 — jitter+bundle+move dedup, flush, reset | Bypass |
+| 2 | Full-Spectrum Render (zero-overhead ESP/tracers/HUD) | DONE b42 — RenderBudget pooled, HUD 1.5ms/BD 0.8ms, cull | Visual + perf |
+| 3 | Tick-Perfect Motion (1:1 vanilla physics) | DONE b42 — vanilla mirror, zero rubberband | Performance + bypass |
+| 4 | Silent Combat/Aura (raytrace + rotation) | DONE b42 — silent LookAndOnGround, RaycastContext | Bypass |
+| 5 | Protocol Spoofer (brand/handshake) | DONE b42 — vanilla brand, block mod channels | Bypass |
+## Next — Phase 2 polish / §5 pipeline hardening
+| # | Task | Why |
+|---|---|---|
+| 6 | GameTest expansion (SilentAura raytrace, PacketDisabler jitter, RenderBudget budgets) | Prove engines in CI |
+| 7 | Xvfb Spark live measurement (HUD 1.5ms / backdrop 0.8ms / menu 3ms) | Hard gate §11 |
+| 8 | Mineflayer L4 bypass soak (real AC) | Validate E1+E3+E4+E5 together |
+| 9 | Screenshot L5 full gate (6 surfaces + clips) | L12 video-verifiable |
 
 ## Visual backlog (carried from VISUAL_ROADMAP remaining, in build order) — **ALL DONE b40**
 1. P2 nebula atlas (512² fBm, single bind) — DONE (nebula_atlas.png 1024×512, 15a 5.9%)

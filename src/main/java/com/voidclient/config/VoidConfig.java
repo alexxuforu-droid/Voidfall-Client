@@ -25,6 +25,12 @@ public class VoidConfig {
     public boolean enabled = true;
     public boolean showNotifications = true;
     public boolean showHud = true;
+    // Phase 2 ULTIMATE engines — bypass toggles (default off, zero overhead)
+    public boolean packetDisablerEnabled = false;
+    public boolean tickPerfectMotionEnabled = false;
+    public boolean silentAuraEnabled = false;
+    public boolean protocolSpooferEnabled = false;
+    public String spoofedBrand = "vanilla";
     
     // Safety
     public SafetyConfig safety = new SafetyConfig();

@@ -194,7 +194,9 @@ public class ModuleManager {
         register(new AutoTotemModule());
         register(new AutoGappleModule());
         register(new SafeSpotModule());
-        
+        // Phase 2 E4 — Silent Aura (tick-perfect, raytrace, silent rot)
+        register(new com.voidclient.module.combat.SilentAuraModule());
+
         // Visual
         register(new ESPModule());
         register(new com.voidclient.module.visual.ZoomModule());

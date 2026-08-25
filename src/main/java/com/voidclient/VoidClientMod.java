@@ -186,7 +186,11 @@ public class VoidClientMod implements ClientModInitializer {
             // Phase 1.1/1.5 safety systems
             ConnectionWatch.tick(client);
             AntiStuck.getInstance().tick(client);
-            
+            // Phase 2 ULTIMATE engines — zero overhead when disabled (early return)
+            try { com.voidclient.bypass.PacketDisabler.get().tick(); } catch (Exception ignored) {}
+            try { com.voidclient.movement.TickPerfectMotion.get().tick(client); } catch (Exception ignored) {}
+            try { com.voidclient.bypass.ProtocolSpoofer.get().tick(client); } catch (Exception ignored) {}
+
             // Save stats periodically
             if (System.currentTimeMillis() - lastStatSave > 300000) { // 5 minutes
                 Statistics.getInstance().save();

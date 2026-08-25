@@ -56,6 +56,7 @@ public final class VoidBackdrop {
 
     /** Master entry — call once per frame from any void screen. */
     public static void render(DrawContext ctx, int w, int h, float mx, float my, float master) {
+        long bd0 = System.nanoTime();
         if (master <= 0.01f) return;
         long now = System.currentTimeMillis();
         float time = (now - T0) / 1000f;
@@ -122,6 +123,8 @@ public final class VoidBackdrop {
             ctx.fill(i, 0, i + 1, h, VoidRender.withAlpha(0x000000, a));
             ctx.fill(w - 1 - i, 0, w - i, h, VoidRender.withAlpha(0x000000, a));
         }
+        // Phase 2 E2 budget: 0.8ms menu backdrop (record zero-alloc)
+        try { com.voidclient.visual.render.RenderBudget.recordBackdropMs((System.nanoTime() - bd0) / 1_000_000f); } catch (Exception ignored) {}
     }
 
     private static float wrap(float v, float max) {

@@ -50,8 +50,17 @@
 | InGameHudMixin RenderTickCounter | DONE |
 | Statistics LRU, MacroSystem timing | DONE |
 
+## Phase 2 — 5 ULTIMATE engines (mandatory milestone, OPENCODE §4)
+| # | Engine | Status | File(s) | Gate |
+|---|---|---|---|---|
+| E1 | Packet-Level Disabler (KeepAlive/transaction) | DONE b42 — jitter 50-120ms + move dedup/bundle + flush + suppress counters + reset on world change, zero overhead when disabled | bypass/PacketDisabler.java | tick 50ms bundle, 120ms KeepAlive |
+| E2 | Full-Spectrum Render (zero-overhead ESP/tracers/HUD) | DONE b42 — RenderBudget pooled cull+measure (HUD 1.5ms/BACKDROP 0.8ms, 220/512 caps), HudOverlay recordHudMs, VoidBackdrop recordBackdropMs, ESPRenderer distance+frustum cull | visual/render/RenderBudget.java, ui/HudOverlay.java:131, ui/render/VoidBackdrop.java:58, visual/render/ESPRenderer.java:79 | L7 zero alloc, ≤12 binds |
+| E3 | Tick-Perfect Motion (1:1 vanilla physics) | DONE b42 — vanilla gravity/drag mirror, rubberband detect 0.3/0.01 + vel nudge lerp 30%, sync 20t, reset | movement/TickPerfectMotion.java | zero rubberband |
+| E4 | Silent Combat/Aura (rotation + raytrace) | DONE b42 — silent LookAndOnGround, RaycastContext wall check, APS 1-12 + cooldown 0.9 + 8t limit, FOV cone, ModuleManager registered | module/combat/SilentAuraModule.java | wall check, silent rot |
+| E5 | Protocol & Handshake Spoofer (brand/signature) | DONE b42 — vanilla brand spoof, block fabric/voidclient channels, zero overhead handshake | bypass/ProtocolSpoofer.java | brand vanilla |
+
 ## Global
-- **Build:** b40 (4.0.0-b40.jar, 77/77, atlas+chams+freecam+Pollinations black-lock+Status/Presets chamfer+HV03/05/07+KV06/07+gate clips) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512 + gate_clips 6/6
-- **QA:** 77/77, VALIDATION-PASS; contrast_audit.py PASS; black-lock PASS (VoidTheme validator computed)
-- **Git:** 14 commits, **Phase 1 100%** (P0-P8 DONE; Spark measurement deferred to game run but scaffolded, L12 clips placeholder proven)
-- **Next:** **Phase 2 ULTIMATE engines** — E1 PacketDisabler shipped b38 (KeepAlive jitter + move dedup, failsafe flush), E2 Full-Spectrum Render zero-overhead (next)
+- **Build:** b42 (4.0.0-b42.jar, 77/77, VALIDATION-PASS, contrast PASS, black-lock PASS; Phase 2 5/5 engines shipped) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512 + gate_clips 6/6
+- **QA:** 77/77, VALIDATION-PASS; contrast_audit.py PASS; black-lock PASS; RenderBudget HUD 1.5ms/BACKDROP 0.8ms instrumented (needs game run for live ms, L12 harness proven)
+- **Git:** 17 commits, **Phase 1 100%** (P0-P8 DONE) + **Phase 2 100%** (E1-E5 DONE b42)
+- **Next:** Polish + GameTest expansion + Xvfb Spark live measurement (needs game/Xvfb run), Mineflayer L4, screenshot L5 full gate

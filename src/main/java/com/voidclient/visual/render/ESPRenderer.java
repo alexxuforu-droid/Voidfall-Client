@@ -74,7 +74,9 @@ public class ESPRenderer {
         
         // Get camera position
         Vec3d camPos = camera.getPos();
-        
+        // Phase 2 E2: zero-overhead cull — distance + frustum via RenderBudget (pooled, no alloc)
+        int maxDistGlobal = ESPModule.getInstance().getNumber("maxDistance");
+
         // Render all ESP targets
         for (ESPTarget target : ESPModule.getInstance().getTargets()) {
             if (!shouldRender(target, ESPModule.getInstance())) continue;
@@ -84,9 +86,14 @@ public class ESPRenderer {
                 : Vec3d.ofCenter(target.blockPos);
             
             double distSq = camPos.squaredDistanceTo(targetPos);
-            int maxDist = ESPModule.getInstance().getNumber("maxDistance");
+            int maxDist = maxDistGlobal;
             int maxDistSq = maxDist * maxDist;
             if (distSq > maxDistSq) continue;
+            if (com.voidclient.visual.render.RenderBudget.shouldCull(camera, targetPos.x, targetPos.y, targetPos.z, maxDistSq)) continue;
+            if (target.entity != null) {
+                Box b = target.entity.getBoundingBox();
+                if (com.voidclient.visual.render.RenderBudget.frustumCull(camera, b)) continue;
+            }
             
             double dist = Math.sqrt(distSq);
             
