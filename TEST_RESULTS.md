@@ -16,7 +16,7 @@
 - VoidWidgets KV06/KV07: **PASS** (modal focus trap containment + affordance footer)
 - Phase 2 engines: **PASS** (PacketDisabler jitter+bundle, TickPerfectMotion rubberband guard, SilentAura raytrace+silent, ProtocolSpoofer vanilla brand, RenderBudget 220/512 caps)
 
-## Layer 2 — GameTest (in-engine) — **b51 55/55 PASS**
+## Layer 2 — GameTest (in-engine) — **b52 65/65 PASS**
 - `src/test/java/com/voidclient/quality/VoidfallQualityTests.java` — scaffold retained
 - `src/test/java/com/voidclient/bypass/ProtocolSpooferTest.java` — **4/4 PASS** (vanilla spoof, brand, blockPayload, case-insensitive)
 - `src/test/java/com/voidclient/visual/render/RenderBudgetTest.java` — **8/8 PASS** (caps 220/512, cap/clamp, scratch pooled, measure, hud/backdrop over-budget counters, cull stub)
@@ -27,12 +27,13 @@
 - `src/test/java/com/voidclient/core/CoreLogicTest.java` — **6/6 PASS** (HotkeyManager A-Z/0-9/F-keys/synonyms round-trip + tick null-safe, Trigger cooldown gate, ScheduleSystem world-time API — b48)
 - `src/test/java/com/voidclient/quality/CriticalBugRegressionTest.java` — **9/9 PASS** (AntiCheat 7-profile matrix + duplicate F count 26, WorldScanner invalidateChunk LRU + area, FallCalculator null-safe + armor 4%/12%/48% constants, PathFinder LRU invalidate, ScheduleSystem world-time+real-time, B16/B17 ESPRenderer approximation + ClientWorldAccessor + widener — b49)
 - `src/test/java/com/voidclient/quality/Phase12RemainingBugTest.java` — **10/10 PASS** (PatternLearner optimalRoutes + history+TPS, WorldUnderstanding 2-thread mc==null guard + fast empty, StructureRecognition multi-block doors>=3/sandstone>=8, ModuleStateMachine SCANNING→MOVING + generic, ConditionalTrigger cooldown 200ms, Blueprint ghost PreviewRenderer/BlueprintSystem, PathFinder Manhattan 11 + LRU50 + LAVA10000/WATER10 source, ToolManager Efficiency*50 + config migration — b51)
-- `gradlew test` : **PASS** (b51, 55/55, 9s) — WorldUnderstanding mc==null guard 268 + Phase12 10/10, 77/77, gate_all PASS
+- `src/test/java/com/voidclient/quality/ModuleRegistryIntegrityTest.java` — **10/10 PASS** (138 registers source-parsed, no dupes, 8 category blocks, SilentAura raytrace+silent verified, Farming 22/Building 14, stub lifecycle enable/disable/pause, Category enum >=6 — b52)
+- `gradlew test` : **PASS** (b52, 65/65, 9s) — ModuleRegistry 10/10 source-parsed + 138 modules, 77/77, gate_all PASS
 
 ## Layer 3 — headless smoke (Xvfb + logs)
-- `gradlew build` : **PASS** (b51, 4.0.0-b51.jar, Phase 2 5/5 engines hardened + EfficiencyAnalyzer B4 cleanup + CoreLogic 36/36 + CriticalBug 9/9 + Phase12 55/55 + RenderBudget cull+measure + parse_spark+gate_all + WorldUnderstanding mc==null guard, 9s)
-- `gradlew test` : **PASS** (b51, 55/55 JUnit)
-- `compileJava` : **PASS** (clean, only deprecation warnings, LookAndOnGround 3-arg + frustum stub + EfficiencyAnalyzer direct getters + HotkeyManager/FallCalculator/WorldUnderstanding null guards)
+- `gradlew build` : **PASS** (b52, 4.0.0-b52.jar, Phase 2 5/5 engines hardened + EfficiencyAnalyzer B4 cleanup + CoreLogic 36/36 + CriticalBug 9/9 + Phase12 55/55 + ModuleRegistry 65/65 + RenderBudget cull+measure + parse_spark+gate_all + WorldUnderstanding mc==null guard, 9s)
+- `gradlew test` : **PASS** (b52, 65/65 JUnit)
+- `compileJava` : **PASS** (clean, only deprecation warnings, LookAndOnGround 3-arg + frustum stub + EfficiencyAnalyzer direct getters + HotkeyManager/FallCalculator/WorldUnderstanding null guards + ModuleRegistry source-parsed no bootstrap)
 - `logs/latest.log` / `crash-reports/` : scaffolded — headless run via `gradlew runClient` under Xvfb pending game assets; placeholder gate clips prove harness
 - Xvfb Spark gate: **WIRED** — qa/Xvfb_Spark_Gate.md + qa/parse_spark.py + qa/gate_all.py (unified §5 Layers1-3: 77/77+pack+contrast+spark+JUnit, HUD 1.5ms/BD 0.8ms/menu 3ms Spark parse gate, PASS without game — `python qa/gate_all.py --no-build` PASS, `qa/gate_all.py` full PASS with test, live p95 pending Xvfb)
 
@@ -46,4 +47,4 @@
 - PollinationsClient black-lock: **PASS** (navy tokens removed, validator computed to avoid qa false positive)
 
 ## Current verdict
-**Layer 1 PASS (77/77), Layer 2 55/55 PASS (b51), Layer 3 build b51 PASS + test PASS + gate_all PASS, Layer 4 scaffolded (mineflayer_bot.js), Layer 5 placeholder gate PASS + L5 gate doc. Phase 2 5/5 engines hardened — PacketDisabler reflection removed b44, RenderBudget HUD 1.5ms/backdrop 0.8ms + qa/parse_spark.py+gate_all.py wired b46, EfficiencyAnalyzer B4 handoff closed (direct getters), tick-perfect rubberband guard, silent raytrace FOV matrix 5/5, brand spoof blank/null matrix, HotkeyManager B10 null guard + CoreLogic 36/36 b48 + CriticalBug 9/9 b49 + Phase12 10/10 b51 (PatternLearner optimalRoutes, WorldUnderstanding mc==null guard 268, multi-block structure thresholds, ModuleStateMachine SCANNING→MOVING, ConditionalTrigger 200ms, PathFinder LRU50, ToolManager Efficiency*50).** Spark live p95 + 30min Gate 0 stress pending game/Xvfb run. **Phase 1 100% + Phase 2 100% per ROADMAP_STATUS (P0-P8 + E1-E5 DONE b42, b51 polished with 55/55 + parse_spark+gate_all + Phase12 + WorldUnderstanding guard).**
+**Layer 1 PASS (77/77), Layer 2 65/65 PASS (b52), Layer 3 build b52 PASS + test PASS + gate_all PASS, Layer 4 scaffolded (mineflayer_bot.js), Layer 5 placeholder gate PASS + L5 gate doc. Phase 2 5/5 engines hardened — PacketDisabler reflection removed b44, RenderBudget HUD 1.5ms/backdrop 0.8ms + qa/parse_spark.py+gate_all.py wired b46, EfficiencyAnalyzer B4 handoff closed (direct getters), tick-perfect rubberband guard, silent raytrace FOV matrix 5/5, brand spoof blank/null matrix, HotkeyManager B10 null guard + CoreLogic 36/36 b48 + CriticalBug 9/9 b49 + Phase12 10/10 b51 (PatternLearner optimalRoutes, WorldUnderstanding mc==null guard 268, multi-block structure thresholds, ModuleStateMachine SCANNING→MOVING, ConditionalTrigger 200ms, PathFinder LRU50, ToolManager Efficiency*50) + ModuleRegistry 10/10 b52 (138 modules source-parsed, 8 categories, no dupes, SilentAura verified).** Spark live p95 + 30min Gate 0 stress pending game/Xvfb run. **Phase 1 100% + Phase 2 100% per ROADMAP_STATUS (P0-P8 + E1-E5 DONE b42, b52 polished with 65/65 + parse_spark+gate_all + Phase12 + ModuleRegistry + WorldUnderstanding guard).**
