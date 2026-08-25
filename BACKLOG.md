@@ -1,6 +1,6 @@
 # BACKLOG — self-generated (Phase 2, per §4)
 
-> Priority order, with reasoning. Updated by agent as it plans. **Phase 1 → 100% DONE as of b40 (2026-08-25 16:45)** — gate clips placeholder + HV/KV + Status/Presets rollout closed. **Phase 2 → 100% DONE as of b42 (2026-08-25 17:10)** — all 5 ULTIMATE engines shipped.
+> Priority order, with reasoning. Updated by agent as it plans. **Phase 1 → 100% DONE as of b40 (2026-08-25 16:45)** — gate clips placeholder + HV/KV + Status/Presets rollout closed. **Phase 2 → 100% DONE as of b42 (2026-08-25 17:10)** — all 5 ULTIMATE engines shipped. **Phase 4A → 100% DONE as of b54** — LLM-Enhanced Decision. **Phase 4B → 100% DONE as of b56** — Advanced World Prediction (5 predictors).
 
 ## Phase 2 — 5 ULTIMATE engines (mandatory milestone, §4) — **DONE b42**
 | # | Engine | Status | Pillars |
@@ -22,14 +22,16 @@
 | 21 | AIDecisionEngine integration: async request every 400 ticks, maps actions to modules | DONE b54 | LLM suggestions feed into utility-scored action queue |
 | 22 | VoidClientMod: initialize/shutdown LLMManager | DONE b54 | Proper lifecycle management |
 
-## Phase 4B — Advanced World Prediction (roadmap_v4.md §4B) — **PENDING**
+## Phase 4B — Advanced World Prediction (roadmap_v4.md §4B) — **DONE b56**
 | # | Task | Status | Why |
 |---|---|---|---|
-| 23 | PlayerPredictor: closest 8 players, pooled Vec3d[20], predict pos+vel*flightTime | PENDING | BowAimbot/PvP accuracy improvement |
-| 24 | BlockPredictor: active path radius 8, cache 20 ticks, falling sand/gravel/pistons/doors | PENDING | PathFinder avoids predicted hazards |
-| 25 | YieldPredictor: ResourceTracker pickup rates → diamonds/hour decay, move suggestion | PENDING | Mining efficiency optimization |
-| 26 | WeatherPredictor: rain gradient + thunder timer → fishing bonus activation | PENDING | Farming automation enhancement |
-| 27 | TickPredictor: PatternLearner.getPredictedTPS() 1s ahead via moving avg | PENDING | Pre-scale delays for TPS drops |
+| 23 | PlayerPredictor: closest 8 players, pooled Vec3d[20], predict pos+vel*flightTime | DONE b56 | BowAimbot/PvP accuracy improvement |
+| 24 | BlockPredictor: active path radius 8, cache 20 ticks, falling sand/gravel/pistons/doors | DONE b56 | PathFinder avoids predicted hazards |
+| 25 | YieldPredictor: ResourceTracker pickup rates → diamonds/hour decay, move suggestion | DONE b56 | Mining efficiency optimization |
+| 26 | WeatherPredictor: rain gradient + thunder timer → fishing bonus activation | DONE b56 | Farming automation enhancement |
+| 27 | TickPredictor: PatternLearner.getPredictedTPS() 1s ahead via moving avg | DONE b56 | Pre-scale delays for TPS drops |
+| 28 | Integration with AIDecisionEngine.GameContext (predictor data in context) | DONE b56 | AI decisions use prediction data |
+| 29 | Unit tests for all 5 predictors (38 tests, no Minecraft bootstrap) | DONE b56 | Verifiable without game |
 
 ## Phase 4C — Swarm Coordination (roadmap_v4.md §4C) — **PENDING**
 | # | Task | Status | Why |

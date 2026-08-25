@@ -13,6 +13,11 @@ import net.minecraft.util.math.BlockPos;
 import com.voidclient.ai.GoalPlanner.GoalPlan;
 import com.voidclient.ai.LLMManager;
 import com.voidclient.ai.LLMParser;
+import com.voidclient.ai.PlayerPredictor;
+import com.voidclient.ai.BlockPredictor;
+import com.voidclient.ai.YieldPredictor;
+import com.voidclient.ai.WeatherPredictor;
+import com.voidclient.ai.TickPredictor;
 
 public class AIDecisionEngine {
 
@@ -27,6 +32,11 @@ public class AIDecisionEngine {
     private final EfficiencyAnalyzer efficiencyAnalyzer = EfficiencyAnalyzer.getInstance();
     private final PatternLearner patternLearner = PatternLearner.getInstance();
     private final LLMManager llmManager = LLMManager.getInstance();
+    private final PlayerPredictor playerPredictor = PlayerPredictor.getInstance();
+    private final BlockPredictor blockPredictor = BlockPredictor.getInstance();
+    private final YieldPredictor yieldPredictor = YieldPredictor.getInstance();
+    private final WeatherPredictor weatherPredictor = WeatherPredictor.getInstance();
+    private final TickPredictor tickPredictor = TickPredictor.getInstance();
 
     private boolean running = false;
     private int tickCounter = 0;
@@ -73,6 +83,13 @@ public class AIDecisionEngine {
         if (!running) return;
 
         tickCounter++;
+
+        // Phase 4B: Advanced World Prediction — tick all predictors
+        playerPredictor.tick();
+        blockPredictor.tick();
+        yieldPredictor.tick();
+        weatherPredictor.tick();
+        tickPredictor.tick();
 
         if (tickCounter % 20 == 0) {
             contextAwareness.update();
@@ -295,6 +312,13 @@ public class AIDecisionEngine {
         return adaptiveTiming.getOptimalDelay(moduleName, actionType);
     }
 
+    // Phase 4B: Predictor accessors
+    public PlayerPredictor getPlayerPredictor() { return playerPredictor; }
+    public BlockPredictor getBlockPredictor() { return blockPredictor; }
+    public YieldPredictor getYieldPredictor() { return yieldPredictor; }
+    public WeatherPredictor getWeatherPredictor() { return weatherPredictor; }
+    public TickPredictor getTickPredictor() { return tickPredictor; }
+
     public GoalPlan planGoal(String goalDescription) {
         return goalPlanner.plan(goalDescription);
     }
@@ -460,12 +484,28 @@ public class AIDecisionEngine {
         public double xpGainRate = 0.0;
         public double distanceTraveledPerMin = 0.0;
         public int containerCount = 0;
+
+        // Phase 4B: Predictor data
+        public double predictedDiamondsPerHour = 0;
+        public String yieldMoveRecommendation = "";
+        public boolean fishingBonusActive = false;
+        public int ticksUntilClear = 0;
+        public int ticksUntilThunderEnds = 0;
+        public String weatherForecast = "Clear";
+        public double predictedTPS = 20.0;
+        public double predictedTPS1sAhead = 20.0;
+        public double delayScale = 1.0;
+        public int tpsSeverity = 0;
+        public boolean tpsDropping = false;
+        public List<PlayerPredictor.PlayerTrack> trackedPlayers = Collections.emptyList();
+        public List<BlockPredictor.PredictedBlock> pathHazards = Collections.emptyList();
+
         public long timestamp = System.currentTimeMillis();
 
         @Override
         public String toString() {
-            return String.format("Context{phase=%s, time=%s, dim=%s, weather=%s, health=%.0f%% (trend %.2f), hunger=%.0f%%, inv=%d%%, light=%d, tool=%.0f%%, biome=%s (threat %.1f), hostiles=%d, players=%d}",
-                phase, timeOfDay, dimension, weather, healthPercent * 100, healthTrend, hungerPercent * 100, inventoryFullness, lightLevel, toolDurabilityPercent*100, biome, biomeThreat, nearbyHostiles, nearbyPlayers);
+            return String.format("Context{phase=%s, time=%s, dim=%s, weather=%s, health=%.0f%% (trend %.2f), hunger=%.0f%%, inv=%d%%, light=%d, tool=%.0f%%, biome=%s (threat %.1f), hostiles=%d, players=%d, diamonds/hr=%.1f, TPS=%.1f->%.1f}",
+                phase, timeOfDay, dimension, weather, healthPercent * 100, healthTrend, hungerPercent * 100, inventoryFullness, lightLevel, toolDurabilityPercent*100, biome, biomeThreat, nearbyHostiles, nearbyPlayers, predictedDiamondsPerHour, predictedTPS, predictedTPS1sAhead);
         }
     }
 
@@ -632,6 +672,22 @@ public class AIDecisionEngine {
             ctx.containerCount = 0; // placeholder, populated by WorldUnderstanding if available
 
             ctx.timestamp = now;
+
+            // Phase 4B: Populate predictor data (use static getInstance since ContextAwareness is static)
+            ctx.predictedDiamondsPerHour = YieldPredictor.getInstance().getPredictedDiamondsPerHour();
+            ctx.yieldMoveRecommendation = YieldPredictor.getInstance().getMoveRecommendation();
+            ctx.fishingBonusActive = WeatherPredictor.getInstance().isFishingBonusActive();
+            ctx.ticksUntilClear = WeatherPredictor.getInstance().getTicksUntilClear();
+            ctx.ticksUntilThunderEnds = WeatherPredictor.getInstance().getTicksUntilThunderEnds();
+            ctx.weatherForecast = WeatherPredictor.getInstance().getForecast();
+            ctx.predictedTPS = TickPredictor.getInstance().getPredictedTPS();
+            ctx.predictedTPS1sAhead = TickPredictor.getInstance().getPredictedTPS1sAhead();
+            ctx.delayScale = TickPredictor.getInstance().getDelayScale();
+            ctx.tpsSeverity = TickPredictor.getInstance().getSeverity();
+            ctx.tpsDropping = TickPredictor.getInstance().isTPSDropping();
+            ctx.trackedPlayers = PlayerPredictor.getInstance().getTrackedPlayers();
+            ctx.pathHazards = BlockPredictor.getInstance().getHazardsNearPath(new ArrayList<>(), 20);
+
             ctx.phase = determinePhase(ctx, player);
 
             currentContext = ctx;
@@ -720,7 +776,8 @@ public class AIDecisionEngine {
 
         public void update() {
             try {
-                double predicted = PatternLearner.getInstance().getPredictedTPS();
+                // Phase 4B: Use TickPredictor for more accurate TPS prediction
+                double predicted = TickPredictor.getInstance().getPredictedTPS1sAhead();
                 serverTickRate = (int) Math.round(predicted);
                 if (serverTickRate < 1) serverTickRate = 20;
             } catch (Exception e) { serverTickRate = 20; }
@@ -753,10 +810,9 @@ public class AIDecisionEngine {
                 if (successRate > 0.9) computed = (int) (computed * 0.8);
                 baseDelay = Math.max(baseDelay, computed);
             }
-            // A2: TPS compensation
-            if (serverTickRate < 18) baseDelay = (int)(baseDelay * 1.5);
-            if (serverTickRate < 12) baseDelay = (int)(baseDelay * 2.0);
-            if (serverTickRate < 8)  baseDelay = (int)(baseDelay * 3.0);
+            // A2: TPS compensation — use TickPredictor delay scale
+            double tickDelayScale = TickPredictor.getInstance().getDelayScale();
+            baseDelay = (int) (baseDelay * tickDelayScale);
             // A3: Latency compensation
             try {
                 var mc = net.minecraft.client.MinecraftClient.getInstance();

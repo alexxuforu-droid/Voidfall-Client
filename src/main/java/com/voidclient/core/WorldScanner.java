@@ -38,6 +38,7 @@ public class WorldScanner {
     
     private WorldScanner() {
         client = MinecraftClient.getInstance();
+        // Client may be null in test environment
     }
     
     /** Get cached results or empty list if expired */
@@ -111,6 +112,7 @@ public class WorldScanner {
      * dramatically reducing redundant world reads.
      */
     public List<BlockPos> findBlocksCached(BlockPos center, int radius, net.minecraft.block.Block... targetBlocks) {
+        if (client == null) return new ArrayList<>();
         World world = client.world;
         if (world == null) return new ArrayList<>();
         
@@ -146,6 +148,8 @@ public class WorldScanner {
     
     private List<BlockPos> getOrScanChunk(int cx, int cz, int minY, int maxY, String targetsKey,
                                            net.minecraft.block.Block... targetBlocks) {
+        if (client == null || client.world == null) return new ArrayList<>();
+        
         ChunkCacheKey key = new ChunkCacheKey(cx, cz, targetsKey, minY, maxY);
         
         ChunkCacheEntry entry = chunkCache.get(key);

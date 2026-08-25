@@ -64,10 +64,10 @@
  | — | Module registry integrity (Phase14.1 audit 90+ modules) | DONE b52 — 138 registers (Farming 22/Building 14/Combat 30+), no dupes, 8 categories, SilentAura raytrace+silent verified, stub lifecycle enable/disable/pause contracts, 65/65 | quality/ModuleRegistryIntegrityTest.java 10/10 | 138 modules, 0 dupes |
 
 ## Global
-- **Build:** b54 (4.0.0-b54.jar, 77/77, VALIDATION-PASS, contrast PASS, black-lock PASS; Phase 2 5/5 engines shipped + L2 65/65 unit tests PASS) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512 + gate_clips 6/6 + qa/parse_spark.py + qa/gate_all.py
-- **QA:** 77/77, VALIDATION-PASS; contrast_audit.py PASS; black-lock PASS; RenderBudget HUD 1.5ms/BACKDROP 0.8ms instrumented + EfficiencyAnalyzer B4 cleanup (direct getters, dead NoSuchMethodError removed) + null-safe PacketDisabler/TickPerfectMotion/HotkeyManager/FallCalculator/WorldUnderstanding + CriticalBugRegression 9/9 + CoreLogicTest 6 + Phase12Remaining 10/10 + ModuleRegistry 10/10 + parse_spark PASS + gate_all PASS (needs game run for live Spark p95, L12 harness proven)
-- **Git:** 25 commits, **Phase 1 100%** (P0-P8 DONE) + **Phase 2 100%** (E1-E5 DONE b42, hardened b43 25/25 + b44 30/30 + b46 EfficiencyAnalyzer+gate_all + b48 CoreLogic 36/36 + b49 CriticalBug 45/45 + b51 Phase12 55/55 + b52 ModuleRegistry 65/65 + WorldUnderstanding mc==null guard + .gitignore logs/)
-- **Next:** Live Xvfb Spark p95 measurement (HUD 1.5ms / backdrop 0.8ms / menu 3ms) via qa/parse_spark.py + qa/gate_all.py, 10min Mineflayer bypass soak on Paper+Vulcan, 30fps clip capture 6 surfaces + /voidfall fx PLAY ALL — harnesses wired b44-b52 (qa/Xvfb_Spark_Gate.md + qa/parse_spark.py + qa/gate_all.py + qa/Mineflayer_L4_BypassSoak.md + qa/mineflayer_bot.js)
+- **Build:** b56 (4.0.0-b56.jar, 77/77, VALIDATION-PASS, contrast PASS, black-lock PASS; Phase 2 5/5 engines + Phase 4A LLM + Phase 4B Predictors shipped + L2 65/65 unit tests PASS) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512 + gate_clips 6/6 + qa/parse_spark.py + qa/gate_all.py
+- **QA:** 77/77, VALIDATION-PASS; contrast_audit.py PASS; black-lock PASS; RenderBudget HUD 1.5ms/BACKDROP 0.8ms instrumented + EfficiencyAnalyzer B4 cleanup + null-safe all + CriticalBugRegression 9/9 + CoreLogicTest 6 + Phase12Remaining 10/10 + ModuleRegistry 10/10 + Phase4BPredictorTest 38/38 + parse_spark PASS + gate_all PASS (needs game run for live Spark p95, L12 harness proven)
+- **Git:** 25 commits, **Phase 1 100%** (P0-P8 DONE) + **Phase 2 100%** (E1-E5 DONE b42) + **Phase 4A 100%** (b54) + **Phase 4B 100%** (b56) — all verifiable without game
+- **Next:** Live Xvfb Spark p95 measurement (HUD 1.5ms / backdrop 0.8ms / menu 3ms) via qa/parse_spark.py + qa/gate_all.py, 10min Mineflayer bypass soak on Paper+Vulcan, 30fps clip capture 6 surfaces + /voidfall fx PLAY ALL — harnesses wired b44-b56 (qa/Xvfb_Spark_Gate.md + qa/parse_spark.py + qa/gate_all.py + qa/Mineflayer_L4_BypassSoak.md + qa/mineflayer_bot.js); Phase 4C Swarm Coordination pending
 
 ## Phase 4A — LLM-Enhanced Decision (roadmap_v4.md §4A)
 | # | Task | Status | File(s) |
@@ -79,3 +79,14 @@
 | 4A5 | Launcher switch (llm.enabled toggle, zero overhead when disabled) | DONE b54 | config/VoidConfig.java + launcher/main.go + ai/LLMManager.java |
 | 4A6 | Model selector (qwen2.5:1.5b / llama3.2:3b / mistral:7b / custom) | DONE b54 | config/VoidConfig.java + launcher/main.go |
 | 4A7 | Integration with AIDecisionEngine (async request every 400 ticks, maps to modules) | DONE b54 | ai/AIDecisionEngine.java + ai/LLMManager.java |
+
+## Phase 4B — Advanced World Prediction (roadmap_v4.md §4B)
+| # | Task | Status | File(s) |
+|---|---|---|---|
+| 4B1 | PlayerPredictor: closest 8 players, pooled Vec3d[20], predict pos+vel*flightTime | DONE b56 | ai/PlayerPredictor.java |
+| 4B2 | BlockPredictor: active path radius 8, cache 20 ticks, falling sand/gravel/pistons/doors | DONE b56 | ai/BlockPredictor.java |
+| 4B3 | YieldPredictor: ResourceTracker pickup rates → diamonds/hour decay, move suggestion | DONE b56 | ai/YieldPredictor.java |
+| 4B4 | WeatherPredictor: rain gradient + thunder timer → fishing bonus activation | DONE b56 | ai/WeatherPredictor.java |
+| 4B5 | TickPredictor: PatternLearner.getPredictedTPS() 1s ahead via moving avg, delay pre-scaling | DONE b56 | ai/TickPredictor.java |
+| 4B6 | Integration with AIDecisionEngine.GameContext (predictor data in context) | DONE b56 | ai/AIDecisionEngine.java (ContextAwareness) |
+| 4B7 | Unit tests for all 5 predictors (38 tests, no Minecraft bootstrap) | DONE b56 | quality/Phase4BPredictorTest.java |
