@@ -83,6 +83,13 @@ public class PatternLearner {
     public void recordAction(String moduleName, String action, BlockPos pos, boolean success) {
         actionHistory.add(new ActionEvent(moduleName, action, pos, success, System.currentTimeMillis()));
     }
+    
+    /** Record a mining target for route learning — called by mining modules */
+    public void recordMiningTarget(String moduleName, BlockPos target, boolean success) {
+        MiningPattern pattern = miningPatterns.computeIfAbsent(moduleName, k -> new MiningPattern());
+        pattern.moduleName = moduleName;
+        pattern.recordMiningTarget(target, success);
+    }
 
     /** Get predicted server TPS */
     public double getPredictedTPS() {
@@ -206,10 +213,36 @@ public class PatternLearner {
         public Map<BlockPos, Integer> yieldMap = new HashMap<>();
         public long lastAction = 0;
         public double avgTimeBetweenActions = 0;
+        
+        // Track current mining path for route learning
+        private final List<BlockPos> currentPath = new ArrayList<>();
+        private BlockPos lastTarget = null;
 
         public void recordAction(Module module) {
             actionCount++;
             lastAction = System.currentTimeMillis();
+        }
+        
+        /** Record a mining target attempt */
+        public void recordMiningTarget(BlockPos target, boolean success) {
+            if (success) {
+                successCount++;
+                yieldMap.merge(target, 1, Integer::sum);
+                
+                // Learn route: if we have a previous target, record the path between them
+                if (lastTarget != null) {
+                    String routeKey = lastTarget.toString() + "->" + target.toString();
+                    List<BlockPos> route = optimalRoutes.computeIfAbsent(routeKey, k -> new ArrayList<>());
+                    // Simple path: direct line between targets
+                    route.clear();
+                    route.add(lastTarget.toImmutable());
+                    route.add(target.toImmutable());
+                }
+                lastTarget = target.toImmutable();
+            } else {
+                // Reset path on failure
+                currentPath.clear();
+            }
         }
     }
 

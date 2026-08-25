@@ -7,7 +7,7 @@ import com.voidclient.ui.sound.SoundManager;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
-public class SettingsUI extends Screen {
+public class SettingsUI extends VoidScreen {
     
     private VoidConfig config;
     private int selectedTab = 0;
@@ -33,8 +33,7 @@ public class SettingsUI extends Screen {
         super.init();
     }
     
-    @Override
-    public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
+        protected void renderContent(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
         savedMouseX = mouseX;
         savedMouseY = mouseY;
         
@@ -115,7 +114,7 @@ public class SettingsUI extends Screen {
             case 1 -> {
                 context.drawTextWithShadow(this.textRenderer, Text.of("§l§5Keybinds"), cx, y, VoidRender.COLOR_TEXT);
                 y += 20;
-                String[][] keybinds = {{"Open UI", "V"}, {"Quick Start/Stop", "J"}, {"Emergency Stop", "K"}, {"Pause/Resume", "P"}, {"Toggle HUD", "H"}};
+                String[][] keybinds = {{"Open Client", "ESC menu"}, {"Quick Start/Stop", "J"}, {"Emergency Stop", "K"}, {"Pause/Resume", "P"}, {"Toggle HUD", "H"}};
                 for (String[] kb : keybinds) {
                     context.drawTextWithShadow(this.textRenderer, Text.of("§f" + kb[0]), cx, y + 5, VoidRender.COLOR_TEXT);
                     VoidRender.drawRoundedRectWithBorder(context, cx + 250, y, 40, 20, 4, VoidRender.COLOR_HOVER, VoidRender.COLOR_ACCENT);
@@ -330,7 +329,7 @@ public class SettingsUI extends Screen {
                 int w = Math.min(300, textRenderer.getWidth(desc) + 16);
                 int h = 20;
                 context.fill(tx-2, ty-2, tx+w+2, ty+h+2, 0xDD000000);
-                context.fill(tx, ty, tx+w, ty+h, 0xCC0A0A1E);
+                context.fill(tx, ty, tx+w, ty+h, 0xCC050507);
                 // Draw border
                 context.fill(tx, ty, tx+w, ty+1, 0x6600D4AA);
                 context.drawTextWithShadow(textRenderer, desc, tx+6, ty+6, 0xFFF8F9FA);

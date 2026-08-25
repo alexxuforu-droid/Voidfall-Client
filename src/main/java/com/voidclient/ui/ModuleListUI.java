@@ -5,304 +5,667 @@ import com.voidclient.module.Module;
 import com.voidclient.module.ModuleCategory;
 import com.voidclient.module.ModuleManager;
 import com.voidclient.module.ModuleSetting;
+import com.voidclient.ui.render.VoidMotion;
+import com.voidclient.ui.render.VoidWidgets;
 import com.voidclient.ui.render.VoidRender;
 import com.voidclient.ui.sound.SoundManager;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class ModuleListUI extends Screen {
+/**
+ * Module list — VISUAL_OVERHAUL §3.7 (the lists pass).
+ * M01 enable=fall · M02 disable=sink · M03 enable wipe · M04 chip crossfade ·
+ * M05 dependency warn pulse · M06 search filter collapse · M07 match highlight ·
+ * M08 smooth scroll · M09 edge fades · M10 scrollbar · M11 4-step expand · M12 collapse sink.
+ */
+public class ModuleListUI extends VoidScreen {
 
     private ModuleManager moduleManager;
     private ModuleCategory category;
     private List<Module> modules;
-    private Map<Module, Float> toggleStates;
-    private int scrollOffset = 0;
-    private int savedMouseX, savedMouseY;
-    private int hoveredModule = -1;
 
+    private int hoveredModule = -1;
     private int cardWidth, cardHeight = 65, cardSpacing = 8;
 
-    // Settings panel state
+    // M08 smooth scroll / M10 scrollbar / SV01 fling / SV02 rubber-band
+    private int scrollTarget = 0;
+    private float scrollCur = 0f;
+    private float scrollVel = 0f;
+    private long lastScrollAt = 0L;
+
+    // M06/M07 search
+    private String search = "";
+
+    // M11/M12 expansion
     private int expandedModuleIndex = -1;
-    private int settingsScrollOffset = 0;
+    private int collapseIdx = -1;
+    private long expandAt = 0L;
+
+    // M01/M02/M03 event stamps
+    private final Map<String, Long> enableAt = new HashMap<>();
+    private final Map<String, Long> disableAt = new HashMap<>();
+
+    // M04 chip crossfade
+    private final Map<String, String> chipPrev = new HashMap<>();
+    private final Map<String, String> chipOld = new HashMap<>();
+    private final Map<String, Long> chipChangedAt = new HashMap<>();
+
+    // M06 collapse factors
+    private final Map<String, Float> visMap = new HashMap<>();
+
+    // H13 neighbor dim — uses previous frame's hover state (1-frame lag, imperceptible)
+    private boolean lastFrameAnyHover = false;
+
+    // VoidWidgets v3 state
+    private String activeSlider = null;
+    private String openDropdown = null;
+
+    private static final int ROWS_TOP = 74;
+    private static final long EXPAND_MS = 160L, COLLAPSE_MS = 140L, CHIP_FADE_MS = 120L;
+
+    private int savedMouseX, savedMouseY;
 
     public ModuleListUI(ModuleCategory category) {
         super(Text.of(category.getName()));
         this.moduleManager = ModuleManager.getInstance();
         this.category = category;
         this.modules = moduleManager.getModulesByCategory(category);
-        this.toggleStates = new HashMap<>();
-        for (Module m : modules) {
-            toggleStates.put(m, m.isEnabled() ? 1.0f : 0.0f);
-        }
     }
 
     @Override
-    protected void init() { super.init(); cardWidth = this.width - 60; }
+    protected void init() {
+        super.init();
+        cardWidth = this.width - 60;
+        armCascade();
+    }
 
-    @Override
-    public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
+    // ==================== helpers ====================
+
+    private boolean matchesQuery(Module m) {
+        if (search.isEmpty()) return true;
+        return (m.getName() + " " + m.getDescription()).toLowerCase()
+            .contains(search.toLowerCase());
+    }
+
+    /** Advance one eased step toward the M06 target (call once per frame, in order). */
+    private float visEase(Module m) {
+        String k = "vf:" + m.getName();
+        float target = matchesQuery(m) ? 1f : 0f;
+        float cur = visMap.containsKey(k) ? visMap.get(k) : target;
+        float next = cur + (target - cur) * 0.22f;
+        if (Math.abs(next - target) < 0.03f) next = target;
+        visMap.put(k, next);
+        return next;
+    }
+
+    /** Read-only peek at the M06 factor. */
+    private float visPeek(Module m) {
+        String k = "vf:" + m.getName();
+        return visMap.containsKey(k) ? visMap.get(k) : (matchesQuery(m) ? 1f : 0f);
+    }
+
+    /** M06 — re-arm the cascade so matching rows fall into place on every filter change. */
+    private void armCascade() {
+        int vi = 0;
+        for (Module m : modules) {
+            boolean match = matchesQuery(m);
+            VoidMotion.restart("ml:fall:" + m.getName());
+            VoidMotion.progress("ml:fall:" + m.getName(),
+                match ? VoidMotion.staggerDelay(vi) : -1L, VoidMotion.DUR_STANDARD);
+            if (match) vi++;
+        }
+    }
+
+    /** M11/M12 — quantized 4-step reveal fraction for row i (0, .25, .5, .75, 1). */
+    private float expandStep(int i, long now) {
+        boolean open = i == expandedModuleIndex;
+        boolean closing = i == collapseIdx;
+        if (!open && !closing) return 0f;
+        float raw = open ? Math.min(1f, (now - expandAt) / (float) EXPAND_MS)
+                         : 1f - Math.min(1f, (now - expandAt) / (float) COLLAPSE_MS);
+        return (float) (Math.ceil(Math.max(0f, raw) * 4f) / 4.0);
+    }
+
+    private int settingsFullExtra(Module m) {
+        return 16 + m.getSettings().size() * 32;
+    }
+
+    private int settingsRevealExtra(Module m, float step) {
+        return Math.round(settingsFullExtra(m) * step);
+    }
+
+    /** Y of row index under current scroll/visibility/expansion (for hit-testing). */
+    private int rowY(int index, long now) {
+        int y = ROWS_TOP - Math.round(scrollCur);
+        for (int i = 0; i < index; i++) {
+            Module m = modules.get(i);
+            int extra = (i == expandedModuleIndex && m.hasSettings())
+                ? settingsRevealExtra(m, expandStep(i, now)) : 0;
+            y += Math.round((cardHeight + cardSpacing) * visPeek(m)) + extra;
+        }
+        return y;
+    }
+
+    private int totalContentHeight(long now) {
+        int hgt = 0;
+        for (int i = 0; i < modules.size(); i++) {
+            Module m = modules.get(i);
+            int extra = (i == expandedModuleIndex && m.hasSettings())
+                ? settingsFullExtra(m) : 0;
+            hgt += Math.round((cardHeight + cardSpacing) * visPeek(m)) + extra;
+        }
+        return hgt;
+    }
+
+    private String chipKey(Module m) {
+        if (m.wasAutoDisabledByDeps()) return "DEPS";
+        if (m.isPaused()) return "PAUSED";
+        return m.isEnabled() ? "RUNNING" : "OFF";
+    }
+
+    private void markEnabled(Module m, long now) {
+        enableAt.put(m.getName(), now);
+        disableAt.remove(m.getName());
+        VoidMotion.restart("ml:drop:" + m.getName());     // M01
+        VoidMotion.restart("ml:wipe:" + m.getName());     // M03
+    }
+
+    private void markDisabled(Module m, long now) {
+        disableAt.put(m.getName(), now);
+        enableAt.remove(m.getName());
+        VoidMotion.restart("ml:sink:" + m.getName());     // M02
+    }
+
+    // ==================== render ====================
+
+        protected void renderContent(DrawContext context, int mouseX, int mouseY, float delta) {
         savedMouseX = mouseX;
         savedMouseY = mouseY;
+        long now = System.currentTimeMillis();
         VoidRender.updateAnimTime(delta * 0.05f);
+        TextRenderer tr = this.textRenderer;
 
-        VoidRender.drawGradient(context, 0, 0, this.width, this.height, VoidRender.COLOR_PRIMARY, VoidRender.COLOR_BACKGROUND);
-        int overlayAlpha = (int) (200 * VoidRender.getCurrent().backgroundOpacity);
-        context.fill(0, 0, this.width, this.height, (overlayAlpha << 24));
+        // backdrop
+        VoidRender.drawGradient(context, 0, 0, this.width, this.height,
+            VoidRender.COLOR_PRIMARY, VoidRender.COLOR_BACKGROUND);
+        context.fill(0, 0, this.width, this.height,
+            (int) (200 * VoidRender.getCurrent().backgroundOpacity) << 24);
+
+        // M08/SV01/SV02 — fling + rubber-band scroll physics (interruptible)
+        int regionTop = ROWS_TOP;
+        int regionBot = this.height - 52;
+        int maxScrollPre = Math.max(0, totalContentHeight(now) - (regionBot - regionTop));
+        scrollVel *= 0.92f;                                     // friction
+        if (Math.abs(scrollVel) < 0.05f) scrollVel = 0f;
+        scrollCur += scrollVel;                                 // fling integration
+        scrollCur += (scrollTarget - scrollCur) * 0.25f;        // target pull
+        float band = 40f;                                       // SV02 rubber-band limits
+        if (scrollCur < -band) scrollCur = -band;
+        if (scrollCur > maxScrollPre + band) scrollCur = maxScrollPre + band;
+        scrollTarget = Math.max(0, Math.min(scrollTarget, maxScrollPre));
+
+        // M06 — one visibility easing pass, in order (also counts matches: no render-time streams)
+        int matchCount = 0;
+        for (Module m : modules) {
+            visEase(m);
+            if (matchesQuery(m)) matchCount++;
+        }
 
         int centerX = this.width / 2;
-        VoidRender.drawCenteredGlowText(context, category.getIcon() + " " + category.getName().toUpperCase(), centerX, 20, VoidRender.COLOR_ACCENT, VoidRender.glowPulse());
 
-        int activeCount = (int) modules.stream().filter(Module::isEnabled).count();
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a77" + activeCount + "/" + modules.size() + " active"), centerX, 38, VoidRender.COLOR_TEXT);
+        // X01 decode on the header
+        VoidRender.decodeText(context, tr, "ml:head",
+            category.getName().toUpperCase(), centerX, 20, VoidRender.ACCENT, true, 500L);
 
+        context.drawCenteredTextWithShadow(tr,
+            Text.of("\u00a77" + matchCount + "/" + modules.size() + " active"), centerX, 36,
+            VoidRender.TEXT);
+
+        // ===== search box =====
+        int sbw = 240, sbh = 18;
+        int sbx = centerX - sbw / 2, sby = 48;
+        VoidRender.chamferPanel(context, sbx, sby, sbw, sbh, 4,
+            VoidRender.SURFACE, search.isEmpty() ? VoidRender.LINE : VoidRender.ACCENT_DIM);
+        drawSearchIcon(context, sbx + 7, sby + 5);
+        if (search.isEmpty()) {
+            context.drawTextWithShadow(tr, "\u00a77type to filter...", sbx + 22, sby + 5, VoidRender.TEXT_3);
+        } else {
+            boolean caret = (now / 500L) % 2 == 0;
+            context.drawTextWithShadow(tr, "\u00a7f" + search + (caret ? "_" : ""),
+                sbx + 22, sby + 5, VoidRender.TEXT);
+        }
+
+        // ===== rows =====
         hoveredModule = -1;
-        int y = 55 - scrollOffset;
+        int y = ROWS_TOP - Math.round(scrollCur);
+        int visibleIndex = 0;
+        boolean anyHover = lastFrameAnyHover;
 
         for (int i = 0; i < modules.size(); i++) {
             Module module = modules.get(i);
-            int cardH = cardHeight;
-            boolean expanded = (i == expandedModuleIndex && module.hasSettings());
-            if (expanded) {
-                int settingsCount = module.getSettings().size();
-                cardH = cardHeight + 8 + settingsCount * 32 + 8; // extra height for settings
-            }
+            float f = visPeek(module);
+            float step = expandStep(i, now);
+            int extra = module.hasSettings() ? settingsRevealExtra(module, step) : 0;
+            int slotH = Math.round((cardHeight + cardSpacing) * f);
 
-            if (y + cardH < 45 || y > this.height - 50) {
-                y += cardH + cardSpacing;
-                continue;
-            }
+            if (f <= 0.02f && extra == 0) continue;           // fully filtered out
 
-            boolean hover = mouseX >= 30 && mouseX <= 30 + cardWidth && mouseY >= y && mouseY <= y + cardHeight;
-            if (hover) hoveredModule = i;
+            int cardH = cardHeight + extra;
 
-            float toggleProgress = toggleStates.getOrDefault(module, module.isEnabled() ? 1.0f : 0.0f);
-
-            // Card background
-            int bg = hover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE;
-            int border = module.isEnabled() ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_BORDER;
-            if (expanded) {
-                VoidRender.drawRoundedRect(context, 30, y, cardWidth, cardH, 8, bg);
-                // Top border only
-                ctx_fill(context, 30, y, 30 + cardWidth, y + 1, border);
-            } else {
-                VoidRender.drawRoundedRectWithBorder(context, 30, y, cardWidth, cardH, 8, bg, border);
-            }
-            if (module.isEnabled()) VoidRender.drawGlowBorder(context, 30, y, cardWidth, cardH, VoidRender.COLOR_ACCENT, 0.15f);            // Module info with dependency status icon
-            String depIcon = "";
-            if (module.hasDependencies()) {
-                if (module.isEnabled()) depIcon = "\u00a7a\u2714 ";
-                else if (module.wasAutoDisabledByDeps()) depIcon = "\u00a7c\u2718 ";
-                else if (!module.areDependenciesMet()) depIcon = "\u00a7e\u26a0 ";
-                else depIcon = "\u00a77\u25cb ";
-            }
-            context.drawTextWithShadow(this.textRenderer, Text.of(depIcon + "\u00a7f" + module.getName()), 45, y + 10, VoidRender.COLOR_TEXT);
-            context.drawTextWithShadow(this.textRenderer, Text.of("\u00a77" + module.getDescription()), 45, y + 24, VoidRender.COLOR_TEXT_SECONDARY);
-            
-            String status = module.isPaused() ? "\u00a7e\u23f8 PAUSED" : module.isEnabled() ? "\u00a7a\u25b6 RUNNING" : "\u00a77\u25cb OFF";
-            if (module.wasAutoDisabledByDeps()) status = "\u00a7c\u2718 DEPS";
-            context.drawTextWithShadow(this.textRenderer, Text.of(status), 45, y + 38, VoidRender.COLOR_TEXT);
-            
-            // Show rich tooltip on hover
-            if (hover && !expanded) {
-                java.util.List<String> tooltip = new java.util.ArrayList<>();
-                tooltip.add("\u00a7f\u00a7l" + module.getName());
-                tooltip.add("\u00a77" + module.getDescription());
-                if (module.hasSettings()) {
-                    tooltip.add("\u00a75⚙ " + module.getSettings().size() + " settings (click gear to edit)");
+            if (y + cardH >= regionTop - 20 && y <= regionBot + 20) {
+                if (mouseY >= y && mouseY <= y + cardHeight
+                    && mouseX >= 30 && mouseX <= 30 + cardWidth) {
+                    hoveredModule = i;
                 }
-                if (module.hasDependencies()) {
-                    if (!module.areDependenciesMet()) {
-                        tooltip.add("\u00a7c⚠ " + module.getFailedDependencyDesc());
-                    } else {
-                        tooltip.add("\u00a7a✔ Dependencies met");
-                    }
-                }
-                tooltip.add("\u00a77Status: " + (module.isEnabled() ? "\u00a7aENABLED" : "\u00a7cDISABLED"));
-                VoidRender.drawTooltip(context, tooltip, mouseX + 10, mouseY - tooltip.size() * 12);
+                renderCard(context, tr, module, i, y, cardH, f, step, visibleIndex,
+                    now, mouseX, mouseY, anyHover);
             }
 
-            // Settings gear icon
-            if (module.hasSettings()) {
-                String gear = expanded ? "\u00a7c\u2699" : "\u00a77\u2699";
-                context.drawTextWithShadow(this.textRenderer, Text.of(gear), 30 + cardWidth - 80, y + 12, VoidRender.COLOR_TEXT);
-            }
-
-            VoidRender.drawToggle(context, 30 + cardWidth - 55, y + (cardHeight - 20) / 2, module.isEnabled(), toggleProgress);
-
-            // Render settings panel if expanded
-            if (expanded) {
-                renderSettingsPanel(context, module, 35, y + cardHeight + 4, cardWidth - 10);
-            }
-
-            y += cardH + cardSpacing;
+            y += slotH + extra;
+            if (matchesQuery(module)) visibleIndex++;
         }
 
-        // Bottom buttons
+        // ===== M09 edge fades (8px) =====
+        VoidRender.drawGradient(context, 30, regionTop, cardWidth, 8,
+            VoidRender.withAlpha(VoidRender.BG, 235), 0x00000000);
+        VoidRender.drawGradient(context, 30, regionBot - 8, cardWidth, 8,
+            0x00000000, VoidRender.withAlpha(VoidRender.BG, 235));
+
+        // ===== M10 scrollbar =====
+        int totalH = totalContentHeight(now);
+        int maxScroll = Math.max(0, totalH - (regionBot - regionTop));
+        scrollTarget = Math.max(0, Math.min(scrollTarget, maxScroll));
+        if (maxScroll > 0) {
+            long sinceScroll = now - lastScrollAt;
+            int thumbA = sinceScroll < 150L ? 153 : sinceScroll < 800L ? 102 : 64;   // idle 25% (recal)
+            int railH = regionBot - regionTop;
+            int thumbH = Math.max(24, Math.round(railH * Math.min(1f, railH / (float) totalH)));
+            int thumbY = regionTop + Math.round((railH - thumbH) * (scrollCur / (float) maxScroll));
+            context.fill(this.width - 14, thumbY, this.width - 12, thumbY + thumbH,
+                VoidRender.withAlpha(VoidRender.ACCENT, thumbA));
+        }
+
+        // bottom buttons
         int btnY = this.height - 40;
         renderBtn(context, 10, btnY, 60, "\u00a7c\u2190 Back");
         renderBtn(context, centerX - 50, btnY, 100, "\u00a7aStart All");
         renderBtn(context, centerX + 60, btnY, 100, "\u00a7cStop All");
+
+        // retire finished collapses
+        if (collapseIdx >= 0 && collapseIdx != expandedModuleIndex && now - expandAt > COLLAPSE_MS) {
+            collapseIdx = -1;
+        }
+
+        lastFrameAnyHover = hoveredModule >= 0;
     }
 
-    private void renderSettingsPanel(net.minecraft.client.gui.DrawContext ctx, Module module, int x, int y, int w) {
-        VoidRender.drawRoundedRectWithBorder(ctx, x, y, w, module.getSettings().size() * 32 + 8, 6,
-            VoidRender.withAlpha(VoidRender.COLOR_BACKGROUND, 230), VoidRender.COLOR_ACCENT);
+    private void VoidGlyphsSearch(DrawContext ctx, int x, int y) {
+        com.voidclient.ui.render.VoidGlyphs.draw(ctx,
+            com.voidclient.ui.render.VoidGlyphs.G.SEARCH, x, y, 1, VoidRender.TEXT_3);
+    }
 
-        ctx.drawTextWithShadow(this.textRenderer, Text.of("\u00a75\u00a7lSettings"), x + 8, y + 4, VoidRender.COLOR_ACCENT);
+    private void renderCard(DrawContext ctx, TextRenderer tr, Module module, int index,
+                            int yBase, int cardH, float f, float step, int visibleIndex,
+                            long now, int mouseX, int mouseY, boolean anyHover) {
+        String n = module.getName();
+
+        // ---- entrance stack: S-cascade · M01 drop · M02 sink ----
+        long fdelay = VoidMotion.staggerDelay(visibleIndex);
+        int dy = VoidMotion.fallOffsetY("ml:fall:" + n, fdelay, VoidMotion.DUR_STANDARD, VoidMotion.FALL_DIST);
+        float lin = VoidMotion.progress("ml:fall:" + n, fdelay, VoidMotion.DUR_STANDARD);
+        float alphaMul = lin;
+
+        Long enTs = enableAt.get(n);
+        if (enTs != null && now - enTs < 220L) {
+            dy += VoidMotion.fallOffsetY("ml:drop:" + n, 0L, 200L, VoidMotion.ROW_FALL);
+        }
+        Long diTs = disableAt.get(n);
+        if (diTs != null && now - diTs < 220L) {
+            float sp = VoidMotion.sinkOut("ml:sink:" + n, 200L);
+            dy += Math.round(VoidMotion.ROW_SINK * sp);
+            alphaMul *= VoidMotion.sinkFade("ml:sink:" + n, 200L);
+        }
+        // H13 neighbor dim — siblings of the hovered row drop to 80%
+        if (anyHover && index != hoveredModule) alphaMul *= 0.7f;
+        int a = (int) (255 * Math.max(0f, Math.min(1f, alphaMul)) * f);
+
+        int y = yBase + dy;
+
+        boolean hover = mouseX >= 30 && mouseX <= 30 + cardWidth
+            && mouseY >= yBase && mouseY <= yBase + cardHeight;
+        boolean expanded = index == expandedModuleIndex && module.hasSettings();
+
+        // ---- card chrome ----
+        int bg = hover ? VoidRender.SURFACE_2 : VoidRender.SURFACE;
+        int border = module.isEnabled() ? VoidRender.ACCENT : VoidRender.LINE;
+        if (a < 8) return;
+        VoidRender.chamferPanel(ctx, 30, y, cardWidth, cardH, 5,
+            VoidRender.withAlpha(bg, a),
+            VoidRender.withAlpha(border, expanded || module.isEnabled() ? Math.min(255, a + 40) : a));
+
+        // M03 — 2px accent wipe, top→bottom, 150ms, on enable
+        Long enTs2 = enableAt.get(n);
+        if (enTs2 != null) {
+            float wp = VoidMotion.progress("ml:wipe:" + n, 0L, 150L);
+            if (wp > 0f && wp < 1f) {
+                ctx.fill(30, y, 32, y + Math.round(cardHeight * wp),
+                    VoidRender.withAlpha(VoidRender.ACCENT, (int) (230 * (1f - wp * 0.4f))));
+            }
+        }
+
+        // ---- M05 dependency glyph (pulses 50↔100% while unmet) ----
+        // H12 row indent — content shifts right 3px on hover (eased)
+        float indF = VoidMotion.spring("ml:ind:" + n, hover ? 1f : 0f);
+        int indent = Math.round(4f * indF);
+        int nameX = 45 + indent;
+        if (module.hasDependencies()) {
+            String g;
+            int gc;
+            if (module.isEnabled()) { g = "\u00a7a\u2714"; gc = VoidRender.OK; }
+            else if (module.wasAutoDisabledByDeps()) { g = "\u00a7c\u2718"; gc = VoidRender.ERROR; }
+            else if (!module.areDependenciesMet()) {
+                float pulse = 0.5f + 0.5f * (float) Math.sin(now * (2.0 * Math.PI / 1500.0));
+                gc = VoidRender.withAlpha(VoidRender.WARN, (int) (255 * (0.5f + 0.5f * pulse)));
+                g = "\u00a7e\u26a0";
+            } else { g = "\u00a77\u25cb"; gc = VoidRender.TEXT_3; }
+            ctx.drawTextWithShadow(tr, Text.of(g), 45 + indent, y + 10, gc);
+            nameX = 58 + indent;
+        }
+
+        // ---- name with M07 highlight ----
+        drawNameHighlighted(ctx, tr, n, nameX, y + 10, VoidRender.withAlpha(VoidRender.TEXT, a));
+        ctx.drawTextWithShadow(tr, Text.of("\u00a77" + module.getDescription()),
+            45 + indent, y + 24, VoidRender.withAlpha(VoidRender.TEXT_2, a));
+
+        // ---- M04 status chip crossfade ----
+        drawChip(ctx, tr, module, 45 + indent, y + 38, a, now);
+
+        // tooltip
+        if (hover && !expanded) {
+            List<String> tooltip = new java.util.ArrayList<>();
+            tooltip.add("\u00a7f\u00a7l" + n);
+            tooltip.add("\u00a77" + module.getDescription());
+            if (module.hasSettings()) tooltip.add("\u00a75⚙ " + module.getSettings().size() + " settings");
+            if (module.hasDependencies()) {
+                tooltip.add(module.areDependenciesMet()
+                    ? "\u00a7a✔ Dependencies met"
+                    : "\u00a7c⚠ " + module.getFailedDependencyDesc());
+            }
+            VoidRender.drawTooltip(ctx, tooltip, mouseX + 10, mouseY - tooltip.size() * 12);
+        }
+
+        // gear
+        if (module.hasSettings()) {
+            ctx.drawTextWithShadow(tr, Text.of(index == expandedModuleIndex ? "\u00a7c\u2699" : "\u00a77\u2699"),
+                30 + cardWidth - 80, y + 12, VoidRender.withAlpha(VoidRender.TEXT_2, a));
+        }
+
+        // toggle — self-easing component
+        VoidRender.toggle("ml:" + n, ctx, 30 + cardWidth - 55, y + (cardHeight - 20) / 2,
+            module.isEnabled());
+
+        // settings panel — M11 4-step unfold / M12 collapse
+        if (step > 0f && module.hasSettings()) {
+            renderSettingsPanel(ctx, module, 35, y + cardHeight + 4, cardWidth - 10, step, a);
+        }
+    }
+
+    private void drawSearchIcon(DrawContext ctx, int x, int y) {
+        com.voidclient.ui.render.VoidGlyphs.draw(ctx,
+            com.voidclient.ui.render.VoidGlyphs.G.SEARCH, x, y, 1, VoidRender.TEXT_3);
+    }
+
+    private void drawNameHighlighted(DrawContext ctx, TextRenderer tr, String name,
+                                     int x, int y, int color) {
+        if (search.isEmpty()) {
+            ctx.drawTextWithShadow(tr, Text.of("\u00a7f" + name), x, y, color);
+            return;
+        }
+        int idx = name.toLowerCase().indexOf(search.toLowerCase());
+        if (idx < 0) {
+            ctx.drawTextWithShadow(tr, Text.of("\u00a7f" + name), x, y, color);
+            return;
+        }
+        String pre = name.substring(0, idx);
+        String mid = name.substring(idx, idx + search.length());
+        String post = name.substring(idx + search.length());
+        int preW = tr.getWidth(pre), midW = tr.getWidth(mid);
+        // M07 — matched substring gets accent @ 20%
+        ctx.fill(x + preW, y - 1, x + preW + midW, y + 9,
+            VoidRender.withAlpha(VoidRender.ACCENT, 51));
+        ctx.drawTextWithShadow(tr, Text.of("\u00a7f" + pre), x, y, color);
+        ctx.drawTextWithShadow(tr, Text.of(mid), x + preW, y, color);
+        ctx.drawTextWithShadow(tr, Text.of(post), x + preW + midW, y, color);
+    }
+
+    /** M04 — status chip crossfades 80ms on change. */
+    private void drawChip(DrawContext ctx, TextRenderer tr, Module module,
+                          int x, int y, int a, long now) {
+        String n = module.getName();
+        String cur = chipKey(module);
+        String prev = chipPrev.put(n, cur);
+        if (prev != null && !prev.equals(cur)) {
+            chipOld.put(n, prev);
+            chipChangedAt.put(n, now);
+        }
+        long since = now - chipChangedAt.getOrDefault(n, 0L);
+        String label = switch (cur) {
+            case "PAUSED" -> "\u00a7e\u23f8 PAUSED";
+            case "RUNNING" -> "\u00a7a\u25b6 RUNNING";
+            case "DEPS" -> "\u00a7c\u2718 DEPS";
+            default -> "\u00a77\u25cb OFF";
+        };
+        if (since < CHIP_FADE_MS && chipOld.containsKey(n)) {
+            String oldLabel = switch (chipOld.get(n)) {
+                case "PAUSED" -> "\u00a7e\u23f8 PAUSED";
+                case "RUNNING" -> "\u00a7a\u25b6 RUNNING";
+                case "DEPS" -> "\u00a7c\u2718 DEPS";
+                default -> "\u00a77\u25cb OFF";
+            };
+            float t = since / (float) CHIP_FADE_MS;
+            ctx.drawTextWithShadow(tr, Text.of(oldLabel), x, y,
+                VoidRender.withAlpha(VoidRender.TEXT, (int) (a * (1f - t))));
+            ctx.drawTextWithShadow(tr, Text.of(label), x, y - Math.round(2f * t),
+                VoidRender.withAlpha(VoidRender.TEXT, (int) (a * t)));
+        } else {
+            ctx.drawTextWithShadow(tr, Text.of(label), x, y,
+                VoidRender.withAlpha(VoidRender.TEXT, a));
+        }
+    }
+
+    private void renderSettingsPanel(DrawContext ctx, Module module, int x, int y, int w,
+                                     float step, int a) {
+        TextRenderer tr = this.textRenderer;
+        int fullH = 8 + module.getSettings().size() * 32 + 8;
+        int revH = Math.round(fullH * step);
+        if (revH <= 0) return;
+        int cut = y + revH;
+
+        VoidRender.chamferPanel(ctx, x, y, w, revH, 4,
+            VoidRender.withAlpha(VoidRender.BG, Math.min(255, a + 20)),
+            VoidRender.withAlpha(VoidRender.ACCENT_DIM, a));
+        if (revH > 14) {
+            ctx.drawTextWithShadow(tr, Text.of("\u00a75\u00a7lSettings"), x + 8, y + 4, VoidRender.ACCENT);
+        }
 
         int sy = y + 18;
         for (ModuleSetting setting : module.getSettings()) {
-            // Label
-            ctx.drawTextWithShadow(this.textRenderer, Text.of("\u00a7f" + setting.getLabel()), x + 8, sy + 2, VoidRender.COLOR_TEXT);
+            if (sy + 16 > cut) break;                          // reveal cut-off
+            ctx.drawTextWithShadow(tr, Text.of("\u00a7f" + setting.getLabel()), x + 8, sy + 2, VoidRender.TEXT);
 
             int controlX = x + w - 120;
             int controlW = 110;
 
             switch (setting.getType()) {
-                case TOGGLE -> {
-                    VoidRender.drawToggle(ctx, controlX, sy, setting.getToggle(), setting.getToggle() ? 1.0f : 0.0f);
-                    // Store hit area for click detection
-                }
+                case TOGGLE -> VoidRender.toggle("mlset:" + setting.getLabel(), ctx, controlX, sy, setting.getToggle());
                 case SLIDER -> {
-                    float progress = (setting.getSlider() - setting.getSliderMin()) /
-                        Math.max(0.001f, setting.getSliderMax() - setting.getSliderMin());
-                    VoidRender.drawSlider(ctx, controlX, sy - 2, controlW, 20, progress,
-                        VoidRender.COLOR_BORDER, VoidRender.COLOR_ACCENT);
-                    // Value text
-                    ctx.drawTextWithShadow(this.textRenderer, Text.of("\u00a7a" + setting.getDisplayValue()),
-                        controlX + controlW + 4, sy + 2, VoidRender.COLOR_TEXT);
+                    boolean active = setting.getId().equals(activeSlider);
+                    if (active && savedMouseX >= controlX && savedMouseX <= controlX + controlW) {
+                        // live drag: value follows cursor 1:1 (P3 slider v3)
+                        float ratio = (savedMouseX - controlX) / (float) controlW;
+                        float nv = setting.getSliderMin() + ratio * (setting.getSliderMax() - setting.getSliderMin());
+                        nv = Math.round(nv / setting.getSliderStep()) * setting.getSliderStep();
+                        setting.setSlider(nv);
+                        VoidConfig.getInstance().onModuleSettingChanged(module);
+                    }
+                    VoidWidgets.slider("mlset:" + setting.getId(), ctx, tr, controlX, sy, controlW,
+                        setting.getSlider(), setting.getSliderMin(), setting.getSliderMax(),
+                        setting.getSliderStep(), setting.getDisplayValue(), active);
                 }
                 case NUMBER -> {
-                    // [-] value [+]
-                    VoidRender.drawRoundedRectWithBorder(ctx, controlX, sy, 26, 18, 4, VoidRender.COLOR_SURFACE, VoidRender.COLOR_BORDER);
-                    ctx.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a7c-"), controlX + 13, sy + 4, VoidRender.COLOR_TEXT);
-                    ctx.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a7a" + setting.getDisplayValue()),
-                        controlX + 55, sy + 4, VoidRender.COLOR_TEXT);
-                    VoidRender.drawRoundedRectWithBorder(ctx, controlX + controlW - 26, sy, 26, 18, 4, VoidRender.COLOR_SURFACE, VoidRender.COLOR_BORDER);
-                    ctx.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a7a+"), controlX + controlW - 13, sy + 4, VoidRender.COLOR_TEXT);
+                    VoidRender.chamferPanel(ctx, controlX, sy, 26, 18, 3, VoidRender.SURFACE, VoidRender.LINE);
+                    ctx.drawCenteredTextWithShadow(tr, Text.of("\u00a7c-"), controlX + 13, sy + 5, VoidRender.TEXT);
+                    ctx.drawCenteredTextWithShadow(tr, Text.of("\u00a7a" + setting.getDisplayValue()),
+                        controlX + 55, sy + 5, VoidRender.TEXT);
+                    VoidRender.chamferPanel(ctx, controlX + controlW - 26, sy, 26, 18, 3, VoidRender.SURFACE, VoidRender.LINE);
+                    ctx.drawCenteredTextWithShadow(tr, Text.of("\u00a7a+"), controlX + controlW - 13, sy + 5, VoidRender.TEXT);
                 }
                 case DROPDOWN -> {
-                    VoidRender.drawDropdown(ctx, controlX, sy, controlW, 18, setting.getDisplayValue(), false);
+                    boolean open = setting.getId().equals(openDropdown);
+                    String[] opts = setting.getDropdownOptions();
+                    VoidWidgets.dropdown("mlset:" + setting.getId(), ctx, tr, controlX, sy,
+                        controlW, 18, opts, setting.getDropdownIndex(), open, savedMouseX, savedMouseY);
                 }
             }
 
-            // Tooltip on hover
             if (setting.getDescription() != null && !setting.getDescription().isEmpty()) {
                 if (savedMouseX >= x && savedMouseX <= x + 150 && savedMouseY >= sy && savedMouseY <= sy + 16) {
                     VoidRender.drawTooltip(ctx, List.of(setting.getDescription()), savedMouseX + 10, savedMouseY - 15);
                 }
             }
-
             sy += 32;
         }
     }
 
-    private void ctx_fill(net.minecraft.client.gui.DrawContext ctx, int x1, int y1, int x2, int y2, int color) {
-        ctx.fill(x1, y1, x2, y2, color);
+    private void renderBtn(DrawContext ctx, int x, int y, int w, String text) {
+        boolean hover = savedMouseX >= x && savedMouseX <= x + w && savedMouseY >= y && savedMouseY <= y + 25;
+        int bg = hover ? VoidRender.SURFACE_2 : VoidRender.SURFACE;
+        VoidRender.chamferPanel(ctx, x, y, w, 25, 5, bg, hover ? VoidRender.ACCENT_DIM : VoidRender.LINE);
+        ctx.drawCenteredTextWithShadow(this.textRenderer, Text.of(text), x + w / 2, y + 8, VoidRender.TEXT);
     }
 
-    private void renderBtn(net.minecraft.client.gui.DrawContext ctx, int x, int y, int w, String text) {
-        boolean hover = savedMouseX >= x && savedMouseX <= x + w && savedMouseY >= y && savedMouseY <= y + 25;
-        int bg = hover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE;
-        VoidRender.drawRoundedRectWithBorder(ctx, x, y, w, 25, 6, bg, VoidRender.COLOR_BORDER);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, Text.of(text), x + w/2, y + 8, VoidRender.COLOR_TEXT);
+    // ==================== input ====================
+
+    @Override
+    public boolean charTyped(char chr, int modifiers) {
+        if (chr >= 32 && chr < 127) {
+            search += chr;
+            armCascade();
+            return true;
+        }
+        return super.charTyped(chr, modifiers);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
+            search = search.substring(0, search.length() - 1);
+            armCascade();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && !search.isEmpty()) {
+            search = "";
+            armCascade();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
+            long now = System.currentTimeMillis();
             int btnY = this.height - 40;
             int centerX = this.width / 2;
 
-            // Back
             if (mouseX >= 10 && mouseX <= 70 && mouseY >= btnY && mouseY <= btnY + 25) {
                 SoundManager.getInstance().playClick();
                 close(); client.setScreen(new ModulesUI()); return true;
             }
-            // Start All
             if (mouseX >= centerX - 50 && mouseX <= centerX + 50 && mouseY >= btnY && mouseY <= btnY + 25) {
                 SoundManager.getInstance().playClick();
-                for (Module m : modules) { if (!m.isEnabled()) m.enable(); }
+                for (Module m : modules) {
+                    if (!m.isEnabled()) { m.enable(); markEnabled(m, now); }
+                }
                 return true;
             }
-            // Stop All
             if (mouseX >= centerX + 60 && mouseX <= centerX + 160 && mouseY >= btnY && mouseY <= btnY + 25) {
                 SoundManager.getInstance().playClick();
-                for (Module m : modules) { if (m.isEnabled()) m.disable(); }
+                for (Module m : modules) {
+                    if (m.isEnabled()) { m.disable(); markDisabled(m, now); }
+                }
                 return true;
             }
 
-            // Settings panel clicks
+            // expanded settings panel interactions
             if (expandedModuleIndex >= 0 && expandedModuleIndex < modules.size()) {
-                Module expandedModule = modules.get(expandedModuleIndex);
-                if (expandedModule.hasSettings()) {
-                    if (handleSettingsClick(expandedModule, mouseX, mouseY)) {
-                        return true;
-                    }
-                }
+                Module em = modules.get(expandedModuleIndex);
+                if (em.hasSettings() && handleSettingsClick(em, mouseX, mouseY)) return true;
             }
 
-            // Module cards - click on gear icon to expand, click on toggle to toggle
+            // cards
             if (hoveredModule >= 0 && hoveredModule < modules.size()) {
                 Module module = modules.get(hoveredModule);
+                int cardY = rowY(hoveredModule, now);
 
-                // Check if clicked on gear icon area (right side, top)
-                if (module.hasSettings() && mouseX >= 30 + cardWidth - 90 && mouseX <= 30 + cardWidth - 70
-                    && mouseY >= 55 - scrollOffset + hoveredModule * (cardHeight + cardSpacing) + 8
-                    && mouseY <= 55 - scrollOffset + hoveredModule * (cardHeight + cardSpacing) + 24) {
+                // gear — M11/M12 expand toggle
+                if (module.hasSettings()
+                    && mouseX >= 30 + cardWidth - 90 && mouseX <= 30 + cardWidth - 70
+                    && mouseY >= cardY + 8 && mouseY <= cardY + 24) {
                     SoundManager.getInstance().playClick();
-                    expandedModuleIndex = (expandedModuleIndex == hoveredModule) ? -1 : hoveredModule;
-                    settingsScrollOffset = 0;
+                    toggleExpand(hoveredModule);
                     return true;
                 }
 
-                // Click on toggle area
+                // toggle area or anywhere on card = toggle
                 int toggleX = 30 + cardWidth - 55;
-                int cardY = 55 - scrollOffset + hoveredModule * (cardHeight + cardSpacing);
-                if (mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= cardY && mouseY <= cardY + cardHeight) {
+                if ((mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= cardY && mouseY <= cardY + cardHeight)
+                    || (mouseX >= 30 && mouseX <= 30 + cardWidth && mouseY >= cardY && mouseY <= cardY + cardHeight)) {
                     SoundManager.getInstance().playClick();
                     module.toggle();
-                    toggleStates.put(module, module.isEnabled() ? 1.0f : 0.0f);
-                    if (module.isEnabled()) SoundManager.getInstance().playToggleOn();
-                    else SoundManager.getInstance().playToggleOff();
+                    if (module.isEnabled()) {
+                        markEnabled(module, now);
+                        SoundManager.getInstance().playToggleOn();
+                    } else {
+                        markDisabled(module, now);
+                        SoundManager.getInstance().playToggleOff();
+                    }
                     return true;
                 }
-
-                // Click elsewhere on card = toggle too
-                SoundManager.getInstance().playClick();
-                module.toggle();
-                toggleStates.put(module, module.isEnabled() ? 1.0f : 0.0f);
-                if (module.isEnabled()) SoundManager.getInstance().playToggleOn();
-                else SoundManager.getInstance().playToggleOff();
-                return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private boolean handleSettingsClick(Module module, double mouseX, double mouseY) {
-        // Calculate the settings panel position for expandedModuleIndex
-        int y = 55 - scrollOffset;
-        for (int i = 0; i < expandedModuleIndex; i++) {
-            Module m = modules.get(i);
-            int ch = cardHeight;
-            if (i == expandedModuleIndex && m.hasSettings()) {
-                ch = cardHeight + 8 + m.getSettings().size() * 32 + 8;
-            }
-            y += ch + cardSpacing;
+    private void toggleExpand(int idx) {
+        long now = System.currentTimeMillis();
+        if (idx == expandedModuleIndex) {                  // M12 collapse
+            collapseIdx = idx;
+            expandedModuleIndex = -1;
+        } else {
+            if (expandedModuleIndex >= 0) collapseIdx = expandedModuleIndex;
+            expandedModuleIndex = idx;                     // M11 unfold
         }
+        expandAt = now;
+    }
 
-        int panelY = y + cardHeight + 4;
+    private boolean handleSettingsClick(Module module, double mouseX, double mouseY) {
+        int panelY = rowY(expandedModuleIndex, System.currentTimeMillis()) + cardHeight + 4;
         int panelX = 35;
         int panelW = cardWidth - 10;
+        float step = expandStep(expandedModuleIndex, System.currentTimeMillis());
+        int cut = panelY + Math.round((8 + module.getSettings().size() * 32 + 8) * step);
         int sy = panelY + 18;
 
         for (ModuleSetting setting : module.getSettings()) {
+            if (sy + 16 > cut) break;
             int controlX = panelX + panelW - 120;
             int controlW = 110;
 
@@ -317,12 +680,11 @@ public class ModuleListUI extends Screen {
                 }
                 case SLIDER -> {
                     if (mouseX >= controlX && mouseX <= controlX + controlW && mouseY >= sy - 2 && mouseY <= sy + 18) {
-                        float ratio = (float) Math.max(0, Math.min(1,
-                            (mouseX - controlX) / controlW));
+                        // begin drag — live value updates happen in render while active
+                        activeSlider = setting.getId();
+                        float ratio = (float) Math.max(0, Math.min(1, (mouseX - controlX) / controlW));
                         float newValue = setting.getSliderMin() + ratio * (setting.getSliderMax() - setting.getSliderMin());
-                        // Snap to step
-                        float step = setting.getSliderStep();
-                        newValue = Math.round(newValue / step) * step;
+                        newValue = Math.round(newValue / setting.getSliderStep()) * setting.getSliderStep();
                         setting.setSlider(newValue);
                         VoidConfig.getInstance().onModuleSettingChanged(module);
                         SoundManager.getInstance().playClick();
@@ -330,14 +692,12 @@ public class ModuleListUI extends Screen {
                     }
                 }
                 case NUMBER -> {
-                    // [-] button
                     if (mouseX >= controlX && mouseX <= controlX + 26 && mouseY >= sy && mouseY <= sy + 18) {
                         SoundManager.getInstance().playClick();
                         setting.decrement();
                         VoidConfig.getInstance().onModuleSettingChanged(module);
                         return true;
                     }
-                    // [+] button
                     if (mouseX >= controlX + controlW - 26 && mouseX <= controlX + controlW && mouseY >= sy && mouseY <= sy + 18) {
                         SoundManager.getInstance().playClick();
                         setting.increment();
@@ -346,37 +706,54 @@ public class ModuleListUI extends Screen {
                     }
                 }
                 case DROPDOWN -> {
+                    boolean open = setting.getId().equals(openDropdown);
+                    if (open) {
+                        // option rows below the control
+                        int rowH = 13;
+                        int oy = sy + 18 + 4;
+                        String[] opts = setting.getDropdownOptions();
+                        for (int i = 0; i < opts.length; i++) {
+                            if (mouseX >= controlX && mouseX <= controlX + controlW
+                                && mouseY >= oy && mouseY <= oy + rowH) {
+                                int delta = (i - setting.getDropdownIndex() + opts.length) % opts.length;
+                                for (int k = 0; k < delta; k++) setting.increment();
+                                VoidConfig.getInstance().onModuleSettingChanged(module);
+                                openDropdown = null;
+                                SoundManager.getInstance().playClick();
+                                return true;
+                            }
+                            oy += rowH;
+                        }
+                        openDropdown = null;   // clicked away — sink closed
+                        return true;
+                    }
                     if (mouseX >= controlX && mouseX <= controlX + controlW && mouseY >= sy && mouseY <= sy + 18) {
+                        openDropdown = setting.getId();
                         SoundManager.getInstance().playClick();
-                        setting.increment();
-                        VoidConfig.getInstance().onModuleSettingChanged(module);
                         return true;
                     }
                 }
             }
-
             sy += 32;
         }
         return false;
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        scrollOffset -= (int) (verticalAmount * 20);
-        scrollOffset = Math.max(0, scrollOffset);
-
-        // Calculate total content height including expanded settings
-        int totalHeight = 0;
-        for (int i = 0; i < modules.size(); i++) {
-            int ch = cardHeight;
-            if (i == expandedModuleIndex && modules.get(i).hasSettings()) {
-                ch = cardHeight + 8 + modules.get(i).getSettings().size() * 32 + 8;
-            }
-            totalHeight += ch + cardSpacing;
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && activeSlider != null) {
+            activeSlider = null;   // slider v3: knob snaps home via spring
+            return true;
         }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
 
-        int maxScroll = Math.max(0, totalHeight - (this.height - 100));
-        scrollOffset = Math.min(scrollOffset, maxScroll);
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        scrollTarget -= (int) (verticalAmount * 40);
+        scrollVel -= (float) verticalAmount * 3.2f;        // SV01 fling kick
+        scrollTarget = Math.max(0, scrollTarget);
+        lastScrollAt = System.currentTimeMillis();         // M10 active state
         return true;
     }
 

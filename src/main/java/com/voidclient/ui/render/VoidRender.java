@@ -1,271 +1,557 @@
 package com.voidclient.ui.render;
 
+import com.voidclient.ui.theme.VoidTheme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Identifier;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Random;
 
-public class VoidRender {
-    
-    // Void Theme Colors
-    public static final int COLOR_PRIMARY = 0xFF1a0a2e;      // Deep void purple
-    public static final int COLOR_SECONDARY = 0xFF2d1b4e;     // Lighter purple
-    public static final int COLOR_ACCENT = 0xFF00ffff;        // Cyan glow
-    public static final int COLOR_ACCENT2 = 0xFFFF00ff;       // Magenta glow
-    public static final int COLOR_SUCCESS = 0xFF00ff88;       // Void green
-    public static final int COLOR_WARNING = 0xFFffaa00;       // Amber
-    public static final int COLOR_ERROR = 0xFFff0044;         // Void red
-    public static final int COLOR_TEXT = 0xFFffffff;          // White
-    public static final int COLOR_TEXT_SECONDARY = 0xFF8888aa; // Muted purple
-    public static final int COLOR_BACKGROUND = 0xFF0a0a14;    // Almost black
-    public static final int COLOR_SURFACE = 0xFF141428;       // Dark panel
-    public static final int COLOR_BORDER = 0xFF2a2a4a;        // Subtle border
-    public static final int COLOR_HOVER = 0xFF3a3a5a;         // Hover state
-    
-    private static float animTime = 0;
-    
-    // Draw filled rounded rectangle
-    public static void drawRoundedRect(DrawContext ctx, int x, int y, int w, int h, int radius, int color) {
-        // Top-left corner
-        ctx.fill(x + radius, y, x + w - radius, y + h, color);
-        ctx.fill(x, y + radius, x + w, y + h - radius, color);
-        
-        // Corners using small fills (approximation)
-        ctx.fill(x, y, x + radius, y + radius, color);
-        ctx.fill(x + w - radius, y, x + w, y + radius, color);
-        ctx.fill(x, y + h - radius, x + radius, y + h, color);
-        ctx.fill(x + w - radius, y + h - radius, x + w, y + h, color);
-    }
-    
-    // Draw rounded rect with border
-    public static void drawRoundedRectWithBorder(DrawContext ctx, int x, int y, int w, int h, 
-                                                  int radius, int bgColor, int borderColor) {
-        // Background
-        drawRoundedRect(ctx, x, y, w, h, radius, bgColor);
-        
-        // Border (top, bottom, left, right)
-        ctx.fill(x + radius, y, x + w - radius, y + 1, borderColor);
-        ctx.fill(x + radius, y + h - 1, x + w - radius, y + h, borderColor);
-        ctx.fill(x, y + radius, x + 1, y + h - radius, borderColor);
-        ctx.fill(x + w - 1, y + radius, x + w, y + h - radius, borderColor);
-    }
-    
-    // Draw glowing border effect
-    public static void drawGlowBorder(DrawContext ctx, int x, int y, int w, int h, 
-                                       int color, float intensity) {
-        int alpha = (int) (40 * intensity);
-        int glowColor = (color & 0x00FFFFFF) | (alpha << 24);
-        
-        // Outer glow
-        ctx.fill(x - 2, y - 2, x + w + 2, y + h + 2, glowColor);
-        
-        // Inner glow
-        alpha = (int) (80 * intensity);
-        glowColor = (color & 0x00FFFFFF) | (alpha << 24);
-        ctx.fill(x - 1, y - 1, x + w + 1, y + h + 1, glowColor);
-    }
-    
-    // Draw gradient background
-    public static void drawGradient(DrawContext ctx, int x, int y, int w, int h, 
-                                     int colorTop, int colorBottom) {
-        for (int i = 0; i < h; i++) {
-            float ratio = (float) i / h;
-            int r = (int) (lerp((colorTop >> 16) & 0xFF, (colorBottom >> 16) & 0xFF, ratio));
-            int g = (int) (lerp((colorTop >> 8) & 0xFF, (colorBottom >> 8) & 0xFF, ratio));
-            int b = (int) (lerp(colorTop & 0xFF, colorBottom & 0xFF, ratio));
-            int a = 0xFF;
-            
-            int color = (a << 24) | (r << 16) | (g << 8) | b;
-            ctx.fill(x, y + i, x + w, y + i + 1, color);
+/**
+ * VOIDFALL RENDER v2 — "Deep Void Terminal"
+ *
+ * Foundations:
+ *  - Chamfered geometry (cut TL/BR corners). No rounded identity.
+ *  - Corner brackets = signature focus/open affordance.
+ *  - {@link #ease} = universal micro-interaction primitive (frame-smoothed).
+ *  - Layered OLED surfaces, hairline structure, minimal glow.
+ *
+ * Legacy API (drawRounded*, COLOR_* constants) is retained as aliases so
+ * unmigrated screens compile — internally everything renders chamfered.
+ */
+public final class VoidRender {
+
+    private VoidRender() {}
+
+    // ================= TOKENS =================
+
+    /** Deepest layer — screen background. Black means black (THE BLACK LOCK v2.1). */
+    public static final int VOID        = 0xFF000000;
+    /** Brand background — near-black, zero blue hue. */
+    public static final int BG          = 0xFF050507;
+    public static final int SURFACE     = 0xFF0C0C10;
+    public static final int SURFACE_2   = 0xFF141419;
+    public static final int SURFACE_3   = 0xFF1D1D24;
+
+    public static final int ACCENT      = 0xFF00D4AA; // the only color
+    public static final int ACCENT_HI   = 0xFFB8FFF2; // hot tip / flash state
+    public static final int ACCENT_DIM  = 0xFF00806A;
+    public static final int ACCENT_GLOW = 0x5500D4AA;
+
+    public static final int OK          = 0xFF00E676;
+    public static final int WARN        = 0xFFFFB300;
+    public static final int ERROR       = 0xFFFF3B5C;
+    public static final int INFO        = 0xFF9BA6C2; // demoted from sky-blue: info is neutral now
+
+    public static final int TEXT        = 0xFFF2F2F2;
+    public static final int TEXT_2      = 0xFF9A9AA2;
+    public static final int TEXT_3      = 0xFF5C5C64;
+
+    public static final int LINE        = 0xFF26262E;
+
+    // ==== Legacy aliases (migration shims) ====
+    public static final int COLOR_PRIMARY         = VOID;
+    public static final int COLOR_BACKGROUND      = BG;
+    public static final int COLOR_SURFACE         = SURFACE;
+    public static final int COLOR_BORDER          = LINE;
+    public static final int COLOR_HOVER           = SURFACE_2;
+    public static final int COLOR_ACCENT          = ACCENT;
+    /** Was magenta, then sky-blue — now neutral gray (THE BLACK LOCK: cyan is the only color). */
+    public static final int COLOR_ACCENT2         = INFO;
+    public static final int COLOR_SUCCESS         = OK;
+    public static final int COLOR_WARNING         = WARN;
+    public static final int COLOR_ERROR           = ERROR;
+    public static final int COLOR_TEXT            = TEXT;
+    public static final int COLOR_TEXT_SECONDARY  = TEXT_2;
+
+    // ================= STATE =================
+
+    private static float animTime = 0f;
+    private static boolean reducedMotion = false;
+    // Phase 0.3 — LRU-capped: UI element keys are bounded, but stay safe against key churn
+    private static final java.util.LinkedHashMap<String, Float> ANIM = new java.util.LinkedHashMap<>(256, 0.75f, false) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, Float> e) {
+            return size() > 512;
         }
-    }
-    
-    // Draw text with glow effect
-    public static void drawGlowText(DrawContext ctx, String text, int x, int y, 
-                                     int color, float glowIntensity) {
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-        
-        // Draw glow (shadow layers)
-        if (glowIntensity > 0) {
-            int glowAlpha = (int) (100 * glowIntensity);
-            int glowColor = (color & 0x00FFFFFF) | (glowAlpha << 24);
-            
-            ctx.drawTextWithShadow(textRenderer, Text.of(text), x - 1, y, glowColor);
-            ctx.drawTextWithShadow(textRenderer, Text.of(text), x + 1, y, glowColor);
-            ctx.drawTextWithShadow(textRenderer, Text.of(text), x, y - 1, glowColor);
-            ctx.drawTextWithShadow(textRenderer, Text.of(text), x, y + 1, glowColor);
+    };
+
+    private static final int[] STARS = buildStars();
+    private static final int STAR_COUNT = 150;
+
+    private static int[] buildStars() {
+        Random r = new Random(0x00D4AAAL);
+        int[] s = new int[STAR_COUNT * 4]; // x,y (normalized 0..10000), tier, phase
+        for (int i = 0; i < STAR_COUNT; i++) {
+            s[i*4]   = r.nextInt(10000);
+            s[i*4+1] = r.nextInt(10000);
+            s[i*4+2] = r.nextInt(3);                 // tier 0 faint / 1 mid / 2 bright
+            s[i*4+3] = r.nextInt(360);               // phase deg (unused if static)
         }
-        
-        // Draw main text
-        ctx.drawTextWithShadow(textRenderer, Text.of(text), x, y, color);
+        return s;
     }
-    
-    // Draw centered text with glow
-    public static void drawCenteredGlowText(DrawContext ctx, String text, int centerX, int y,
-                                             int color, float glowIntensity) {
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-        int textWidth = textRenderer.getWidth(text);
-        drawGlowText(ctx, text, centerX - textWidth / 2, y, color, glowIntensity);
+
+    // ================= TIME & MOTION =================
+
+    public static void updateAnimTime(float delta) { animTime += delta; }
+    public static float getAnimTime() { return animTime; }
+    public static void setReducedMotion(boolean b) { reducedMotion = b; }
+    public static boolean reduced() { return reducedMotion; }
+
+    /**
+     * THE micro-interaction primitive. Frame-smoothed approach to target.
+     * Key by element id — call every frame with the raw target (hovered?1:0).
+     */
+    public static float ease(String key, float target) { return ease(key, target, 0.18f); }
+
+    public static float ease(String key, float target, float speed) {
+        Float cur = ANIM.get(key);
+        float c = cur == null ? target : cur;
+        float next;
+        if (reducedMotion || Math.abs(target - c) < 0.0025f) next = target;
+        else next = c + (target - c) * speed;
+        ANIM.put(key, next);
+        return next;
     }
-    
-    // Draw progress bar
-    public static void drawProgressBar(DrawContext ctx, int x, int y, int w, int h,
-                                        float progress, int bgColor, int fillColor) {
-        // Background
-        drawRoundedRect(ctx, x, y, w, h, h / 2, bgColor);
-        
-        // Fill
-        int fillWidth = (int) (w * MathHelper.clamp(progress, 0, 1));
-        if (fillWidth > 0) {
-            drawRoundedRect(ctx, x, y, fillWidth, h, h / 2, fillColor);
-        }
-    }
-    
-    // Draw toggle switch
-    public static void drawToggle(DrawContext ctx, int x, int y, boolean enabled, float animProgress) {
-        int width = 40;
-        int height = 20;
-        int knobSize = 16;
-        
-        // Track
-        int trackColor = enabled ? COLOR_SUCCESS : COLOR_BORDER;
-        drawRoundedRect(ctx, x, y, width, height, height / 2, trackColor);
-        
-        // Knob
-        int knobX = enabled ? x + width - knobSize - 2 : x + 2;
-        int knobTargetX = enabled ? x + width - knobSize - 2 : x + 2;
-        
-        // Animated knob position
-        float animKnobX = x + 2 + (width - knobSize - 4) * animProgress;
-        
-        drawRoundedRect(ctx, (int) animKnobX, y + 2, knobSize, knobSize, knobSize / 2, COLOR_TEXT);
-    }
-    
-    // Draw slider
-    public static void drawSlider(DrawContext ctx, int x, int y, int w, int h,
-                                   float value, int bgColor, int fillColor) {
-        // Track background
-        drawRoundedRect(ctx, x, y + h/2 - 2, w, 4, 2, bgColor);
-        
-        // Fill
-        int fillWidth = (int) (w * MathHelper.clamp(value, 0, 1));
-        if (fillWidth > 0) {
-            drawRoundedRect(ctx, x, y + h/2 - 2, fillWidth, 4, 2, fillColor);
-        }
-        
-        // Knob
-        int knobX = x + fillWidth - 8;
-        int knobY = y + h/2 - 8;
-        drawRoundedRect(ctx, knobX, knobY, 16, 16, 8, COLOR_TEXT);
-    }
-    
-    // Draw checkbox
-    public static void drawCheckbox(DrawContext ctx, int x, int y, boolean checked) {
-        int size = 16;
-        
-        // Box
-        drawRoundedRectWithBorder(ctx, x, y, size, size, 3, 
-            checked ? COLOR_ACCENT : COLOR_SURFACE, 
-            checked ? COLOR_ACCENT : COLOR_BORDER);
-        
-        // Check mark
-        if (checked) {
-            ctx.fill(x + 3, y + 8, x + 7, y + 10, COLOR_TEXT);
-            ctx.fill(x + 7, y + 10, x + 13, y + 4, COLOR_TEXT);
-        }
-    }
-    
-    // Draw dropdown
-    public static void drawDropdown(DrawContext ctx, int x, int y, int w, int h,
-                                     String selected, boolean expanded) {
-        // Background
-        drawRoundedRectWithBorder(ctx, x, y, w, h, 4, COLOR_SURFACE, COLOR_BORDER);
-        
-        // Text
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-        ctx.drawTextWithShadow(textRenderer, Text.of(selected), x + 8, y + (h - 8) / 2, COLOR_TEXT);
-        
-        // Arrow
-        String arrow = expanded ? "▲" : "▼";
-        int arrowWidth = textRenderer.getWidth(arrow);
-        ctx.drawTextWithShadow(textRenderer, Text.of(arrow), x + w - arrowWidth - 8, y + (h - 8) / 2, COLOR_TEXT_SECONDARY);
-    }
-    
-    // Draw tooltip
-    public static void drawTooltip(DrawContext ctx, List<String> lines, int x, int y) {
-        if (lines.isEmpty()) return;
-        
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-        
-        // Calculate size
-        int maxWidth = 0;
-        for (String line : lines) {
-            int lineWidth = textRenderer.getWidth(line);
-            if (lineWidth > maxWidth) maxWidth = lineWidth;
-        }
-        
-        int tooltipWidth = maxWidth + 16;
-        int tooltipHeight = lines.size() * 12 + 8;
-        
-        // Ensure tooltip stays on screen
-        int screenWidth = MinecraftClient.getInstance().getWindow().getScaledWidth();
-        int screenHeight = MinecraftClient.getInstance().getWindow().getScaledHeight();
-        
-        if (x + tooltipWidth > screenWidth) x = screenWidth - tooltipWidth - 4;
-        if (y + tooltipHeight > screenHeight) y = screenHeight - tooltipHeight - 4;
-        
-        // Background
-        drawRoundedRectWithBorder(ctx, x, y, tooltipWidth, tooltipHeight, 6, 
-            0xE0141428, COLOR_ACCENT);
-        
-        // Text
-        int textY = y + 4;
-        for (String line : lines) {
-            ctx.drawTextWithShadow(textRenderer, Text.of(line), x + 8, textY, COLOR_TEXT);
-            textY += 12;
-        }
-    }
-    
-    // Helper: lerp
-    private static float lerp(float a, float b, float t) {
-        return a + (b - a) * t;
-    }
-    
-    // Get current theme
-    public static com.voidclient.ui.theme.VoidTheme getCurrent() {
-        return com.voidclient.ui.theme.VoidTheme.getCurrent();
-    }
-    
-    // With alpha helper
-    public static int withAlpha(int color, float alpha) {
-        int a = (int) (255 * Math.min(1, Math.max(0, alpha)));
-        return (color & 0x00FFFFFF) | (a << 24);
-    }
-    
+
+    /** Ambient sine helpers (use sparingly — motion budget!). */
+    public static float pulse(float speed) { return 0.5f + 0.5f * (float) Math.sin(animTime * speed); }
+    public static float glowPulse() { return 0.65f + 0.35f * pulse(1.1f); }
+
+    public static VoidTheme getCurrent() { return VoidTheme.getCurrent(); }
+
+    // ================= COLOR =================
+
     public static int withAlpha(int color, int alpha) {
-        return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
+        return (clamp255(alpha) << 24) | (color & 0xFFFFFF);
     }
-    
-    // Update animation time
-    public static void updateAnimTime(float delta) {
-        animTime += delta;
+
+    public static int withAlpha(int color, float alpha01) {
+        return withAlpha(color, (int) (alpha01 * 255f));
     }
-    
-    public static float getAnimTime() {
-        return animTime;
+
+    /** Blend two ARGB colors by t (0=a). */
+    public static int mix(int a, int b, float t) {
+        int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF, aa = (a >> 24) & 0xFF;
+        int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF, ba = (b >> 24) & 0xFF;
+        int r = (int) (ar + (br - ar) * t), g = (int) (ag + (bg - ag) * t);
+        int bl = (int) (ab + (bb - ab) * t), al = (int) (aa + (ba - aa) * t);
+        return (al << 24) | (r << 16) | (g << 8) | bl;
     }
-    
-    // Pulse effect (returns 0-1)
-    public static float pulse(float speed) {
-        return (float) (Math.sin(animTime * speed) * 0.5 + 0.5);
+
+    private static int clamp255(int v) { return Math.max(0, Math.min(255, v)); }
+
+    @SuppressWarnings("unused")
+    private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
+
+    // ================= GEOMETRY =================
+
+    /**
+     * Solid chamfered rect. Cuts top-left and bottom-right corners by c px.
+     */
+    public static void chamferFill(DrawContext ctx, int x, int y, int w, int h, int c, int color) {
+        c = Math.min(c, Math.min(w, h) / 2);
+        ctx.fill(x, y + c, x + w, y + h - c, color);
+        for (int i = 0; i < c; i++) {
+            int inset = c - 1 - i;
+            ctx.fill(x + inset, y + i, x + w, y + i + 1, color);              // top band (TL cut)
+            ctx.fill(x, y + h - 1 - i, x + w - inset, y + h - i, color);      // bottom band (BR cut)
+        }
     }
-    
-    // Glow pulse
-    public static float glowPulse() {
-        return pulse(2.0f) * 0.5f + 0.3f;
+
+    /**
+     * Chamfered panel: 1px border + fill, both chamfered.
+     */
+    public static void chamferPanel(DrawContext ctx, int x, int y, int w, int h, int c,
+                                    int fill, int border) {
+        chamferFill(ctx, x, y, w, h, c, border);
+        chamferFill(ctx, x + 1, y + 1, w - 2, h - 2, Math.max(1, c - 1), fill);
+        // inner top highlight — layered surface depth
+        ctx.fill(x + c, y + 1, x + w - c, y + 2, withAlpha(TEXT, 10));
+    }
+
+    /**
+     * Signature corner brackets. Arms scale with progress p (0..1) — the
+     * hero "draw-in" affordance on focus/open.
+     */
+    public static void brackets(DrawContext ctx, int x, int y, int w, int h,
+                                int len, int color, float p) {
+        p = Math.max(0f, Math.min(1f, p));
+        if (p <= 0f) return;
+        int L = Math.round(len * p);
+        int a = withAlpha(color, (int) (255 * (0.55f + 0.45f * p)));
+        int x2 = x + w - 1, y2 = y + h - 1;
+        // TL
+        ctx.fill(x, y, x + L, y + 1, a); ctx.fill(x, y, x + 1, y + L, a);
+        // TR
+        ctx.fill(x2 - L + 1, y, x2 + 1, y + 1, a); ctx.fill(x2, y, x2 + 1, y + L, a);
+        // BL
+        ctx.fill(x, y2 - L + 1, x + 1, y2 + 1, a); ctx.fill(x, y2, x + L, y2 + 1, a);
+        // BR
+        ctx.fill(x2 - L + 1, y2, x2 + 1, y2 + 1, a); ctx.fill(x2, y2 - L + 1, x2 + 1, y2 + 1, a);
+    }
+
+    public static void hairlineH(DrawContext ctx, int x, int y, int w, int color) {
+        ctx.fill(x, y, x + w, y + 1, color);
+    }
+
+    public static void hairlineV(DrawContext ctx, int x, int y, int h, int color) {
+        ctx.fill(x, y, x + 1, y + h, color);
+    }
+
+    public static void drawGradient(DrawContext ctx, int x, int y, int w, int h, int colorStart, int colorEnd) {
+        ctx.fillGradient(x, y, x + w, y + h, colorStart, colorEnd);
+    }
+
+    // ================= BACKDROP =================
+
+    /** Static seeded starfield. Zero per-frame allocation, zero flicker. */
+    public static void starfield(DrawContext ctx, int width, int height, float masterAlpha) {
+        if (masterAlpha <= 0.01f) return;
+        for (int i = 0; i < STAR_COUNT; i++) {
+            int sx = STARS[i*4], sy = STARS[i*4+1], tier = STARS[i*4+2];
+            int x = (int) ((sx / 10000f) * (width  - 1));
+            int y = (int) ((sy / 10000f) * (height - 1));
+            int a = switch (tier) {
+                case 2 -> 150; case 1 -> 80; default -> 38;
+            };
+            ctx.fill(x, y, x + 1, y + 1, withAlpha(TEXT, (int) (a * masterAlpha)));
+        }
+    }
+
+    /** Slow ambient perspective grid. The ONE allowed backdrop animation. */
+    public static void gridPerspective(DrawContext ctx, int width, int height, float alpha01) {
+        if (alpha01 <= 0.002f || reducedMotion) return;
+        int cx = width / 2;
+        float scroll = (animTime * 9f);
+        int spacing = 90;
+        int off = (int) (scroll % spacing);
+
+        // horizontals accelerating toward viewer
+        for (int i = -1; i < height / spacing + 2; i++) {
+            int row = i * spacing + off;
+            if (row < 0 || row >= height) continue;
+            float depth = 1f - (row / (float) height);
+            int a = (int) (26 * alpha01 * (0.35f + 0.65f * depth));
+            ctx.fill(0, row, width, row + 1, withAlpha(ACCENT, a));
+        }
+        // verticals fanning slightly
+        for (int i = -6; i <= 6; i++) {
+            int x = cx + i * (width / 7);
+            if (x < 0 || x >= width) continue;
+            int a = (int) (20 * alpha01 * (1f - Math.abs(i) / 8f));
+            ctx.fill(x, 0, x + 1, height, withAlpha(ACCENT, a));
+        }
+    }
+
+    // ================= SHARED EFFECTS (VISUAL_OVERHAUL §3) =================
+
+    // ---- A02 falling star: 1px white streak ~30° off vertical, 400ms, every 15–30s ----
+    private static final Random FS_RND = new Random();
+    private static long fsNextAt = 0L;
+    private static boolean fsActive = false;
+    private static float fsX, fsY;
+    private static long fsStart;
+    private static int fsLastQuad = -1, fsQuad;
+    private static int fsDir = 1;
+
+    /** Ambient identity piece. Call every frame from any screen backdrop. */
+    public static void fallingStar(DrawContext ctx, int width, int height) {
+        if (reducedMotion) return;
+        long now = System.currentTimeMillis();
+        if (!fsActive) {
+            if (fsNextAt == 0L) {
+                fsNextAt = now + 5000L + FS_RND.nextInt(10000);   // first sighting soon
+            } else if (now >= fsNextAt) {
+                do { fsQuad = FS_RND.nextInt(4); } while (fsQuad == fsLastQuad); // never same quadrant twice
+                fsLastQuad = fsQuad;
+                fsX = (fsQuad % 2) * (width * 0.5f) + 10f + FS_RND.nextFloat() * Math.max(20f, width * 0.5f - 50f);
+                fsY = height * 0.05f + FS_RND.nextFloat() * height * 0.25f;
+                fsDir = FS_RND.nextBoolean() ? 1 : -1;
+                fsStart = now;
+                fsActive = true;
+            }
+            return;
+        }
+        long age = now - fsStart;
+        float t = age / 400f;
+        if (t >= 1f) { fsActive = false; fsNextAt = now + 15000L + FS_RND.nextInt(15000); return; }
+        float vx = 0.42f * fsDir, vy = 0.73f;                     // ~30° from vertical
+        float hx = fsX + vx * age, hy = fsY + vy * age;
+        float env = t < 0.12f ? t / 0.12f : t > 0.72f ? (1f - t) / 0.28f : 1f;
+        for (int i = 0; i < 10; i++) {                            // tail: 10 decaying pixels upstream
+            int a = (int) (210 * env * (1f - i / 10f) * (1f - i / 10f));
+            if (a <= 3) continue;
+            ctx.fill(Math.round(hx - vx * i * 3f), Math.round(hy - vy * i * 3f),
+                     Math.round(hx - vx * i * 3f) + 1, Math.round(hy - vy * i * 3f) + 1,
+                     withAlpha(TEXT, a));
+        }
+        ctx.fill(Math.round(hx), Math.round(hy), Math.round(hx) + 1, Math.round(hy) + 1,
+                 withAlpha(0xFFFFFF, (int) (235 * env)));          // white-hot head
+    }
+
+    private static final String DECODE_GLYPHS = "!<>-_\\/[]{}=+*^?#____";
+
+    /**
+     * X01 decode/scramble-resolve: random glyphs cycle, locking left-to-right
+     * over durMs (500ms canonical), once per open (caller resets the namespace).
+     */
+    public static void decodeText(DrawContext ctx, TextRenderer tr, String ns, String text,
+                                  int x, int y, int color, boolean centered, long durMs) {
+        float p = VoidMotion.progress("x01:" + ns, 0L, durMs);
+        if (p >= 1f || reducedMotion) {
+            if (centered) ctx.drawCenteredTextWithShadow(tr, text, x, y, color);
+            else ctx.drawTextWithShadow(tr, text, x, y, color);
+            return;
+        }
+        long step = System.currentTimeMillis() / 45L;
+        int lock = (int) (p * text.length());
+        int hs = ns.hashCode();
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == ' ' || i < lock) { sb.append(c); continue; }
+            int h = (hs * 31 + i * 7 + (int) step);
+            h ^= h >>> 13; h *= 0x5bd1e995; h ^= h >>> 15;
+            sb.append(DECODE_GLYPHS.charAt(Math.abs(h) % DECODE_GLYPHS.length()));
+        }
+        String scrambled = sb.toString();
+        int dx = centered ? x - (tr.getWidth(scrambled) - tr.getWidth(text)) / 2 : x;
+        ctx.drawTextWithShadow(tr, scrambled, dx, y, color);
+    }
+
+    /**
+     * D02/S04 droplet: 2px accent pixel sheds from a point, falls fallPx
+     * accelerating, fades. Arm with {@code VoidMotion.restart("drip:" + key)}
+     * on the triggering event (value increase, logo line finished).
+     */
+    public static void drip(DrawContext ctx, String key, int x, int y, int fallPx, long durMs, int color) {
+        float p = VoidMotion.progress("drip:" + key, 0L, durMs);
+        if (p <= 0f || p >= 1f) return;
+        int dy = Math.round(fallPx * p * p);
+        ctx.fill(x, y + dy, x + 2, y + dy + 2, withAlpha(color, (int) (225 * (1f - p))));
+    }
+
+    // ================= COMPONENTS =================
+
+    /**
+     * Panel with hover micro-interactions baked in.
+     * id must be unique per instance. Returns eased hover 0..1.
+     */
+    public static float panel(String id, DrawContext ctx, int x, int y, int w, int h,
+                              boolean hovered, boolean accentWhenActive) {
+        float hv = ease("p:" + id, hovered ? 1f : 0f);
+        int fill  = mix(SURFACE, SURFACE_2, hv);
+        int line  = mix(LINE, ACCENT_DIM, hv);
+        if (accentWhenActive) line = mix(line, ACCENT, 0.55f);
+        chamferPanel(ctx, x, y, w, h, 5, fill, line);
+        // focus/hover brackets draw-in
+        brackets(ctx, x - 1, y - 1, w + 2, h + 2, 8, ACCENT, hovered ? 1f : hv);
+        return hv;
+    }
+
+    /**
+     * Full button. Handles press-shift, hover brighten, brackets, glyph, label.
+     */
+    public static void button(String id, DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
+                              String label, boolean hovered, boolean enabled) {
+        float hv = ease("b:" + id, enabled && hovered ? 1f : 0f);
+        int fill = enabled ? mix(SURFACE, SURFACE_2, hv) : SURFACE;
+        int line = enabled ? mix(LINE, ACCENT, hv) : LINE;
+        chamferPanel(ctx, x, y, w, h, 5, fill, line);
+        if (hv > 0.02f) brackets(ctx, x - 1, y - 1, w + 2, h + 2, 8, ACCENT, hv);
+        int tc = enabled ? mix(TEXT_2, TEXT, hv) : TEXT_3;
+        ctx.drawCenteredTextWithShadow(tr, label, x + w / 2, y + (h - 8) / 2, tc);
+    }
+
+    /**
+     * Self-animating toggle switch. Knob rides a WOBBLE spring (T01: real
+     * overshoot past track end, interruptible mid-slide).
+     * Returns eased state for callers wanting extra fx.
+     */
+    public static float toggle(String id, DrawContext ctx, int x, int y, boolean on) {
+        float p = VoidMotion.spring("t:" + id, on ? 1f : 0f, VoidMotion.Preset.WOBBLE);
+        int w = 36, hgt = 18, knob = 14;
+        int track = mix(LINE, withAlpha(ACCENT, 60), p);
+        int edge  = mix(LINE, ACCENT, p);
+        chamferFill(ctx, x, y, w, hgt, 4, track);
+        // accent edge when on-ish
+        if (p > 0.05f) {
+            int ea = (int) (200 * p);
+            ctx.fill(x + 1, y, x + w - 1, y + 1, withAlpha(ACCENT, ea));
+        }
+        int kx = x + 2 + Math.round((w - knob - 4) * p);
+        int kc = mix(TEXT_3, ACCENT, p);
+        // T03 knob trail — 2 ghosts at previous positions while the knob moves
+        float vel = VoidMotion.springVel("t:" + id);
+        if (Math.abs(vel) > 0.02f && !reducedMotion) {
+            for (int gi = 1; gi <= 2; gi++) {
+                float gp = p - vel * 0.06f * gi;
+                if (gp < 0f || gp > 1f) continue;
+                int gx = x + 2 + Math.round((w - knob - 4) * gp);
+                chamferFill(ctx, gx, y + 2, knob, hgt - 4, 3,
+                    withAlpha(mix(TEXT_3, ACCENT, gp), (int) (90 / gi)));
+            }
+        }
+        chamferFill(ctx, kx, y + 2, knob, hgt - 4, 3, kc);
+        // T04 under-glow — ON state blooms beneath the knob
+        if (p > 0.6f) {
+            int ga = (int) (80 * (p - 0.6f) / 0.4f);
+            ctx.fill(kx - 1, y + hgt, kx + knob + 1, y + hgt + 2, withAlpha(ACCENT, ga));
+        }
+        return p;
+    }
+
+    /** Stat bar: track + semantic fill + brighter tip pixel. */
+    public static void statBar(DrawContext ctx, int x, int y, int w, int h, float ratio, int color) {
+        ratio = Math.max(0f, Math.min(1f, ratio));
+        chamferFill(ctx, x, y, w, h, Math.max(1, h / 2 - 1), LINE);
+        int fw = Math.round(w * ratio);
+        if (fw > 0) {
+            chamferFill(ctx, x, y, fw, h, Math.max(1, h / 2 - 1), color);
+            ctx.fill(x + fw - 1, y, x + fw, y + h, mix(color, TEXT, 0.45f));
+        }
+    }
+
+    /** Semantic chip tag: [RUNNING]. */
+    public static void chip(DrawContext ctx, TextRenderer tr, int x, int y, String text, int color) {
+        int tw = tr.getWidth(text);
+        chamferFill(ctx, x, y, tw + 8, 12, 3, withAlpha(color, 32));
+        ctx.fill(x + 2, y, x + tw + 6, y + 1, withAlpha(color, 110));
+        ctx.fill(x + 2, y + 11, x + tw + 6, y + 12, withAlpha(color, 110));
+        ctx.drawTextWithShadow(tr, text, x + 4, y + 2, color);
+    }
+
+    /** Section header: rule ─ LABEL ─ rule. */
+    public static void sectionHeader(DrawContext ctx, TextRenderer tr, int centerX, int y, String label) {
+        int tw = tr.getWidth(label);
+        int gap = 8;
+        int half = (tw + gap * 2) / 2 + 6;
+        hairlineH(ctx, centerX - half - 40, y + 4, 40, LINE);
+        hairlineH(ctx, centerX + half + 0, y + 4, 40, LINE);
+        ctx.drawCenteredTextWithShadow(tr, label, centerX, y, ACCENT);
+    }
+
+    /** Tooltip with hover delay handled by caller tracking hover time. */
+    public static void tooltip(DrawContext ctx, TextRenderer tr, java.util.List<String> lines, int mx, int my) {
+        int w = 0;
+        for (String l : lines) w = Math.max(w, tr.getWidth(l));
+        w += 12;
+        int h = lines.size() * 11 + 8;
+        int x = Math.min(mx + 10, MinecraftClient.getInstance().getWindow().getScaledWidth() - w - 4);
+        int y = Math.max(4, my - h - 6);
+        chamferPanel(ctx, x, y, w, h, 4, withAlpha(BG, 245), withAlpha(ACCENT, 120));
+        for (int i = 0; i < lines.size(); i++) {
+            ctx.drawTextWithShadow(tr, lines.get(i), x + 6, y + 5 + i * 11, i == 0 ? TEXT : TEXT_2);
+        }
+    }
+
+    // ================= LEGACY API (aliased internals) =================
+
+    /** Legacy. Now renders CHAMFERED — global visual upgrade for unmigrated screens. */
+    public static void drawRoundedRect(DrawContext ctx, int x, int y, int w, int h, int radius, int color) {
+        chamferFill(ctx, x, y, w, h, Math.min(radius, 5), color);
+    }
+
+    /** Legacy. Chamfered border+fill. */
+    public static void drawRoundedRectWithBorder(DrawContext ctx, int x, int y, int w, int h,
+                                                 int radius, int fill, int border) {
+        chamferPanel(ctx, x, y, w, h, Math.min(radius, 5), fill, border);
+    }
+
+    /** Legacy name. Now: soft outer glow ring via layered translucent borders. */
+    public static void drawGlowBorder(DrawContext ctx, int x, int y, int w, int h, int color, float intensity) {
+        int a = (int) (70 * Math.max(0f, Math.min(1f, intensity)));
+        ctx.fill(x - 1, y - 1, x + w + 1, y, withAlpha(color, a / 2));
+        ctx.fill(x - 1, y + h, x + w + 1, y + h + 1, withAlpha(color, a / 2));
+        ctx.fill(x - 1, y, x, y + h, withAlpha(color, a / 2));
+        ctx.fill(x + w, y, x + w + 1, y + h, withAlpha(color, a / 2));
+        brackets(ctx, x - 2, y - 2, w + 4, h + 4, 6, color, Math.max(0.35f, intensity));
+    }
+
+    /** Legacy toggle signature preserved. */
+    public static void drawToggle(DrawContext ctx, int x, int y, boolean enabled, float animProgress) {
+        float p = reducedMotion ? (enabled ? 1f : 0f) : animProgress;
+        int w = 40, hgt = 20, knob = 16;
+        int track = mix(LINE, withAlpha(ACCENT, 60), p);
+        chamferFill(ctx, x, y, w, hgt, 4, track);
+        if (p > 0.05f) ctx.fill(x + 1, y, x + w - 1, y + 1, withAlpha(ACCENT, (int) (210 * p)));
+        int kx = x + 2 + Math.round((w - knob - 4) * p);
+        chamferFill(ctx, kx, y + 2, knob, hgt - 4, 3, mix(TEXT_3, ACCENT, p));
+    }
+
+    public static void drawProgressBar(DrawContext ctx, int x, int y, int w, int h,
+                                       float value, int bgColor, int fillColor) {
+        statBar(ctx, x, y, w, Math.max(h, 4), value, fillColor);
+    }
+
+    public static void drawSlider(DrawContext ctx, int x, int y, int w, int h,
+                                  float value, int bgColor, int fillColor) {
+        value = Math.max(0f, Math.min(1f, value));
+        hairlineH(ctx, x, y + h / 2, w, LINE);
+        int fw = Math.round(w * value);
+        if (fw > 0) hairlineH(ctx, x, y + h / 2, fw, fillColor);
+        int kx = x + fw - 5;
+        chamferFill(ctx, Math.max(x, kx), y + h / 2 - 5, 10, 10, 2, TEXT);
+    }
+
+    public static void drawCheckbox(DrawContext ctx, int x, int y, boolean checked) {
+        chamferPanel(ctx, x, y, 14, 14, 3, checked ? withAlpha(ACCENT, 40) : SURFACE,
+                     checked ? ACCENT : LINE);
+        if (checked) VoidGlyphs.draw(ctx, VoidGlyphs.G.CHECK, x + 3, y + 3, 1, ACCENT);
+    }
+
+    @SuppressWarnings("unused")
+    public static void drawDropdown(DrawContext ctx, int x, int y, int w, int h,
+                                    String value, boolean open) {
+        chamferPanel(ctx, x, y, w, h, 4, SURFACE, LINE);
+        TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+        if (value != null) ctx.drawTextWithShadow(tr, value, x + 6, y + (h - 8) / 2, TEXT);
+        VoidGlyphs.draw(ctx, VoidGlyphs.G.PRESETS, x + w - 12, y + (h - 8) / 2, 1, TEXT_2);
+    }
+
+    /** Legacy tooltip signature. */
+    public static void drawTooltip(DrawContext ctx, java.util.List<String> lines, int x, int y) {
+        tooltip(ctx, MinecraftClient.getInstance().textRenderer, lines, x, y);
+    }
+
+    // ================= TEXT =================
+
+    /**
+     * UI font. Custom TTF wiring lands via the voidfall-theme pack
+     * (global minecraft:default override) — Java side stays vanilla-safe.
+     */
+    public static TextRenderer font() {
+        return MinecraftClient.getInstance().textRenderer;
+    }
+
+    /** Display font (Russo One) — same delivery path as font(); falls back cleanly. */
+    public static TextRenderer fontDisplay() {
+        return font();
+    }
+
+    /** Minimal glow: accent underlay pass at low alpha. Sparingly! */
+    public static void drawGlowText(DrawContext ctx, String text, int x, int y, int color, float intensity) {
+        TextRenderer tr = font();
+        if (intensity > 0.03f && !reducedMotion) {
+            int ga = (int) (90 * Math.min(1f, intensity));
+            ctx.drawTextWithShadow(tr, text, x, y, withAlpha(color, ga));
+        }
+        ctx.drawTextWithShadow(tr, text, x, y, color);
+    }
+
+    public static void drawCenteredGlowText(DrawContext ctx, String text, int centerX, int y,
+                                            int color, float intensity) {
+        TextRenderer tr = font();
+        int x = centerX - tr.getWidth(text) / 2;
+        drawGlowText(ctx, text, x, y, color, intensity);
+    }
+
+    /** Display-font centered title (Russo One). */
+    public static void drawTitle(DrawContext ctx, String text, int centerX, int y, int color) {
+        TextRenderer tr = fontDisplay();
+        ctx.drawTextWithShadow(tr, text, centerX - tr.getWidth(text) / 2, y, color);
     }
 }

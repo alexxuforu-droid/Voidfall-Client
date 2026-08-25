@@ -39,25 +39,25 @@ public class VoidTheme {
     public float backgroundOpacity;
     public float glowIntensity;
     
-    // Default Void Dark theme
+    // Default theme — "Deep Void Terminal" (THEME.md v2.1 BLACK LOCK tokens)
     public static VoidTheme createDefault() {
         VoidTheme theme = new VoidTheme();
-        
+
         // Colors
-        theme.primary = 0xFF1a0a2e;
-        theme.secondary = 0xFF2d1b4e;
-        theme.accent = 0xFF00ffff;
-        theme.accent2 = 0xFFFF00ff;
-        theme.success = 0xFF00ff88;
-        theme.warning = 0xFFffaa00;
-        theme.error = 0xFFff0044;
-        theme.text = 0xFFffffff;
-        theme.textSecondary = 0xFF8888aa;
-        theme.background = 0xFF0a0a14;
-        theme.surface = 0xFF141428;
-        theme.border = 0xFF2a2a4a;
-        theme.hover = 0xFF3a3a5a;
-        
+        theme.primary = 0xFF000000;      // VOID deepest layer — black means black
+        theme.secondary = 0xFF0C0C10;    // SURFACE
+        theme.accent = 0xFF00D4AA;       // brand cyan-teal (the only color)
+        theme.accent2 = 0xFF9BA6C2;      // INFO neutral gray (sky-blue killed)
+        theme.success = 0xFF00E676;
+        theme.warning = 0xFFFFB300;
+        theme.error = 0xFFFF3B5C;
+        theme.text = 0xFFF2F2F2;
+        theme.textSecondary = 0xFF9A9AA2;
+        theme.background = 0xFF050507;
+        theme.surface = 0xFF0C0C10;
+        theme.border = 0xFF26262E;
+        theme.hover = 0xFF141419;
+
         // Settings
         theme.enableAnimations = true;
         theme.enableGlow = true;
@@ -88,11 +88,11 @@ public class VoidTheme {
     public static VoidTheme createNeon() {
         VoidTheme theme = createDefault();
         
-        theme.primary = 0xFF0a0a1e;
-        theme.secondary = 0xFF1a1a3e;
-        theme.accent = 0xFF00ffaa;
-        theme.accent2 = 0xFFff00aa;
-        theme.glowIntensity = 0.8f;
+        theme.primary = 0xFF050507;   // neutral dark (navy killed by BLACK LOCK)
+        theme.secondary = 0xFF1A1A20;
+        theme.accent = 0xFF00D4AA;
+        theme.accent2 = 0xFF9BA6C2;   // INFO neutral gray
+        theme.glowIntensity = 0.6f;
         
         return theme;
     }

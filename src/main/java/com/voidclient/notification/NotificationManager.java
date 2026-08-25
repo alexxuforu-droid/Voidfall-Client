@@ -1,6 +1,7 @@
 package com.voidclient.notification;
 
 import com.voidclient.VoidClientMod;
+import com.voidclient.ui.render.VoidMotion;
 import com.voidclient.ui.render.VoidRender;
 import com.voidclient.ui.sound.SoundManager;
 import net.minecraft.client.MinecraftClient;
@@ -11,109 +12,108 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
+/**
+ * Toast stack — VISUAL_OVERHAUL §3.9: X02 notifications descend from the top
+ * screen edge, stack, oldest sinks out; X03 error toasts shake once before
+ * settling. Gravity points down; nothing slides in sideways.
+ */
 public class NotificationManager {
-    
+
     private static NotificationManager instance;
-    
+
     private List<Notification> notifications;
     private int maxNotifications = 5;
     private int displayDuration = 200; // ticks (10 seconds)
-    
+    private int nextId = 0;
+
+    private static final long ENTER_MS = 250;
+    private static final int EXIT_TICKS = 10;   // sink-out window at end of life
+
     private NotificationManager() {
         notifications = new ArrayList<>();
     }
-    
+
     public static NotificationManager getInstance() {
         if (instance == null) {
             instance = new NotificationManager();
         }
         return instance;
     }
-    
+
     public void tick() {
         Iterator<Notification> iterator = notifications.iterator();
         while (iterator.hasNext()) {
-            Notification notification = iterator.next();
-            notification.ticksRemaining--;
-            
-            // Update animation using normalized progress
-            float progress = (float) notification.ticksRemaining / displayDuration;
-            if (progress > 0.9f) {
-                // Slide in and fade in (first 10% of life)
-                float fadeIn = 1.0f - ((progress - 0.9f) / 0.1f);
-                notification.alpha = Math.min(1.0f, fadeIn * 10.0f);
-                notification.slideX = (int)(30 * (1.0f - fadeIn * 10.0f));
-            } else if (progress < 0.1f) {
-                // Slide out and fade out (last 10% of life)
-                float fadeOut = progress / 0.1f;
-                notification.alpha = Math.max(0, fadeOut);
-                notification.slideX = (int)(30 * (1.0f - fadeOut));
-            } else {
-                notification.alpha = 1.0f;
-                notification.slideX = 0;
-            }
-            
-            if (notification.ticksRemaining <= 0) {
-                iterator.remove();
-            }
+            if (iterator.next().ticksRemaining-- <= 0) iterator.remove();
         }
     }
-    
+
     public void render(DrawContext context) {
         if (notifications.isEmpty()) return;
-        
-        int y = 50;
-        int screenWidth = MinecraftClient.getInstance().getWindow().getScaledWidth();
-        
-        for (Notification notification : notifications) {
-            if (notification.alpha <= 0) continue;
-            
-            int notifWidth = 250;
-            int notifHeight = 35;
-            int notifX = screenWidth - notifWidth - 10 + (int) notification.slideX;
-            
-            // Background
-            int bgColor = VoidRender.withAlpha(VoidRender.COLOR_SURFACE, (int) (220 * notification.alpha));
-            int borderColor = VoidRender.withAlpha(notification.getType().getColor(), (int) (255 * notification.alpha));
-            
-            VoidRender.drawRoundedRectWithBorder(context, notifX, y, notifWidth, notifHeight, 8, bgColor, borderColor);
-            
-            // Glow effect
-            if (notification.alpha > 0.5f) {
-                VoidRender.drawGlowBorder(context, notifX, y, notifWidth, notifHeight, 
-                    notification.getType().getColor(), notification.alpha * 0.2f);
+
+        MinecraftClient mc = MinecraftClient.getInstance();
+        int screenWidth = mc.getWindow().getScaledWidth();
+        int notifWidth = 250;
+        int notifHeight = 35;
+        long now = System.currentTimeMillis();
+
+        int y = 6;
+        for (Notification n : notifications) {
+            // X02 — enter: descend from above the screen edge with overshoot settle
+            float enterLin = VoidMotion.progress("toast:" + n.id, 0L, ENTER_MS);
+            int dy = VoidMotion.fallOffsetY("toast:" + n.id, 0L, ENTER_MS,
+                y + notifHeight + 8f);                    // travel: fully off-screen -> slot
+            // exit: last EXIT_TICKS — sinks out downward, accelerating
+            float exitP = n.ticksRemaining < EXIT_TICKS
+                ? VoidMotion.inQuad(1f - n.ticksRemaining / (float) EXIT_TICKS) : 0f;
+            float alpha = Math.min(1f, enterLin) * (1f - exitP);
+
+            // X03 — error shake: 1px horizontal, 3 cycles, 120ms, on arrival
+            int shake = 0;
+            long age = now - n.bornAt;
+            if (n.type == NotificationType.ERROR && age < 120L) {
+                shake = ((age / 20L) % 2 == 0) ? 1 : -1;
             }
-            
-            // Icon
-            String icon = notification.getType().getIcon();
-            context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
-                Text.of(icon), notifX + 10, y + 10, VoidRender.withAlpha(0xFFFFFF, (int) (255 * notification.alpha)));
-            
-            // Message
-            context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
-                Text.of(notification.getMessage()), notifX + 30, y + 10, 
-                VoidRender.withAlpha(0xFFFFFF, (int) (255 * notification.alpha)));
-            
-            // Progress bar (time remaining)
-            float progress = (float) notification.ticksRemaining / displayDuration;
+
+            int x = screenWidth - notifWidth - 10 + shake;
+            int ny = y + dy + Math.round(VoidMotion.FALL_DIST * exitP);
+            int a = (int) (255 * alpha);
+            if (a <= 2) { y += notifHeight + 5; continue; }
+
+            int bgColor = VoidRender.withAlpha(VoidRender.SURFACE, (int) (230 * alpha));
+            int borderColor = VoidRender.withAlpha(n.type.color, a);
+
+            VoidRender.chamferPanel(context, x, ny, notifWidth, notifHeight, 5, bgColor, borderColor);
+            if (alpha > 0.6f) {
+                VoidRender.brackets(context, x - 1, ny - 1, notifWidth + 2, notifHeight + 2, 7,
+                    n.type.color, VoidMotion.fallIn("toastb:" + n.id, 40L, 200L));
+            }
+
+            context.drawTextWithShadow(mc.textRenderer,
+                Text.of(n.type.icon), x + 10, ny + 10, VoidRender.withAlpha(n.type.color, a));
+            context.drawTextWithShadow(mc.textRenderer,
+                Text.of(n.message), x + 30, ny + 13, VoidRender.withAlpha(VoidRender.TEXT, a));
+
+            // time-remaining hairline
+            float progress = (float) n.ticksRemaining / displayDuration;
             int progressWidth = (int) ((notifWidth - 20) * progress);
-            int progressColor = VoidRender.withAlpha(notification.getType().getColor(), (int) (100 * notification.alpha));
-            context.fill(notifX + 10, y + notifHeight - 5, notifX + 10 + progressWidth, y + notifHeight - 3, progressColor);
-            
+            context.fill(x + 10, ny + notifHeight - 5, x + 10 + progressWidth, ny + notifHeight - 4,
+                VoidRender.withAlpha(n.type.color, (int) (110 * alpha)));
+
             y += notifHeight + 5;
         }
     }
-    
+
     public void addNotification(String message, NotificationType type) {
-        // Remove oldest if too many
+        // oldest sinks out first when the stack overflows
         while (notifications.size() >= maxNotifications) {
             notifications.remove(0);
         }
-        
-        Notification notification = new Notification(message, type, displayDuration);
+
+        Notification notification = new Notification(nextId++, message, type, displayDuration);
         notifications.add(notification);
-        
-        // Play sound
+        VoidMotion.restart("toast:" + notification.id);
+        VoidMotion.restart("toastb:" + notification.id);
+
         SoundManager soundManager = SoundManager.getInstance();
         switch (type) {
             case SUCCESS -> soundManager.playSuccess();
@@ -121,82 +121,63 @@ public class NotificationManager {
             case ERROR -> soundManager.playError();
             default -> {}
         }
-        
+
         VoidClientMod.LOGGER.info(type.name() + ": " + message);
     }
-    
+
     public void info(String message) {
         addNotification(message, NotificationType.INFO);
     }
-    
+
     public void success(String message) {
         addNotification(message, NotificationType.SUCCESS);
     }
-    
+
     public void warning(String message) {
         addNotification(message, NotificationType.WARNING);
     }
-    
+
     public void error(String message) {
         addNotification(message, NotificationType.ERROR);
     }
-    
+
     public void clear() {
         notifications.clear();
     }
-    
-    // Notification class with animation state
+
     private static class Notification {
-        private String message;
-        private NotificationType type;
-        private int ticksRemaining;
-        private float alpha;
-        private float slideX;
-        
-        public Notification(String message, NotificationType type, int duration) {
+        final int id;
+        final String message;
+        final NotificationType type;
+        final long bornAt = System.currentTimeMillis();
+        int ticksRemaining;
+
+        Notification(int id, String message, NotificationType type, int duration) {
+            this.id = id;
             this.message = message;
             this.type = type;
             this.ticksRemaining = duration;
-            this.alpha = 0;
-            this.slideX = 30; // Start off-screen
-        }
-        
-        public String getMessage() {
-            return message;
-        }
-        
-        public NotificationType getType() {
-            return type;
         }
     }
-    
-    // Notification type enum
+
     public enum NotificationType {
-        INFO("§7ℹ", "Info", 0x888888),
-        SUCCESS("§a✓", "Success", 0x00FF88),
-        WARNING("§e⚠", "Warning", 0xFFAA00),
-        ERROR("§c✗", "Error", 0xFF0044);
-        
-        private final String icon;
-        private final String name;
-        private final int color;
-        
+        INFO("\u00a77i", "Info", 0xFF9BA6C2),
+        SUCCESS("\u00a7a+", "Success", 0xFF00E676),
+        WARNING("\u00a7e!", "Warning", 0xFFFFB300),
+        ERROR("\u00a7cx", "Error", 0xFFFF3B5C);
+
+        final String icon;
+        final String name;
+        final int color;
+
         NotificationType(String icon, String name, int color) {
             this.icon = icon;
             this.name = name;
             this.color = color;
         }
-        
-        public String getIcon() {
-            return icon;
-        }
-        
-        public String getName() {
-            return name;
-        }
-        
-        public int getColor() {
-            return color;
-        }
+
+        public String getIcon() { return icon; }
+        public String getName() { return name; }
+        public int getColor() { return color; }
     }
 }

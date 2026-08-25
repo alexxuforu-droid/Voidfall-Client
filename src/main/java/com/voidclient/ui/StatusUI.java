@@ -11,7 +11,7 @@ import net.minecraft.text.Text;
 
 import java.util.List;
 
-public class StatusUI extends Screen {
+public class StatusUI extends VoidScreen {
 
     private ModuleManager moduleManager;
     private int savedMouseX, savedMouseY;
@@ -23,8 +23,7 @@ public class StatusUI extends Screen {
         sessionStart = System.currentTimeMillis();
     }
 
-    @Override
-    public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
+        protected void renderContent(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
         savedMouseX = mouseX;
         savedMouseY = mouseY;
         VoidRender.updateAnimTime(delta * 0.05f);

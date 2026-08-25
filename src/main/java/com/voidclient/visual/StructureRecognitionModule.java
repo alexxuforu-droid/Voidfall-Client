@@ -169,40 +169,38 @@ public class StructureRecognitionModule extends Module {
     }
 
     private boolean isVillageBlock(BlockState state) {
-        return state.isOf(Blocks.COBBLESTONE) || state.isOf(Blocks.OAK_LOG) || 
-               state.isOf(Blocks.OAK_PLANKS) || state.isOf(Blocks.RED_BED) ||
-               state.isOf(Blocks.OAK_DOOR) || state.isOf(Blocks.COMPOSTER) ||
-               state.isOf(Blocks.BELL) || state.isOf(Blocks.HAY_BLOCK);
+        // Primary indicators (strong): beds, doors, bells, composters - rarely placed randomly
+        return state.isOf(Blocks.RED_BED) || state.isOf(Blocks.OAK_DOOR) ||
+               state.isOf(Blocks.COMPOSTER) || state.isOf(Blocks.BELL) || state.isOf(Blocks.HAY_BLOCK);
     }
 
     private boolean isTempleBlock(BlockState state) {
-        return state.isOf(Blocks.SANDSTONE) || state.isOf(Blocks.CHISELED_SANDSTONE) ||
-               state.isOf(Blocks.TERRACOTTA) || state.isOf(Blocks.BLUE_TERRACOTTA) ||
+        // Primary indicators: chiseled sandstone, colored terracotta, gold block, chest, TNT
+        return state.isOf(Blocks.CHISELED_SANDSTONE) || state.isOf(Blocks.BLUE_TERRACOTTA) ||
                state.isOf(Blocks.ORANGE_TERRACOTTA) || state.isOf(Blocks.GOLD_BLOCK) ||
                state.isOf(Blocks.CHEST) || state.isOf(Blocks.TNT);
     }
 
     private boolean isMineshaftBlock(BlockState state) {
-        return state.isOf(Blocks.OAK_FENCE) || state.isOf(Blocks.RAIL) ||
-               state.isOf(Blocks.COBWEB) || state.isOf(Blocks.OAK_LOG) ||
-               state.isOf(Blocks.CHEST);
+        // Primary indicators: rails, cobwebs - rarely found in random builds
+        return state.isOf(Blocks.RAIL) || state.isOf(Blocks.COBWEB);
     }
 
     private boolean isFortressBlock(BlockState state) {
-        return state.isOf(Blocks.NETHER_BRICKS) || state.isOf(Blocks.NETHER_BRICK_FENCE) ||
+        // Primary indicators: nether brick fence, blaze spawner, nether wart
+        return state.isOf(Blocks.NETHER_BRICK_FENCE) || 
                state.getBlock().toString().contains("blaze_spawner") || state.isOf(Blocks.NETHER_WART);
     }
 
     private boolean isBastionBlock(BlockState state) {
-        return state.isOf(Blocks.BLACKSTONE) || state.isOf(Blocks.POLISHED_BLACKSTONE_BRICKS) ||
-               state.isOf(Blocks.GOLD_BLOCK) || state.getBlock().toString().contains("blackstone_bricks") ||
-               state.isOf(Blocks.BASALT);
+        // Primary indicators: polished blackstone bricks, gold block, basalt
+        return state.isOf(Blocks.POLISHED_BLACKSTONE_BRICKS) || state.isOf(Blocks.GOLD_BLOCK) ||
+               state.getBlock().toString().contains("blackstone_bricks") || state.isOf(Blocks.BASALT);
     }
 
     private boolean isEndCityBlock(BlockState state) {
-        return state.isOf(Blocks.PURPUR_BLOCK) || state.isOf(Blocks.END_STONE_BRICKS) ||
-               state.isOf(Blocks.PURPUR_PILLAR) || state.isOf(Blocks.END_ROD) ||
-               state.isOf(Blocks.SHULKER_BOX);
+        // Primary indicators: purpur pillar, end rod, shulker box
+        return state.isOf(Blocks.PURPUR_PILLAR) || state.isOf(Blocks.END_ROD) || state.isOf(Blocks.SHULKER_BOX);
     }
 
     private void registerStructure(BlockPos pos, StructureType type) {

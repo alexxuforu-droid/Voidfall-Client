@@ -3,317 +3,570 @@ package com.voidclient.ui;
 import com.voidclient.VoidClientMod;
 import com.voidclient.module.Module;
 import com.voidclient.module.ModuleManager;
+import com.voidclient.notification.NotificationManager;
 import com.voidclient.safety.SafetySystem;
+import com.voidclient.ui.render.VoidMotion;
 import com.voidclient.ui.render.VoidRender;
-import com.voidclient.ui.render.Animation;
+import com.voidclient.ui.render.VoidBackdrop;
+import com.voidclient.ui.render.VoidGlyphs;
+import com.voidclient.ui.render.VoidGlyphs.G;
 import com.voidclient.ui.sound.SoundManager;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.text.Text;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
-public class VoidUI extends Screen {
-    
+/**
+ * VoidUI v3 — THE FALL (VISUAL_OVERHAUL §3.4/§3.5/§3.9).
+ * S01 cascade fall-in · S02 title bracket draw · S03 letter cascade ·
+ * S04 accent-line drip · S05 starfield fade · S06 close = sink ·
+ * S07 nav fall-through · S08 version typewriter · X01 decode · A02 falling star.
+ * Hitboxes are ALWAYS at final coordinates — entrance is render-offset only.
+ * Ambient budget: grid descent + falling star. Nothing else.
+ */
+public class VoidUI extends VoidScreen {
+
     private ModuleManager moduleManager;
-    private SafetySystem safetySystem;
-    
-    private Animation fadeIn;
-    private Animation titleGlow;
-    
-    private List<Particle> particles;
-    private float particleTimer = 0;
-    
-    // Button layout
-    private int buttonWidth = 120;
-    private int buttonHeight = 50;
-    private int buttonSpacing = 15;
-    private int buttonsStartX;
-    private int buttonsStartY = 110;
-    
+
+    // tile geometry
+    private int tw = 150, th = 56, gapX = 18, gapY = 16;
+    private int startX, startY = 128;
+    private int pw = 104, ph = 34, pgap = 14;
+
+    // S06 close = sink
+    private boolean closing;
+    private Runnable pendingNav;
+
+    // H11 hover tick rate-limiting
+    private final Set<String> hoveredKeys = new HashSet<>();
+    private long lastHoverSnd;
+
+    // P5: CV02 cursor motes (pooled, budget 6)
+    private final float[] moteX = new float[6], moteY = new float[6];
+    private final long[] moteAt = new long[6];
+    private int moteIdx = 0;
+    private int lastMx = -1, lastMy = -1;
+
+    // P3.5/KV: keyboard focus model (Tab / arrows / Enter)
+    private int focusIdx = -1;   // 0..5 tiles, -1 = mouse mode
+    // KV04-lite: hold SHIFT for the shortcut registry
+    private boolean showCheats;
+
+    // P01-P04 press-state family + P06/P07 destructive arm
+    private int pressedTile = -1;
+    private int pressedPreset = -1;
+    private long pressedAt = 0L;
+    private long stopArmAt = -1L;
+
+    // Phase 0.3 — per-tick caches (no streams/concat in render)
+    private int cachedActive = -1;
+    private String statusLine = "";
+    private int statusColor = VoidRender.OK;
+
     public VoidUI() {
-        super(Text.of("Void Client"));
+        super(Text.of("Voidfall"));
         moduleManager = ModuleManager.getInstance();
-        safetySystem = VoidClientMod.getInstance().getSafetySystem();
-        particles = new ArrayList<>();
     }
-    
+
     @Override
     protected void init() {
         super.init();
-        fadeIn = Animation.fadeIn(15);
-        titleGlow = new Animation(0.3f, 0.8f, 30, Animation.EasingType.EASE_IN_OUT);
-        particles.clear();
-        for (int i = 0; i < 30; i++) {
-            particles.add(new Particle(
-                (float) (Math.random() * this.width),
-                (float) (Math.random() * this.height),
-                (float) (Math.random() * 0.5f + 0.2f),
-                (float) (Math.random() * 0.3f + 0.1f)
-            ));
-        }
-        buttonsStartX = this.width / 2 - (buttonWidth * 3 + buttonSpacing * 2) / 2;
+        startX = this.width / 2 - (tw * 3 + gapX * 2) / 2;
+        VoidMotion.reset("menu:");          // replay the fall on every open
+        VoidMotion.reset("ui:sink");
+        closing = false;
+        pendingNav = null;
+        rebuildStatusLine();
+        SoundManager.getInstance().playOpen();
     }
-    
+
+    /** S06/S07 — every exit sinks into the black first; navigation never crossfades. */
+    @Override
+    public void close() { beginClose(null); }
+
+    private void beginClose(Runnable next) {
+        if (closing) return;
+        closing = true;
+        pendingNav = next;
+        VoidMotion.restart("ui:sink");
+        SoundManager.getInstance().playClose();
+    }
+
+    private void finishClose() {
+        Runnable r = pendingNav;
+        pendingNav = null;
+        closing = false;
+        if (r != null) r.run();
+        else super.close();
+    }
+
+        protected void renderContent(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        VoidRender.updateAnimTime(delta * 0.05f);
+        TextRenderer tr = VoidRender.font();
+        TextRenderer disp = VoidRender.fontDisplay();
+
+        float sink = closing ? VoidMotion.sinkOut("ui:sink") : 0f;
+
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate(0f, sink * VoidMotion.FALL_DIST, 0f);
+
+        int cx = this.width / 2;
+        int ty = 40;
+
+        // ===== BACKDROP ===== S05 starfield fades from black over 400ms
+        ctx.fill(0, -16, this.width, this.height + 16, VoidRender.VOID);
+        float sfade = VoidMotion.progress("menu:stars", 0L, 400L);
+        VoidBackdrop.render(ctx, this.width, this.height, mouseX, mouseY, sfade * 0.9f);   // P2: the living void
+        float gridAlpha = VoidRender.ease("menu:grid", 1f, 0.04f);
+        VoidRender.gridPerspective(ctx, this.width, this.height, 0.028f * gridAlpha * sfade);
+        VoidRender.fallingStar(ctx, this.width, this.height);   // A02
+
+        // ===== TITLE — S03 letter cascade (V·O·I·D·F·A·L·L land one-by-one) =====
+        String word = "VOIDFALL";
+        int wordW = disp.getWidth(word);
+        int lx = cx - wordW / 2;
+        for (int i = 0; i < word.length(); i++) {
+            String ch = String.valueOf(word.charAt(i));
+            long delay = 80L + i * VoidMotion.STAGGER_MS;
+            int ly = ty + VoidMotion.fallOffsetY("menu:lt" + i, delay, 350L, VoidMotion.FALL_DIST); // ~2px overshoot (recal)
+            float lp = Math.min(1f, VoidMotion.fallIn("menu:lt" + i, delay, 350L));
+            ctx.drawTextWithShadow(disp, ch, lx, ly,
+                VoidRender.withAlpha(VoidRender.ACCENT, (int) (255 * lp)));
+            lx += disp.getWidth(ch);
+        }
+
+        String sub = "C L I E N T";
+        float subP = VoidMotion.progress("menu:sub", 420L, 250L);
+        ctx.drawCenteredTextWithShadow(tr, sub, cx, ty + 22,
+            VoidRender.withAlpha(VoidRender.TEXT_2, (int) (200 * subP)));
+
+        // ===== S08 version typewriter: types left→right, cursor blinks ×3, stops =====
+        String ver = "v" + VoidClientMod.VERSION;
+        int vc = ver.length();
+        float vp = VoidMotion.progress("menu:ver", 700L, vc * 20L + 1500L);
+        if (vp > 0f) {
+            int msIn = (int) (vp * (vc * 20L + 1500L));
+            int typed = Math.min(vc, msIn / 20);
+            boolean cursorOn = msIn > vc * 20L && msIn < vc * 20L + 1500L
+                && ((msIn - vc * 20L) / 250L) % 2 == 0;
+            String shown = ver.substring(0, typed) + (cursorOn ? "_" : "");
+            ctx.drawCenteredTextWithShadow(tr, shown, cx, ty + 38,
+                VoidRender.withAlpha(VoidRender.TEXT_3, 190));
+        }
+
+        // ===== S02 title bracket draw — starts at 150ms, 350ms draw =====
+        float bp = VoidMotion.progress("menu:tbr", 150L, 350L);
+        if (bp > 0f) {
+            VoidRender.brackets(ctx, cx - wordW / 2 - 14, ty - 8, wordW + 28, 52, 10,
+                VoidRender.ACCENT, bp);
+        }
+
+        // ===== S04 accent line drip: extends left→right, then one droplet falls =====
+        float lineP = VoidMotion.progress("menu:line", 480L, 260L);
+        if (lineP > 0f) {
+            VoidRender.hairlineH(ctx, cx - 130, ty + 54, (int) (260 * lineP),
+                VoidRender.withAlpha(VoidRender.ACCENT_DIM, 150));
+        }
+        VoidRender.drip(ctx, "logo", cx - 1, ty + 55, 6, 220L, VoidRender.ACCENT);
+
+        // ===== STATUS LINE ===== X01 decode effect, once per open
+        float stP = VoidMotion.progress("menu:status", 950L, 300L);
+        if (stP > 0f) {
+            renderStatusLine(ctx, tr, cx, ty + 64, stP);
+        }
+
+        // ===== MENU TILES ===== S01 cascade fall-in, staggered, overshoot settle
+        int y1 = startY;
+        int y2 = y1 + th + gapY;
+        long now = System.currentTimeMillis();
+
+        drawTile(ctx, tr, now, "modules", startX,                 y1, G.MODULES,  "MODULES",  activeCount() + " active", mouseX, mouseY, 0);
+        drawTile(ctx, tr, now, "build",   startX + tw + gapX,     y1, G.BUILD,    "BUILD",    "wand \u00b7 preview",     mouseX, mouseY, 1);
+        drawTile(ctx, tr, now, "presets", startX + (tw+gapX)*2,   y1, G.PRESETS,  "PRESETS",  "saved configs",           mouseX, mouseY, 2);
+        drawTile(ctx, tr, now, "status",  startX,                 y2, G.STATUS,   "STATUS",   safetyShort(),             mouseX, mouseY, 3);
+        drawTile(ctx, tr, now, "settings",startX + tw + gapX,     y2, G.SETTINGS, "SETTINGS", "configure",               mouseX, mouseY, 4);
+        drawTile(ctx, tr, now, "help",    startX + (tw+gapX)*2,   y2, G.HELP,     "HELP",     "commands",                mouseX, mouseY, 5);
+
+        // ===== PRESET ROW ===== continues the same cascade
+        int py = y2 + th + gapY + 20;
+        if (VoidMotion.progress("menu:pre", 110L + VoidMotion.staggerDelay(6), 200L) > 0f) {
+            VoidRender.sectionHeader(ctx, tr, cx, py - 16, "QUICK");
+        }
+        int totalW = pw * 4 + pgap * 3;
+        int px0 = cx - totalW / 2;
+        presetBtn(ctx, tr, now, "pvp",   px0,                 py, G.CROSSHAIR, "PVP",       mouseX, mouseY, 6);
+        presetBtn(ctx, tr, now, "mine",  px0 + (pw+pgap),     py, G.MINE,      "MINING",    mouseX, mouseY, 7);
+        presetBtn(ctx, tr, now, "farm",  px0 + (pw+pgap)*2,   py, G.FARM,      "FARM AFK",  mouseX, mouseY, 8);
+        presetBtn(ctx, tr, now, "stop",  px0 + (pw+pgap)*3,   py, G.STOP,      "STOP ALL",  mouseX, mouseY, 9);
+
+        // footer hint
+        float hintA = 0.55f + 0.25f * VoidRender.pulse(0.7f);
+        ctx.drawCenteredTextWithShadow(tr, "\u00a77ESC menu \u00b7 Ctrl+K palette \u00b7 K panic \u00b7 SHIFT shortcuts \u00b7 /voidfall",
+            cx, this.height - 16, VoidRender.withAlpha(VoidRender.TEXT_3, (int) (255 * hintA)));
+
+        // CV02 cursor motes — only while moving fast, pooled 6, fade 400ms
+        if (!closing && (Math.abs(mouseX - lastMx) > 8 || Math.abs(mouseY - lastMy) > 8)) {
+            moteX[moteIdx] = mouseX;
+            moteY[moteIdx] = mouseY;
+            moteAt[moteIdx] = now;
+            moteIdx = (moteIdx + 1) % 6;
+            lastMx = mouseX;
+            lastMy = mouseY;
+        }
+        for (int i = 0; i < 6; i++) {
+            long age = now - moteAt[i];
+            if (age < 0 || age > 400L) continue;
+            float f = 1f - age / 400f;
+            ctx.fill((int) moteX[i], (int) moteY[i] + 2, (int) moteX[i] + 1, (int) moteY[i] + 3,
+                VoidRender.withAlpha(VoidRender.ACCENT, (int) (120 * f)));
+        }
+
+        // KV04-lite: hold SHIFT — shortcut registry overlay
+        if (showCheats) {
+            ctx.fill(0, 0, this.width, this.height, VoidRender.withAlpha(0x000000, 170));
+            String[] lines = {
+                "\u00a7bESC\u00a77 menu button   \u00a7bK\u00a77 panic stop   \u00a7bH\u00a77 toggle HUD   \u00a7bP\u00a77 pause all",
+                "\u00a7bCtrl+K\u00a77 command palette   \u00a7bO\u00a77 palette (world)   \u00a7bTAB\u00a77 focus tiles   \u00a7bENTER\u00a77 activate",
+                "\u00a7b/voidfall fx\u00a77 specimen gallery   \u00a7b/voidfall quality\u00a77 quality gates"
+            };
+            int oy = this.height / 2 - 30;
+            VoidRender.chamferPanel(ctx, cx - 240, oy - 14, 480, 76, 5,
+                VoidRender.withAlpha(VoidRender.BG, 245), VoidRender.ACCENT_DIM);
+            for (String l : lines) {
+                ctx.drawCenteredTextWithShadow(tr, l, cx, oy, VoidRender.TEXT_2);
+                oy += 18;
+            }
+        }
+
+        ctx.getMatrices().pop();
+
+        // ===== S06 sink into the void =====
+        if (sink > 0f) {
+            ctx.fill(0, 0, this.width, this.height,
+                VoidRender.withAlpha(VoidRender.VOID, (int) (245 * sink)));
+        }
+        if (closing && sink >= 1f) finishClose();
+    }
+
+    // ==================== pieces ====================
+
     @Override
     public void tick() {
         super.tick();
-        if (fadeIn != null && !fadeIn.isComplete()) fadeIn.tick();
-        if (titleGlow != null) {
-            titleGlow.tick();
-            if (titleGlow.isComplete()) titleGlow.reset();
-        }
-        particleTimer += 0.02f;
-        for (Particle p : particles) p.update();
+        cachedActive = -1;
+        rebuildStatusLine();
     }
-    
-    @Override
-    public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
-        VoidRender.updateAnimTime(delta * 0.05f);
-        
-        VoidRender.drawGradient(context, 0, 0, this.width, this.height, VoidRender.COLOR_PRIMARY, VoidRender.COLOR_BACKGROUND);
-        for (Particle p : particles) p.render(context);
-        
-        int overlayAlpha = (int) (200 * VoidRender.getCurrent().backgroundOpacity);
-        context.fill(0, 0, this.width, this.height, (overlayAlpha << 24));
-        
-        int centerX = this.width / 2;
-        float glow = titleGlow != null ? titleGlow.getValue() : 0.5f;
-        
-        VoidRender.drawCenteredGlowText(context, "VOID", centerX, 30, VoidRender.COLOR_ACCENT, glow);
-        VoidRender.drawCenteredGlowText(context, "CLIENT", centerX, 50, VoidRender.COLOR_ACCENT2, glow * 0.7f);
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§7v1.0.0"), centerX, 70, 0xFFFFFF);
-        
-        int lineWidth = 200;
-        VoidRender.drawGradient(context, centerX - lineWidth/2, 82, lineWidth, 2, VoidRender.COLOR_ACCENT, VoidRender.COLOR_ACCENT2);
-        
-        renderStatusBar(context, centerX);
-        
-        int y1 = buttonsStartY;
-        int y2 = y1 + buttonHeight + buttonSpacing;
-        
-        // Row 1
-        boolean h0 = isHover(mouseX, mouseY, buttonsStartX, y1);
-        boolean h1 = isHover(mouseX, mouseY, buttonsStartX + buttonWidth + buttonSpacing, y1);
-        boolean h2 = isHover(mouseX, mouseY, buttonsStartX + (buttonWidth + buttonSpacing) * 2, y1);
-        
-        // Row 2
-        boolean h3 = isHover(mouseX, mouseY, buttonsStartX, y2);
-        boolean h4 = isHover(mouseX, mouseY, buttonsStartX + buttonWidth + buttonSpacing, y2);
-        boolean h5 = isHover(mouseX, mouseY, buttonsStartX + (buttonWidth + buttonSpacing) * 2, y2);
-        
-        renderMenuButton(context, buttonsStartX, y1, buttonWidth, buttonHeight, "⚡", "MODULES", getActiveCount() + " active", h0);
-        renderMenuButton(context, buttonsStartX + buttonWidth + buttonSpacing, y1, buttonWidth, buttonHeight, "🏗️", "BUILD", "Wand", h1);
-        renderMenuButton(context, buttonsStartX + (buttonWidth + buttonSpacing) * 2, y1, buttonWidth, buttonHeight, "📁", "PRESETS", "Saved", h2);
-        renderMenuButton(context, buttonsStartX, y2, buttonWidth, buttonHeight, "📊", "STATUS", getStatusText(), h3);
-        renderMenuButton(context, buttonsStartX + buttonWidth + buttonSpacing, y2, buttonWidth, buttonHeight, "⚙️", "SETTINGS", "Configure", h4);
-        renderMenuButton(context, buttonsStartX + (buttonWidth + buttonSpacing) * 2, y2, buttonWidth, buttonHeight, "❓", "HELP", "Info", h5);
-        
-        // Quick Presets row
-        int y3 = y2 + buttonHeight + buttonSpacing + 10;
-        int presetBtnWidth = 85;
-        int presetSpacing = 10;
-        int totalPresetWidth = 4 * presetBtnWidth + 3 * presetSpacing;
-        int presetStartX = centerX - totalPresetWidth / 2;
-        
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§5§lQuick Presets"), centerX, y3 - 2, VoidRender.COLOR_ACCENT);
-        y3 += 14;
-        
-        boolean hp0 = isHover(mouseX, mouseY, presetStartX, y3, presetBtnWidth, 30);
-        boolean hp1 = isHover(mouseX, mouseY, presetStartX + presetBtnWidth + presetSpacing, y3, presetBtnWidth, 30);
-        boolean hp2 = isHover(mouseX, mouseY, presetStartX + 2*(presetBtnWidth + presetSpacing), y3, presetBtnWidth, 30);
-        boolean hp3 = isHover(mouseX, mouseY, presetStartX + 3*(presetBtnWidth + presetSpacing), y3, presetBtnWidth, 30);
-        
-        renderPresetButton(context, presetStartX, y3, presetBtnWidth, 30, "⚔ PvP", hp0);
-        renderPresetButton(context, presetStartX + presetBtnWidth + presetSpacing, y3, presetBtnWidth, 30, "⛏ Mining", hp1);
-        renderPresetButton(context, presetStartX + 2*(presetBtnWidth + presetSpacing), y3, presetBtnWidth, 30, "🌾 Farm AFK", hp2);
-        renderPresetButton(context, presetStartX + 3*(presetBtnWidth + presetSpacing), y3, presetBtnWidth, 30, "⏹ Stop All", hp3);
-        
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§7Press §fV§7 to open • §fK§7 for emergency stop"), centerX, this.height - 20, 0xFFFFFF);
+
+    private void rebuildStatusLine() {
+        SafetySystem.HazardLevel hz = VoidClientMod.getInstance().getSafetySystem().getCurrentHazardLevel();
+        statusColor = switch (hz) {
+            case CRITICAL -> VoidRender.ERROR;
+            case HIGH     -> VoidRender.WARN;
+            case MEDIUM   -> 0xFFAA00;
+            default       -> VoidRender.OK;
+        };
+        boolean threat = hz != SafetySystem.HazardLevel.SAFE;
+        String s = (threat ? "\u25c6 " + hz.name() : "\u25c6 SECURE")
+            + "   \u00b7   " + activeCount() + "/" + moduleManager.getModules().size()
+            + "   \u00b7   TPS " + String.format("%.1f",
+                com.voidclient.ai.PatternLearner.getInstance().getPredictedTPS());
+        statusLine = s;
     }
-    
-    private void renderPresetButton(net.minecraft.client.gui.DrawContext context, int x, int y, int w, int h, String text, boolean hover) {
-        int bg = hover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE;
-        int border = hover ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_BORDER;
-        VoidRender.drawRoundedRectWithBorder(context, x, y, w, h, 6, bg, border);
-        if (hover) VoidRender.drawGlowBorder(context, x, y, w, h, VoidRender.COLOR_ACCENT, 0.2f);
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of(text), x + w/2, y + 10, VoidRender.COLOR_TEXT);
+
+    private void renderStatusLine(DrawContext ctx, TextRenderer tr, int cx, int y, float openP) {
+        int sc = statusColor;
+        SafetySystem.HazardLevel hz = VoidClientMod.getInstance().getSafetySystem().getCurrentHazardLevel();
+        boolean threat = hz != SafetySystem.HazardLevel.SAFE;
+        float a = threat ? 0.6f + 0.4f * VoidRender.pulse(3f) : 0.85f;
+        ctx.drawCenteredTextWithShadow(tr, statusLine, cx, y,
+            VoidRender.withAlpha(sc, (int) (255 * a * openP)));
     }
-    
-    private boolean isHover(int mouseX, int mouseY, int x, int y, int w, int h) {
-        return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-    }
-    
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
-        
-        int y1 = buttonsStartY;
-        int y2 = y1 + buttonHeight + buttonSpacing;
-        
-        // Modules
-        if (isHover((int) mouseX, (int) mouseY, buttonsStartX, y1)) {
-            SoundManager.getInstance().playClick();
-            close();
-            client.setScreen(new ModulesUI());
-            return true;
+
+    /**
+     * Menu tile — S01 fall-in + hover lift/brighten/brackets + H11 hover tick.
+     * Hitbox ALWAYS final coords.
+     */
+    private void drawTile(DrawContext ctx, TextRenderer tr, long now, String id, int x, int y,
+                          G glyph, String label, String sub, int mx, int my, int index) {
+        boolean hovered = mx >= x && mx <= x + tw && my >= y && my <= y + th;
+        float hv = VoidMotion.spring("tile:" + id, hovered ? 1f : 0f);
+
+        long delay = 110L + VoidMotion.staggerDelay(index);
+        String fk = "menu:tile:" + id;
+        int eyOff = VoidMotion.fallOffsetY(fk, delay, VoidMotion.DUR_STANDARD, VoidMotion.FALL_DIST);
+        float lin = VoidMotion.progress(fk, delay, VoidMotion.DUR_STANDARD);
+        int a = (int) (255 * lin);
+
+        // H09 cursor parallax — panel leans 1px toward the cursor
+        float par = VoidRender.ease("par:" + id,
+            Math.max(-1f, Math.min(1f, (mx - (x + tw / 2f)) / 40f)), 0.12f);
+
+        int fill = VoidRender.mix(VoidRender.SURFACE, VoidRender.SURFACE_2, hv);
+        int line = VoidRender.mix(VoidRender.LINE, VoidRender.ACCENT_DIM, hv);
+        int ry = y + eyOff + Math.round(par * 2f) - (int) (hv * 3);   // H01 lift (recal) + H09 parallax 2px
+
+        // HV04 depth shadow — the lift is only real if something darkens beneath
+        if (hv > 0.05f) {
+            ctx.fill(x + 2, ry + th, x + tw - 2, ry + th + 2,
+                VoidRender.withAlpha(0x000000, (int) (110 * hv)));
         }
-        // Build
-        if (isHover((int) mouseX, (int) mouseY, buttonsStartX + buttonWidth + buttonSpacing, y1)) {
-            SoundManager.getInstance().playClick();
-            close();
-            client.setScreen(new BuildUI());
-            return true;
+
+        // P01/P02 — press sink + darken (mouse-down state)
+        boolean pressed = pressedTile == index;
+        if (pressed) {
+            ry += 1;
+            fill = VoidRender.mix(fill, VoidRender.SURFACE_3, 0.6f);
+            hv = 0f;
         }
-        // Presets
-        if (isHover((int) mouseX, (int) mouseY, buttonsStartX + (buttonWidth + buttonSpacing) * 2, y1)) {
-            SoundManager.getInstance().playClick();
-            close();
-            client.setScreen(new PresetsUI());
-            return true;
-        }
-        // Status
-        if (isHover((int) mouseX, (int) mouseY, buttonsStartX, y2)) {
-            SoundManager.getInstance().playClick();
-            close();
-            client.setScreen(new StatusUI());
-            return true;
-        }
-        // Settings
-        if (isHover((int) mouseX, (int) mouseY, buttonsStartX + buttonWidth + buttonSpacing, y2)) {
-            SoundManager.getInstance().playClick();
-            close();
-            client.setScreen(new SettingsUI());
-            return true;
-        }
-        // Help
-        if (isHover((int) mouseX, (int) mouseY, buttonsStartX + (buttonWidth + buttonSpacing) * 2, y2)) {
-            SoundManager.getInstance().playClick();
-            close();
-            client.setScreen(new HelpUI());
-            return true;
-        }
-        
-        // Quick Presets
-        int y3 = y2 + buttonHeight + buttonSpacing + 10 + 14;
-        int presetBtnWidth = 85;
-        int presetSpacing = 10;
-        int totalPresetWidth = 4 * presetBtnWidth + 3 * presetSpacing;
-        int presetStartX = this.width / 2 - totalPresetWidth / 2;
-        
-        if (isHover((int) mouseX, (int) mouseY, presetStartX, y3, presetBtnWidth, 30)) {
-            SoundManager.getInstance().playClick();
-            activatePreset("pvp");
-            return true;
-        }
-        if (isHover((int) mouseX, (int) mouseY, presetStartX + presetBtnWidth + presetSpacing, y3, presetBtnWidth, 30)) {
-            SoundManager.getInstance().playClick();
-            activatePreset("mining");
-            return true;
-        }
-        if (isHover((int) mouseX, (int) mouseY, presetStartX + 2*(presetBtnWidth + presetSpacing), y3, presetBtnWidth, 30)) {
-            SoundManager.getInstance().playClick();
-            activatePreset("farm");
-            return true;
-        }
-        if (isHover((int) mouseX, (int) mouseY, presetStartX + 3*(presetBtnWidth + presetSpacing), y3, presetBtnWidth, 30)) {
-            SoundManager.getInstance().playClick();
-            activatePreset("stop");
-            return true;
-        }
-        
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-    
-    private void activatePreset(String preset) {
-        moduleManager.stopAll();
-        String activated = "";
-        for (Module m : moduleManager.getModules()) {
-            String name = m.getName().toLowerCase();
-            boolean match = switch (preset) {
-                case "pvp" -> name.contains("shield") || name.contains("totem") || name.contains("gapple") || name.contains("armor");
-                case "mining" -> name.contains("strip") || name.contains("branch") || name.contains("eat");
-                case "farm" -> name.contains("crop") || name.contains("tree") || name.contains("animal") || name.contains("sugar") || name.contains("monitor");
-                default -> false;
-            };
-            if (match) {
-                m.enable();
-                if (!activated.isEmpty()) activated += ", ";
-                activated += m.getName();
+
+        VoidRender.chamferPanel(ctx, x, ry, tw, th, 5,
+            VoidRender.withAlpha(fill, a), VoidRender.withAlpha(line, a));
+
+        // P03/P04 — scanline sweep + bracket flash for 90ms under the press
+        if (pressed) {
+            long age = now - pressedAt;
+            float sp2 = Math.min(1f, age / 90f);
+            int sy2 = ry + Math.round(th * sp2);
+            ctx.fill(x + 1, sy2, x + tw - 1, sy2 + 1,
+                VoidRender.withAlpha(VoidRender.ACCENT, (int) (230 * (1f - sp2 * 0.5f))));
+            if (age < 60) {
+                VoidRender.brackets(ctx, x - 1, ry - 1, tw + 2, th + 2, 8, VoidRender.ACCENT_HI, 1f);
             }
         }
-        if (preset.equals("stop")) {
-            com.voidclient.notification.NotificationManager.getInstance().info("All modules stopped");
-        } else {
-            com.voidclient.notification.NotificationManager.getInstance().success("Preset: " + activated);
+        if (hv > 0.02f && lin > 0.5f) {
+            VoidRender.brackets(ctx, x - 1, ry - 1, tw + 2, th + 2, 8,
+                VoidRender.ACCENT, hv);
+        }
+        // KV01 — persistent keyboard-focus brackets, 2px offset, always visible
+        if (index == focusIdx) {
+            VoidRender.brackets(ctx, x - 3, ry - 3, tw + 6, th + 6, 8, VoidRender.ACCENT_HI, 1f);
+        }
+        // H08 glow halo — soft 2px outer accent ring fades in on hover
+        if (hv > 0.05f) {
+            int ha = (int) (31 * hv);
+            ctx.fill(x - 2, ry - 2, x + tw + 2, ry - 1, VoidRender.withAlpha(VoidRender.ACCENT, ha));
+            ctx.fill(x - 2, ry + th + 1, x + tw + 2, ry + th + 2, VoidRender.withAlpha(VoidRender.ACCENT, ha));
+            ctx.fill(x - 2, ry, x - 1, ry + th, VoidRender.withAlpha(VoidRender.ACCENT, ha));
+            ctx.fill(x + tw + 1, ry, x + tw + 2, ry + th, VoidRender.withAlpha(VoidRender.ACCENT, ha));
+        }
+
+        // H06 glyph micro-bounce — 1px hop at hover-start
+        int hop = (hv > 0.02f && hv < 0.85f) ? -2 : 0;   // H06 recal: 2px or invisible
+        VoidGlyphs.draw(ctx, glyph, x + 10, ry + th / 2 - 4 + hop, 1,
+            VoidRender.withAlpha(hovered ? VoidRender.ACCENT : VoidRender.TEXT_2, a));
+        ctx.drawTextWithShadow(tr, "\u00a7l" + label, x + 30, ry + 13,
+            VoidRender.withAlpha(VoidRender.mix(VoidRender.TEXT_2, VoidRender.TEXT, hv), a));
+        // H07 underline sweep — 1px accent line sweeps left→right under the label
+        if (hv > 0.03f) {
+            int lw = tr.getWidth(label);
+            ctx.fill(x + 30, ry + 24, x + 30 + Math.round(lw * hv), ry + 26,
+                VoidRender.withAlpha(VoidRender.ACCENT, (int) (200 * hv)));
+        }
+        ctx.drawTextWithShadow(tr, sub, x + 30, ry + 29,
+            VoidRender.withAlpha(VoidRender.TEXT_3, a));
+
+        hoverTick(id, hovered, now);
+    }
+
+    private static final int[] TAB_ORDER = {0, 1, 2, 3};   // preset slot -> pressed id
+
+    private void presetBtn(DrawContext ctx, TextRenderer tr, long now, String id, int x, int y,
+                           G glyph, String label, int mx, int my, int index) {
+        boolean hovered = mx >= x && mx <= x + pw && my >= y && my <= y + ph;
+        float hv = VoidMotion.spring("pre:" + id, hovered ? 1f : 0f);
+
+        long delay = 110L + VoidMotion.staggerDelay(index);
+        String fk = "menu:pre:" + id;
+        int eyOff = VoidMotion.fallOffsetY(fk, delay, VoidMotion.DUR_STANDARD, VoidMotion.FALL_DIST);
+        float lin = VoidMotion.progress(fk, delay, VoidMotion.DUR_STANDARD);
+        int a = (int) (255 * lin);
+        int ry = y + eyOff;
+
+        int fill = VoidRender.mix(VoidRender.BG, VoidRender.SURFACE_2, hv);
+        int line = VoidRender.mix(VoidRender.LINE, VoidRender.ACCENT, hv);
+        VoidRender.chamferPanel(ctx, x, ry, pw, ph, 4,
+            VoidRender.withAlpha(fill, a), VoidRender.withAlpha(line, a));
+        if (hv > 0.02f) VoidRender.brackets(ctx, x - 1, ry - 1, pw + 2, ph + 2, 7, VoidRender.ACCENT, hv);
+
+        // P01/P02 press state for presets
+        boolean pressed = pressedPreset >= 0 && TAB_ORDER[index] == pressedPreset;
+        if (pressed) {
+            ry += 1;
+            fill = VoidRender.mix(fill, VoidRender.SURFACE_3, 0.6f);
+        }
+        // P06/P07 — armed STOP ALL: shake + error flash until confirmed or 1s timeout
+        boolean stop = id.equals("stop");
+        boolean armed = stop && stopArmAt > 0 && now - stopArmAt < 1000L;
+        if (armed) {
+            ry += ((now / 30L) % 2 == 0) ? 1 : -1;
+            line = VoidRender.ERROR;
+        }
+
+        VoidGlyphs.draw(ctx, glyph, x + 9, ry + ph / 2 - 4, 1,
+            VoidRender.withAlpha(stop ? VoidRender.ERROR : (hovered ? VoidRender.ACCENT : VoidRender.TEXT_2), a));
+        ctx.drawTextWithShadow(tr, armed ? "SURE?" : label, x + 24, ry + ph / 2 - 4,
+            VoidRender.withAlpha(stop ? VoidRender.ERROR : VoidRender.TEXT, a));
+
+        hoverTick(id, hovered, now);
+    }
+
+    /** H11 — hover tick sound, 1/300ms rate limit. */
+    private void hoverTick(String id, boolean hovered, long now) {
+        if (hovered && !hoveredKeys.add(id)) return;
+        if (!hovered) { hoveredKeys.remove(id); return; }
+        if (now - lastHoverSnd > 300L) {
+            SoundManager.getInstance().playHover();
+            lastHoverSnd = now;
         }
     }
-    
-    private boolean isHover(int mouseX, int mouseY, int x, int y) {
-        return mouseX >= x && mouseX <= x + buttonWidth && mouseY >= y && mouseY <= y + buttonHeight;
+
+    // ==================== input ====================
+
+    private boolean over(int mx, int my, int x, int y, int w, int h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
-    
-    private void renderStatusBar(net.minecraft.client.gui.DrawContext context, int centerX) {
-        int barY = 90;
-        int barWidth = 300;
-        int barHeight = 16;
-        int barX = centerX - barWidth / 2;
-        
-        VoidRender.drawRoundedRectWithBorder(context, barX, barY, barWidth, barHeight, 8, VoidRender.COLOR_SURFACE, VoidRender.COLOR_BORDER);
-        
-        SafetySystem.HazardLevel hazard = safetySystem.getCurrentHazardLevel();
-        String safetyIcon;
-        int safetyColor;
-        switch (hazard) {
-            case CRITICAL -> { safetyIcon = "⚠ CRITICAL"; safetyColor = VoidRender.COLOR_ERROR; }
-            case HIGH -> { safetyIcon = "⚠ HIGH"; safetyColor = VoidRender.COLOR_WARNING; }
-            case MEDIUM -> { safetyIcon = "⚠ MEDIUM"; safetyColor = 0xFFFFAA00; }
-            default -> { safetyIcon = "✓ SAFE"; safetyColor = VoidRender.COLOR_SUCCESS; }
-        }
-        context.drawTextWithShadow(this.textRenderer, Text.of(safetyIcon), barX + 8, barY + 4, safetyColor);
-        context.drawTextWithShadow(this.textRenderer, Text.of("Active: " + getActiveCount()), barX + 80, barY + 4, VoidRender.COLOR_TEXT);
-        
-        long uptime = VoidClientMod.getInstance().getUptime();
-        long hours = uptime / 3600000;
-        long minutes = (uptime % 3600000) / 60000;
-        context.drawTextWithShadow(this.textRenderer, Text.of("§7" + String.format("%dh %dm", hours, minutes)), barX + barWidth - 60, barY + 4, VoidRender.COLOR_TEXT_SECONDARY);
-    }
-    
-    private void renderMenuButton(net.minecraft.client.gui.DrawContext context, int x, int y, int w, int h, String icon, String title, String subtitle, boolean hover) {
-        int bgColor = hover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE;
-        int borderColor = hover ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_BORDER;
-        VoidRender.drawRoundedRectWithBorder(context, x, y, w, h, 8, bgColor, borderColor);
-        if (hover) VoidRender.drawGlowBorder(context, x, y, w, h, VoidRender.COLOR_ACCENT, 0.3f);
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of(icon), x + w/2, y + 8, VoidRender.COLOR_TEXT);
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of(title), x + w/2, y + 22, VoidRender.COLOR_TEXT);
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§7" + subtitle), x + w/2, y + 34, VoidRender.COLOR_TEXT_SECONDARY);
-    }
-    
-    private int getActiveCount() { return (int) moduleManager.getModules().stream().filter(Module::isEnabled).count(); }
-    private String getStatusText() { int a = getActiveCount(); return a > 0 ? a + " running" : "Idle"; }
-    
-    private class Particle {
-        float x, y, size, speed, alpha, vx, vy;
-        Particle(float x, float y, float size, float speed) {
-            this.x = x; this.y = y; this.size = size; this.speed = speed;
-            this.alpha = (float) (Math.random() * 0.3 + 0.1);
-            this.vx = (float) (Math.random() * 0.2 - 0.1);
-            this.vy = (float) (Math.random() * -0.3 - 0.1);
-        }
-        void update() {
-            x += vx; y += vy;
-            if (y < -10) y = height + 10;
-            if (x < -10) x = width + 10;
-            if (x > width + 10) x = -10;
-            alpha = (float) (Math.sin(particleTimer * speed * 10) * 0.1 + 0.2);
-        }
-        void render(net.minecraft.client.gui.DrawContext context) {
-            int color = VoidRender.withAlpha(VoidRender.COLOR_ACCENT, alpha);
-            int s = (int) (size * 4);
-            context.fill((int) x, (int) y, (int) x + s, (int) y + s, color);
-        }
-    }
-    
+
     @Override
-    public boolean shouldPause() { return false; }
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT
+            || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT) {
+            showCheats = true;   // KV04-lite: shortcut registry while held
+            return true;
+        }
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_K
+            && (modifiers & org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL) != 0 && !closing) {
+            client.setScreen(new PaletteScreen());      // Ctrl+K — the palette (§6)
+            return true;
+        }
+        // KV01/KV02: keyboard focus model — Tab cycles, arrows move, Enter activates
+        if (!closing && (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB
+            || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT)) {
+            focusIdx = (focusIdx + 1) % 6;
+            return true;
+        }
+        if (!closing && (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_UP || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT)) {
+            focusIdx = (focusIdx + 5) % 6;
+            return true;
+        }
+        if (!closing && keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER && focusIdx >= 0) {
+            SoundManager sm = SoundManager.getInstance();
+            switch (focusIdx) {
+                case 0 -> { sm.playClick(); return nav(new ModulesUI()); }
+                case 1 -> { sm.playClick(); return nav(new BuildUI()); }
+                case 2 -> { sm.playClick(); return nav(new PresetsUI()); }
+                case 3 -> { sm.playClick(); return nav(new StatusUI()); }
+                case 4 -> { sm.playClick(); return nav(new SettingsUI()); }
+                case 5 -> { sm.playClick(); return nav(new HelpUI()); }
+            }
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT
+            || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT) {
+            showCheats = false;
+            return true;
+        }
+        return super.keyReleased(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (closing) return true;                       // no input while sinking
+        if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+        SoundManager sm = SoundManager.getInstance();
+        int mx = (int) mouseX, my = (int) mouseY;
+
+        int y1 = startY, y2 = y1 + th + gapY;
+
+        // P01-P04: mouse-down records the press; activation happens on release
+        if (over(mx,my,startX,y1,tw,th))                { sm.playClick(); pressedTile = 0; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,startX+tw+gapX,y1,tw,th))        { sm.playClick(); pressedTile = 1; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,startX+(tw+gapX)*2,y1,tw,th))    { sm.playClick(); pressedTile = 2; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,startX,y2,tw,th))                { sm.playClick(); pressedTile = 3; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,startX+tw+gapX,y2,tw,th))        { sm.playClick(); pressedTile = 4; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,startX+(tw+gapX)*2,y2,tw,th))    { sm.playClick(); pressedTile = 5; pressedAt = System.currentTimeMillis(); return true; }
+
+        int py = y2 + th + gapY + 20;
+        int px0 = this.width / 2 - (pw * 4 + pgap * 3) / 2;
+        if (over(mx,my,px0,py,pw,ph))                   { sm.playClick(); pressedPreset = 0; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,px0+(pw+pgap),py,pw,ph))         { sm.playClick(); pressedPreset = 1; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,px0+(pw+pgap)*2,py,pw,ph))       { sm.playClick(); pressedPreset = 2; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,px0+(pw+pgap)*3,py,pw,ph))       {
+            sm.playClick();
+            long now2 = System.currentTimeMillis();
+            if (stopArmAt < 0 || now2 - stopArmAt > 1000L) {
+                stopArmAt = now2;                        // P06/P07: arm first — shake + flash, no stop
+            } else {
+                stopArmAt = -1;
+                pressedPreset = 3;
+                ModuleManager.getInstance().stopAll();
+                NotificationManager.getInstance().success("ALL MODULES STOPPED");
+            }
+            return true;
+        }
+
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /** P01: activation on release — a click is a press AND a clean let-go. */
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && pressedTile >= 0 && !closing) {
+            SoundManager sm = SoundManager.getInstance();
+            switch (pressedTile) {
+                case 0 -> { sm.playClick(); pressedTile = -1; return nav(new ModulesUI()); }
+                case 1 -> { sm.playClick(); pressedTile = -1; return nav(new BuildUI()); }
+                case 2 -> { sm.playClick(); pressedTile = -1; return nav(new PresetsUI()); }
+                case 3 -> { sm.playClick(); pressedTile = -1; return nav(new StatusUI()); }
+                case 4 -> { sm.playClick(); pressedTile = -1; return nav(new SettingsUI()); }
+                case 5 -> { sm.playClick(); pressedTile = -1; return nav(new HelpUI()); }
+            }
+        }
+        if (button == 0 && pressedPreset >= 0) {
+            int slot = pressedPreset;
+            pressedPreset = -1;
+            if (slot == 0) preset("pvp");
+            else if (slot == 1) preset("mine");
+            else if (slot == 2) preset("farm");
+        }
+        pressedTile = -1;
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    /** S07 nav fall-through: current content sinks out, next screen falls in. */
+    private boolean nav(Screen s) { beginClose(() -> client.setScreen(s)); return true; }
+
+    private int activeCount() {
+        if (cachedActive < 0) {
+            cachedActive = (int) moduleManager.getModules().stream().filter(Module::isEnabled).count();
+        }
+        return cachedActive;
+    }
+
+    private String safetyShort() {
+        var hz = VoidClientMod.getInstance().getSafetySystem().getCurrentHazardLevel();
+        return switch (hz) {
+            case CRITICAL -> "\u00a7cCRIT";
+            case HIGH -> "\u00a7eHIGH";
+            case MEDIUM -> "\u00a76MED";
+            default -> "\u00a7aSECURE";
+        };
+    }
+
+    private void preset(String p) {
+        ModuleManager mm = ModuleManager.getInstance();
+        switch (p) {
+            case "pvp" -> { mm.enableModule("Auto Totem"); mm.enableModule("Auto Eat");
+                mm.enableModule("Auto Shield"); mm.enableModule("Reach"); }
+            case "mine" -> { mm.enableModule("Auto Miner"); mm.enableModule("Vein Miner");
+                mm.enableModule("Auto Smelt"); mm.enableModule("Deposit"); }
+            case "farm" -> { mm.enableModule("Auto Fish"); mm.enableModule("Auto Eat"); }
+        }
+    }
 }

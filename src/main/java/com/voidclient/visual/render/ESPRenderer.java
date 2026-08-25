@@ -63,7 +63,11 @@ public class ESPRenderer {
     public void render(DrawContext context, MatrixStack matrices, VertexConsumerProvider vertexConsumers, 
                        Camera camera, float tickDelta) {
         if (mc.player == null || mc.world == null) return;
-        
+
+        try {
+            com.voidclient.visual.render.WaypointManager.getInstance().renderWorld(matrices, vertexConsumers, camera);
+        } catch (Exception ignored) {}
+
         ESPModule esp = (ESPModule) ModuleManager.getInstance().getModule("ESP");
         if (esp == null || !esp.isEnabled()) return;
         
@@ -149,7 +153,7 @@ public class ESPRenderer {
             
             // Health bar — DrawContext filled rect + foreground proportional to HP
             if (esp.getToggle("healthBar") && entity instanceof LivingEntity living) {
-                renderHealthBar(context, screenX, screenY - 12, living.getHealth(), living.getMaxHealth());
+                renderHealthBar(context, screenX, screenY - 12, living);
             }
 
             // Name tag — semi-transparent background + text centered
@@ -163,7 +167,18 @@ public class ESPRenderer {
                     }
                 } catch (Exception ignored) {}
                 String tag = ping > 0 ? String.format("%s [%dms] [%.1fm]", name, ping, dist) : String.format("%s [%.1fm]", name, dist);
-                renderNameTag(context, screenX, screenY - 28, tag, target.type.color);
+                int tagColor = target.type.color;
+                if (entity instanceof LivingEntity lv) {
+                    // 5.6 — health-based color lerp green->red + armor points
+                    float hr = Math.max(0f, Math.min(1f, lv.getHealth() / Math.max(1f, lv.getMaxHealth())));
+                    int rr = (int) (0x00 + (0xFF - 0x00) * (1 - hr));
+                    int gg = (int) (0xE6 * hr + 0x3B * (1 - hr));
+                    int bb = (int) (0x76 * hr + 0x5C * (1 - hr));
+                    tagColor = 0xFF000000 | (rr << 16) | (gg << 8) | bb;
+                    int ap = lv.getArmor();
+                    if (ap > 0 && entity instanceof PlayerEntity) tag = tag + String.format(" [AP %d]", ap);
+                }
+                renderNameTag(context, screenX, screenY - 28, tag, tagColor);
             }
         }
     }
@@ -269,6 +284,7 @@ public class ESPRenderer {
 
     private void renderTracer(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera, Vec3d targetPos, int color) {
         if (mc.player == null) return;
+        // roadmap_v4 5.2 — quadratic bezier with gradient alpha (bright at target)
         Vec3d camPos = camera.getPos();
         Vec3d from = mc.player.getEyePos().subtract(camPos);
         Vec3d to = targetPos.subtract(camPos);
@@ -277,15 +293,34 @@ public class ESPRenderer {
         float g = (color >> 8 & 0xFF) / 255f;
         float b = (color & 0xFF) / 255f;
 
+        Vec3d dir = to.subtract(from);
+        double len = dir.length();
+        Vec3d ctrl;
+        if (len < 1e-3) {
+            ctrl = from.add(to).multiply(0.5);
+        } else {
+            Vec3d perp = new Vec3d(-dir.y, dir.x, 0);
+            if (perp.length() < 1e-3) perp = new Vec3d(0, 0, 1);
+            ctrl = from.add(to).multiply(0.5).add(perp.normalize().multiply(len * 0.16));
+        }
+
         net.minecraft.client.render.VertexConsumer consumer = vertexConsumers.getBuffer(net.minecraft.client.render.RenderLayer.getLines());
         net.minecraft.client.util.math.MatrixStack.Entry entry = matrices.peek();
-        // Normal for line direction
-        Vec3d dir = to.subtract(from);
-        float nx = (float) dir.x, ny = (float) dir.y, nz = (float) dir.z;
-        float len = (float) Math.sqrt(nx*nx + ny*ny + nz*nz);
-        if (len > 1e-4) { nx /= len; ny /= len; nz /= len; }
-        consumer.vertex(entry.getPositionMatrix(), (float) from.x, (float) from.y, (float) from.z).color(r,g,b,1f).normal(entry, nx, ny, nz);
-        consumer.vertex(entry.getPositionMatrix(), (float) to.x, (float) to.y, (float) to.z).color(r,g,b,1f).normal(entry, nx, ny, nz);
+        final int SEG = 12;
+        Vec3d prev = from;
+        for (int i = 1; i <= SEG; i++) {
+            float t = i / (float) SEG;
+            float it = 1f - t;
+            Vec3d p = from.multiply(it * it).add(ctrl.multiply(2 * it * t)).add(to.multiply(t * t));
+            float alpha = 0.12f + 0.8f * t;
+            Vec3d seg = p.subtract(prev);
+            float sl = (float) seg.length();
+            float nx = 0f, ny = 1f, nz = 0f;
+            if (sl > 1e-5) { nx = (float) (seg.x / sl); ny = (float) (seg.y / sl); nz = (float) (seg.z / sl); }
+            consumer.vertex(entry.getPositionMatrix(), (float) prev.x, (float) prev.y, (float) prev.z).color(r, g, b, alpha).normal(entry, nx, ny, nz);
+            consumer.vertex(entry.getPositionMatrix(), (float) p.x, (float) p.y, (float) p.z).color(r, g, b, alpha).normal(entry, nx, ny, nz);
+            prev = p;
+        }
     }
     
     private void renderChams(Entity entity, int color, MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera) {
@@ -462,7 +497,7 @@ public class ESPRenderer {
         int x = w/2 - panelW/2;
         int y = h/2 + 20;
         // Background with voidfall accent border
-        context.fill(x, y, x+panelW, y+panelH, 0xCC0A0A1E);
+        context.fill(x, y, x+panelW, y+panelH, 0xCC050507);
         context.fill(x, y, x+panelW, y+1, 0xFF00D4AA);
         String name = target.getName().getString();
         double dist = mc.player.distanceTo(target);
@@ -481,7 +516,7 @@ public class ESPRenderer {
             float hp = living.getHealth(), max = living.getMaxHealth();
             float ratio = Math.max(0, Math.min(1, hp/max));
             int barX = x+6, barY = y+20, barW = panelW-12, barH = 6;
-            context.fill(barX, barY, barX+barW, barY+barH, 0xFF1A1A2E);
+            context.fill(barX, barY, barX+barW, barY+barH, 0xFF141419);
             int filled = (int)(barW * ratio);
             int col = ratio > 0.5 ? 0xFF00E676 : ratio > 0.25 ? 0xFFFFEB3B : 0xFFFF5F57;
             context.fill(barX, barY, barX+filled, barY+barH, col);
@@ -528,7 +563,7 @@ public class ESPRenderer {
         }
         // Background with border
         context.fill(x-2, y-2, x+size+2, y+size+2, 0xFF00D4AA);
-        context.fill(x, y, x+size, y+size, 0xFF0A0A1E);
+        context.fill(x, y, x+size, y+size, 0xFF050507);
         // Draw terrain pixels (scale 1px per block, with simple downsample)
         for (int px = 0; px < size; px++) for (int pz = 0; pz < size; pz++) {
             int col = minimapCache[px][pz];
@@ -736,9 +771,19 @@ public class ESPRenderer {
     }
 
     private final Deque<Vec3d> trailPositions = new ArrayDeque<>(64);
+    private int trailTick;
 
     private void renderVoidfallTrail(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera, ESPModule esp, float animTime) {
         if (mc.player == null || !esp.getToggle("voidfallTrail")) return;
+        // 5.9 — END_ROD mote emission alongside the line trail
+        trailTick++;
+        if (mc.world != null && mc.player != null && trailTick % 3 == 0) {
+            double ox = (Math.random() - 0.5) * 0.2;
+            double oz = (Math.random() - 0.5) * 0.2;
+            mc.world.addParticle(net.minecraft.particle.ParticleTypes.END_ROD,
+                mc.player.getX() + ox, mc.player.getY() + 0.15, mc.player.getZ() + oz,
+                0, 0.01, 0);
+        }
         // Maintain trail deque
         trailPositions.offerLast(mc.player.getPos().add(0, 0.1, 0));
         if (trailPositions.size() > 32) trailPositions.pollFirst();
@@ -797,18 +842,40 @@ MatrixStack.Entry entry = matrices.peek();
         return 20.0f;
     }
     
-    private void renderHealthBar(DrawContext context, int x, int y, float health, float maxHealth) {
+    // 5.7 — eased display HP (damage lerps, never snaps), LRU-capped
+    private static final java.util.LinkedHashMap<java.util.UUID, Float> DISP_HP =
+        new java.util.LinkedHashMap<java.util.UUID, Float>(64, 0.75f, false) {
+            @Override protected boolean removeEldestEntry(java.util.Map.Entry<java.util.UUID, Float> e) {
+                return size() > 128;
+            }
+        };
+
+    private void renderHealthBar(DrawContext context, int x, int y, LivingEntity living) {
         if (context == null) return;
+        float health = living.getHealth();
+        float maxHealth = Math.max(1f, living.getMaxHealth());
+        Float d = DISP_HP.get(living.getUuid());
+        float disp = d == null ? health : d;
+        disp += (health - disp) * 0.18f;
+        if (Math.abs(disp - health) < 0.3f) disp = health;
+        DISP_HP.put(living.getUuid(), disp);
+
         int barW = 60, barH = 5;
-        float ratio = Math.max(0, Math.min(1, health / maxHealth));
-        int filled = (int)(barW * ratio);
-        // Background
-        context.fill(x - barW/2, y, x + barW/2, y + barH, 0xCC000000);
-        // Foreground proportional to health
+        float ratio = Math.max(0, Math.min(1, disp / maxHealth));
+        int filled = (int) (barW * ratio);
+        context.fill(x - barW / 2, y, x + barW / 2, y + barH, 0xCC000000);
         int col = ratio > 0.5f ? 0xFF00E676 : ratio > 0.25f ? 0xFFFFEB3B : 0xFFFF5F57;
-        context.fill(x - barW/2, y, x - barW/2 + filled, y + barH, col);
-        // Border
-        context.fill(x - barW/2, y, x - barW/2 + barW, y+1, 0xFF8B9AAD);
+        context.fill(x - barW / 2, y, x - barW / 2 + filled, y + barH, col);
+        // ghost segment: actual HP ahead of eased HP reads as recent damage
+        int actual = (int) (barW * Math.max(0, Math.min(1, health / maxHealth)));
+        if (actual > filled) context.fill(x - barW / 2 + filled, y, x - barW / 2 + actual, y + barH, 0x66FFFFFF);
+        context.fill(x - barW / 2, y, x - barW / 2 + barW, y + 1, 0xFF8B9AAD);
+        // absorption strip (5.7)
+        float abs = living.getAbsorptionAmount();
+        if (abs > 0f) {
+            int abw = (int) (barW * Math.min(1f, abs / maxHealth));
+            context.fill(x - barW / 2, y - 2, x - barW / 2 + abw, y - 1, 0xFFFFD24A);
+        }
     }
     
     private void renderNameTag(DrawContext context, int x, int y, String text, int color) {
@@ -820,7 +887,7 @@ MatrixStack.Entry entry = matrices.peek();
         int bgW = width + padding*2;
         int bgH = mc.textRenderer.fontHeight + padding*2;
         // Semi-transparent background with accent border
-        context.fill(bgX, bgY, bgX+bgW, bgY+bgH, 0xCC0A0A1E);
+        context.fill(bgX, bgY, bgX+bgW, bgY+bgH, 0xCC050507);
         context.fill(bgX, bgY, bgX+bgW, bgY+1, color | 0xFF000000);
         context.drawTextWithShadow(mc.textRenderer, text, x - width/2, y, 0xFFF8F9FA);
     }

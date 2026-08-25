@@ -13,7 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class ModulesUI extends Screen {
+public class ModulesUI extends VoidScreen {
 
     private ModuleManager moduleManager;
     private String searchQuery = "";
@@ -92,8 +92,7 @@ public class ModulesUI extends Screen {
         }
     }
 
-    @Override
-    public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
+        protected void renderContent(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
         savedMouseX = mouseX;
         savedMouseY = mouseY;
         VoidRender.updateAnimTime(delta * 0.05f);

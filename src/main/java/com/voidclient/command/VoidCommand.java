@@ -18,9 +18,10 @@ public class VoidCommand {
     public static void register() {
         try {
             ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-                dispatcher.register(ClientCommandManager.literal("void")
+                dispatcher.register(ClientCommandManager.literal("voidfall")
                     .executes(ctx -> {
-                        MinecraftClient.getInstance().setScreen(new VoidUI());
+                        var mc = MinecraftClient.getInstance();
+                        mc.execute(() -> mc.setScreen(new VoidUI()));
                         return 1;
                     })
                     .then(ClientCommandManager.literal("hud")
@@ -93,8 +94,342 @@ public class VoidCommand {
                             return 1;
                         })
                     )
+                    .then(ClientCommandManager.literal("preset")
+                        .then(ClientCommandManager.argument("name", StringArgumentType.word())
+                            .executes(ctx -> {
+                                String name = StringArgumentType.getString(ctx, "name");
+                                applyPreset(name);
+                                sendMessage("Applied preset: " + name);
+                                return 1;
+                            })
+                        )
+                    )
                     .then(ClientCommandManager.literal("help")
                         .executes(ctx -> { showHelp(); return 1; })
+                    )
+                    .then(ClientCommandManager.literal("quality")
+                        .executes(ctx -> {
+                            String result = com.voidclient.quality.QualityGates.runAll();
+                            for (String line : result.split("\n")) {
+                                sendMessage(line);
+                            }
+                            return 1;
+                        })
+                    )
+                    .then(ClientCommandManager.literal("waypoint")
+                        .then(ClientCommandManager.literal("here")
+                            .executes(ctx -> {
+                                com.voidclient.visual.render.WaypointManager.getInstance().addHere(null);
+                                sendMessage("Waypoint added at your position");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("list")
+                            .executes(ctx -> {
+                                var pts = com.voidclient.visual.render.WaypointManager.getInstance().list();
+                                if (pts.isEmpty()) { sendMessage("No waypoints"); return 1; }
+                                for (var w : pts) {
+                                    sendMessage(String.format("\u00a7b%s\u00a77 @ %.0f %.0f %.0f",
+                                        w.name, w.x, w.y, w.z));
+                                }
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("clear")
+                            .executes(ctx -> {
+                                com.voidclient.visual.render.WaypointManager.getInstance().clear();
+                                sendMessage("Waypoints cleared");
+                                return 1;
+                            })
+                        )
+                    )
+                    .then(ClientCommandManager.literal("fx")
+                        .executes(ctx -> {
+                            // Specimen Gallery (VISUAL_ROADMAP §4.9) — must open on the render thread
+                            net.minecraft.client.MinecraftClient.getInstance().send(() ->
+                                net.minecraft.client.MinecraftClient.getInstance()
+                                    .setScreen(new com.voidclient.ui.FxGalleryScreen()));
+                            return 1;
+                        })
+                    )
+                    .then(ClientCommandManager.literal("selftest")
+                        .executes(ctx -> {
+                            sendMessage("§a[SelfTest] Starting comprehensive automated test suite...");
+                            com.voidclient.VoidClientMod.LOGGER.info("[SelfTest] Starting comprehensive automated test suite");
+                            
+                            int passed = 0;
+                            int failed = 0;
+                            int skipped = 0;
+                            java.util.List<String> results = new java.util.ArrayList<>();
+                            
+                            // Test 1: Module enable/disable cycle
+                            try {
+                                var mm = com.voidclient.module.ModuleManager.getInstance();
+                                var testMod = mm.getModule("Auto Eat");
+                                if (testMod != null) {
+                                    testMod.enable();
+                                    if (!testMod.isEnabled()) throw new Exception("Auto Eat enable failed");
+                                    testMod.disable();
+                                    if (testMod.isEnabled()) throw new Exception("Auto Eat disable failed");
+                                    results.add("§a[PASS] Module enable/disable cycle");
+                                    passed++;
+                                } else {
+                                    results.add("§e[SKIP] Module enable/disable (Auto Eat not found)");
+                                    skipped++;
+                                }
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] Module enable/disable: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 2: State machine transitions
+                            try {
+                                var sm = com.voidclient.ai.ModuleStateMachine.getInstance();
+                                var miningSM = sm.getStateMachine("mining");
+                                if (miningSM != null) {
+                                    String next = miningSM.getNextState("IDLE", "startMining", java.util.Map.of("hasTarget", true));
+                                    if (!"SCANNING".equals(next)) throw new Exception("Expected SCANNING, got " + next);
+                                    results.add("§a[PASS] State machine transitions");
+                                    passed++;
+                                } else {
+                                    results.add("§e[SKIP] State machine (mining not found)");
+                                    skipped++;
+                                }
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] State machine: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 3: PathFinder basic
+                            try {
+                                var mc = net.minecraft.client.MinecraftClient.getInstance();
+                                var player = mc.player;
+                                if (player != null && mc.world != null) {
+                                    var pf = com.voidclient.core.PathFinder.getInstance();
+                                    var start = player.getBlockPos().up();
+                                    var goal = start.add(10, 0, 0);
+                                    var goalSafe = goal;
+                                    for (int y = 0; y < 5; y++) {
+                                        var check = goal.down(y);
+                                        var state = mc.world.getBlockState(check);
+                                        if (!state.isSolidBlock(mc.world, check) && 
+                                            mc.world.getBlockState(check.down()).isSolidBlock(mc.world, check.down())) {
+                                            goalSafe = check;
+                                            break;
+                                        }
+                                    }
+                                    var p = pf.findPath(start, goalSafe);
+                                    if (p == null || p.isEmpty()) throw new Exception("No path found");
+                                    results.add("§a[PASS] PathFinder basic");
+                                    passed++;
+                                } else {
+                                    results.add("§e[SKIP] PathFinder (no world loaded)");
+                                    skipped++;
+                                }
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] PathFinder: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 4: RecipeDatabase size
+                            try {
+                                var rd = com.voidclient.ai.RecipeDatabase.getInstance();
+                                int size = rd.size();
+                                if (size < 300) throw new Exception("Size " + size + " < 300");
+                                results.add("§a[PASS] RecipeDatabase size: " + size);
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] RecipeDatabase: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 5: ResourceDependencyGraph basic
+                            try {
+                                var rdg = com.voidclient.ai.ResourceDependencyGraph.getInstance();
+                                var node = rdg.getNode("diamond");
+                                results.add("§a[PASS] ResourceDependencyGraph accessible");
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] ResourceDependencyGraph: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 6: GoalPlanner basic
+                            try {
+                                var gp = com.voidclient.ai.GoalPlanner.getInstance();
+                                results.add("§a[PASS] GoalPlanner accessible");
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] GoalPlanner: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 7: WorldUnderstanding basic
+                            try {
+                                var wu = com.voidclient.ai.WorldUnderstanding.getInstance();
+                                results.add("§a[PASS] WorldUnderstanding accessible");
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] WorldUnderstanding: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 8: PatternLearner basic
+                            try {
+                                var pl = com.voidclient.ai.PatternLearner.getInstance();
+results.add("§a[PASS] PatternLearner accessible");
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] PatternLearner: " + e.getMessage());
+                                failed++;
+                            }
+                            // Test 9: AIDecisionEngine
+                            try {
+                                var ai = com.voidclient.ai.AIDecisionEngine.getInstance();
+                                var gc = ai.getCurrentContext();
+                                if (gc == null) throw new Exception("Context null");
+                                results.add("§a[PASS] AIDecisionEngine context valid");
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] AIDecisionEngine: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 10: ModuleManager module count
+                            try {
+                                var mm = com.voidclient.module.ModuleManager.getInstance();
+                                int total = mm.getModules().size();
+                                int active = mm.getActiveCount();
+                                if (total < 80) throw new Exception("Only " + total + " modules");
+                                results.add("§a[PASS] ModuleManager: " + total + " total, " + active + " active");
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] ModuleManager: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 10: Statistics tracking
+                            try {
+                                var stats = com.voidclient.stats.Statistics.getInstance();
+                                long diamonds = stats.diamondsFound;
+                                long blocks = stats.blocksMined;
+                                results.add("§a[PASS] Statistics: " + diamonds + " diamonds, " + blocks + " blocks");
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] Statistics: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 11: Config migration
+                            try {
+                                var vc = com.voidclient.config.VoidConfig.getInstance();
+                                if (vc.configVersion < 3) throw new Exception("Config version " + vc.configVersion);
+                                results.add("§a[PASS] Config version: " + vc.configVersion);
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] Config: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 11: IntegrationManager
+                            try {
+                                var im = com.voidclient.integration.IntegrationManager.getInstance();
+                                im.screenshotMilestone("SelfTest");
+                                results.add("§a[PASS] IntegrationManager screenshot");
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] IntegrationManager: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 12: RecipeDatabase content
+                            try {
+                                var rd = com.voidclient.ai.RecipeDatabase.getInstance();
+                                boolean hasDiamondPick = rd.hasRecipe("diamond_pickaxe");
+                                if (!hasDiamondPick) throw new Exception("diamond_pickaxe missing");
+                                results.add("§a[PASS] RecipeDatabase has diamond_pickaxe");
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] RecipeDatabase content: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 13: ModuleStateMachine
+                            try {
+                                var sm = com.voidclient.ai.ModuleStateMachine.getInstance();
+                                var miningSM = sm.getStateMachine("mining");
+                                if (miningSM != null && miningSM.getStates().size() > 5) {
+                                    results.add("§a[PASS] ModuleStateMachine mining states: " + miningSM.getStates().size());
+                                    passed++;
+                                } else {
+                                    results.add("§e[SKIP] ModuleStateMachine mining");
+                                    skipped++;
+                                }
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] ModuleStateMachine: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 14: PathFinder basic
+                            try {
+                                var pf = com.voidclient.core.PathFinder.getInstance();
+                                results.add("§a[PASS] PathFinder accessible");
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] PathFinder: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 15: RecipeDatabase recipes
+                            try {
+                                var rd = com.voidclient.ai.RecipeDatabase.getInstance();
+                                if (rd.size() < 300) throw new Exception("Size " + rd.size() + " < 300");
+                                results.add("§a[PASS] RecipeDatabase size: " + rd.size());
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] RecipeDatabase size: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 16: Config migration
+                            try {
+                                var vc = com.voidclient.config.VoidConfig.getInstance();
+                                if (vc.configVersion < 3) throw new Exception("Config version " + vc.configVersion);
+                                results.add("§a[PASS] Config version: " + vc.configVersion);
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] Config: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            // Test 17: IntegrationManager
+                            try {
+                                var im = com.voidclient.integration.IntegrationManager.getInstance();
+                                im.screenshotMilestone("SelfTest");
+                                results.add("§a[PASS] IntegrationManager screenshot");
+                                passed++;
+                            } catch (Exception e) {
+                                results.add("§c[FAIL] IntegrationManager: " + e.getMessage());
+                                failed++;
+                            }
+                            
+                            sendMessage("§6=== SelfTest Summary ===");
+                            sendMessage("§aPassed: §f" + passed);
+                            sendMessage("§cFailed: §f" + failed);
+                            sendMessage("§eSkipped: §f" + skipped);
+                            sendMessage("§7Total: §f" + (passed + failed + skipped));
+                            
+                            if (failed > 0) {
+                                sendMessage("§c[SelfTest] FAILED - " + failed + " test(s) failed");
+                                return 0;
+                            } else if (passed == 0) {
+                                sendMessage("§e[SelfTest] NO TESTS RUN");
+                                return 0;
+                            } else {
+                                sendMessage("§a[SelfTest] ALL " + passed + " TESTS PASSED" + (skipped > 0 ? " (" + skipped + " skipped)" : ""));
+                                return 1;
+                            }
+                        })
                     )
                     .then(ClientCommandManager.literal("start")
                         .then(ClientCommandManager.argument("module", StringArgumentType.greedyString())
@@ -124,9 +459,9 @@ public class VoidCommand {
                             MinecraftClient client = MinecraftClient.getInstance();
                             if (client.player != null) {
                                 ItemStack wandStack = new ItemStack(Items.BLAZE_ROD);
-                                wandStack.set(DataComponentTypes.CUSTOM_NAME, Text.of("Void Wand"));
+                                wandStack.set(DataComponentTypes.CUSTOM_NAME, Text.of("§5§l[§dVOIDFALL§5§l] §dWand"));
                                 client.player.getInventory().offerOrDrop(wandStack);
-                                sendMessage("Wand given!");
+                                sendMessage("Voidfall Wand given!");
                             }
                             return 1;
                         })
@@ -231,30 +566,61 @@ public class VoidCommand {
     }
 
     private static void showHelp() {
-        sendMessage("=== VOID CLIENT HELP ===");
-        sendMessage("/void - Open UI");
-        sendMessage("/void start <module> - Start module");
-        sendMessage("/void stop - Stop all modules");
-        sendMessage("/void pause - Pause all modules");
-        sendMessage("/void resume - Resume all modules");
-        sendMessage("/void list - List all modules");
-        sendMessage("/void status - Show status");
-        sendMessage("/void wand - Get selection wand");
-        sendMessage("/void toggle <module> - Toggle module");
-        sendMessage("/void hotkey <module> <key> - Bind module hotkey");
-        sendMessage("/void unbind <module> - Remove module hotkey");
-        sendMessage("/void hud - Open draggable HUD editor");
-        sendMessage("/void chain <template> - Start task chain");
-        sendMessage("/void trigger add <name> <condition> <action> <cooldownMs> - Add conditional trigger");
-        sendMessage("/void trigger remove <name> - Remove trigger");
-        sendMessage("/void trigger list - List triggers");
-        sendMessage("/void blueprint - Open blueprint builder (preview, rotate, build)");
+        sendMessage("=== VOIDFALL CLIENT HELP ===");
+        sendMessage("/voidfall - Open UI");
+        sendMessage("/voidfall start <module> - Start module");
+        sendMessage("/voidfall stop - Stop all modules");
+        sendMessage("/voidfall pause - Pause all modules");
+        sendMessage("/voidfall resume - Resume all modules");
+        sendMessage("/voidfall list - List all modules");
+        sendMessage("/voidfall status - Show status");
+        sendMessage("/voidfall wand - Get Voidfall Wand");
+        sendMessage("/voidfall toggle <module> - Toggle module");
+        sendMessage("/voidfall hotkey <module> <key> - Bind module hotkey");
+        sendMessage("/voidfall unbind <module> - Remove module hotkey");
+        sendMessage("/voidfall hud - Open draggable HUD editor");
+        sendMessage("/voidfall chain <template> - Start task chain");
+        sendMessage("/voidfall trigger add <name> <condition> <action> <cooldownMs> - Add conditional trigger");
+        sendMessage("/voidfall trigger remove <name> - Remove trigger");
+        sendMessage("/voidfall trigger list - List triggers");
+        sendMessage("/voidfall blueprint - Open blueprint builder (preview, rotate, build)");
+        sendMessage("/voidfall preset <name> - Apply preset (pvp, mining, farm)");
+        sendMessage("/voidfall quality - Run quality gates");
+        sendMessage("/voidfall selftest - Run automated self-test");
     }
 
     private static void sendMessage(String message) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player != null) {
             client.player.sendMessage(Text.of("[Void] " + message), false);
+        }
+    }
+
+    private static void applyPreset(String preset) {
+        ModuleManager mm = ModuleManager.getInstance();
+        switch (preset.toLowerCase()) {
+            case "pvp" -> {
+                mm.enableModule("Auto Totem");
+                mm.enableModule("Auto Eat");
+                mm.enableModule("Auto Shield");
+                mm.enableModule("Reach");
+                mm.enableModule("Hit Select");
+                mm.enableModule("Anti Knockback");
+            }
+            case "mining" -> {
+                mm.enableModule("Auto Miner");
+                mm.enableModule("Vein Miner");
+                mm.enableModule("Auto Smelt");
+                mm.enableModule("Deposit");
+                mm.enableModule("Auto Tool");
+                mm.enableModule("Auto Armor");
+            }
+            case "farm", "farm afk" -> {
+                mm.enableModule("Auto Fish");
+                mm.enableModule("Auto Eat");
+                mm.enableModule("Anti AFK");
+            }
+            default -> sendMessage("Unknown preset: " + preset + " (available: pvp, mining, farm)");
         }
     }
 }

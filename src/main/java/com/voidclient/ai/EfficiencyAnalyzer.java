@@ -186,13 +186,4 @@ public class EfficiencyAnalyzer {
         }
     }
 
-    private static Object getFieldValue(Object obj, String fieldName, Object defaultValue) {
-        try {
-            java.lang.reflect.Field field = obj.getClass().getDeclaredField(fieldName);
-            field.setAccessible(true);
-            return field.get(obj);
-        } catch (Exception e) {
-            return defaultValue;
-        }
     }
-}

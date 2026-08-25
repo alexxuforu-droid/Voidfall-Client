@@ -48,15 +48,16 @@ import org.slf4j.LoggerFactory;
 
 public class VoidClientMod implements ClientModInitializer {
     public static final String MOD_ID = "voidclient";
+    public static final String VERSION = "4.0.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     
     private static VoidClientMod INSTANCE;
     
-    private KeyBinding openUIKey;
     private KeyBinding quickStartKey;
     private KeyBinding emergencyStopKey;
     private KeyBinding pauseKey;
     private KeyBinding toggleHudKey;
+    private KeyBinding paletteKey;
     
     private VoidConfig config;
     private ModuleManager moduleManager;
@@ -110,11 +111,11 @@ public class VoidClientMod implements ClientModInitializer {
     }
     
     private void registerKeybinds() {
-        openUIKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.openui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "category.voidclient"));
         quickStartKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.quickstart", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.voidclient"));
         emergencyStopKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.emergencystop", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, "category.voidclient"));
         pauseKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.pause", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P, "category.voidclient"));
         toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.togglehud", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, "category.voidclient"));
+        paletteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.palette", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O, "category.voidclient"));
     }
     
     private void registerEvents() {
@@ -143,11 +144,12 @@ public class VoidClientMod implements ClientModInitializer {
             ESPRenderer.getInstance().tick();
 
             // Keybinds
-            while (openUIKey.wasPressed()) toggleUI();
             while (quickStartKey.wasPressed()) toggleQuickStart();
             while (emergencyStopKey.wasPressed()) emergencyStop();
             while (pauseKey.wasPressed()) togglePause();
             while (toggleHudKey.wasPressed()) HudOverlay.getInstance().toggle();
+            while (paletteKey.wasPressed()) togglePalette();
+            com.voidclient.visual.render.WaypointManager.getInstance().tick();
             
             // Per-module hotkeys (Phase 1.3)
             HotkeyManager.getInstance().tick(client);
@@ -205,21 +207,22 @@ public class VoidClientMod implements ClientModInitializer {
             config.save();
             ResourceTracker.getInstance().save();
             ScheduleSystem.getInstance().shutdown();
+            WorldUnderstanding.getInstance().shutdown();
             AIDecisionEngine.getInstance().stop();
         }));
     }
     
     private long lastStatSave = System.currentTimeMillis();
     
-    public void toggleUI() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.currentScreen instanceof VoidUI) {
-            client.setScreen(null);
+    private void togglePalette() {
+        var mc = net.minecraft.client.MinecraftClient.getInstance();
+        if (mc.currentScreen instanceof com.voidclient.ui.PaletteScreen) {
+            mc.setScreen(null);
         } else {
-            client.setScreen(new VoidUI());
+            mc.setScreen(new com.voidclient.ui.PaletteScreen());
         }
     }
-    
+
     public void toggleQuickStart() {
         var modules = moduleManager.getModules();
         boolean anyEnabled = modules.stream().anyMatch(m -> m.isEnabled());

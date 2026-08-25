@@ -53,6 +53,7 @@ public class HotkeyManager {
     /** Poll bound keys and toggle modules on press (call once per client tick) */
     public void tick(MinecraftClient client) {
         if (client.player == null || client.currentScreen != null) return;
+        if (bindings.isEmpty()) return; // No hotkeys bound, skip GLFW polling
 
         long window = client.getWindow().getHandle();
 

@@ -164,6 +164,8 @@ public class PlayerController {
         if (started) {
             player.swingHand(Hand.MAIN_HAND);
             actionDelay = jitteredBlockDelay();
+            // Invalidate world scanner cache for this chunk
+            WorldScanner.getInstance().invalidateChunk(pos);
         }
         
         return started;
@@ -184,6 +186,8 @@ public class PlayerController {
         if (placed) {
             player.swingHand(Hand.MAIN_HAND);
             actionDelay = jitteredBlockDelay();
+            // Invalidate world scanner cache for this chunk
+            WorldScanner.getInstance().invalidateChunk(pos);
         }
         
         return placed;

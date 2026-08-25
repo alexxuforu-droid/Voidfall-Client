@@ -19,14 +19,14 @@ import java.util.List;
 /**
  * Blueprint Screen - User-friendly interface for managing and building blueprints.
  * Usage:
- * 1. Open with /void blueprint or from main UI
+ * 1. Open with /voidfall blueprint or from main UI
  * 2. Browse templates (built-in + imported)
  * 3. Click "Preview" to see ghost blocks at your position
  * 4. Use arrow keys to rotate/mirror/elevate
  * 5. Click "Build" to start auto-building
  * 6. Materials auto-listed; click "Collect" to fetch from storage
  */
-public class BlueprintScreen extends Screen {
+public class BlueprintScreen extends VoidScreen {
 
     private static final int PANEL_WIDTH = 220;
     private static final int ITEM_HEIGHT = 22;
@@ -88,8 +88,7 @@ public class BlueprintScreen extends Screen {
             .dimensions(centerX + 10, height - 100, 180, 20).build());
     }
 
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        protected void renderContent(DrawContext context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
         
         // Title
@@ -106,7 +105,7 @@ public class BlueprintScreen extends Screen {
             renderPreviewInfo(context);
         }
         
-        super.render(context, mouseX, mouseY, delta);
+        renderWidgets(context, mouseX, mouseY, delta);
     }
 
     private void renderBlueprintList(DrawContext context, int mouseX, int mouseY) {

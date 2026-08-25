@@ -7,7 +7,7 @@ import com.voidclient.ui.sound.SoundManager;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
-public class HelpUI extends Screen {
+public class HelpUI extends VoidScreen {
     
     private int savedMouseX, savedMouseY;
     private int scrollOffset = 0;
@@ -18,8 +18,7 @@ public class HelpUI extends Screen {
     @Override
     protected void init() { super.init(); }
     
-    @Override
-    public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
+        protected void renderContent(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
         savedMouseX = mouseX;
         savedMouseY = mouseY;
         VoidRender.updateAnimTime(delta * 0.05f);
@@ -70,20 +69,20 @@ public class HelpUI extends Screen {
     
     private void renderControlsTab(net.minecraft.client.gui.DrawContext c, int cx, int y, int w) {
         drawSectionHeader(c, cx, y, "⌨ KEYBINDS"); y += 22;
-        drawKB(c, cx, y, "V", "Open Void Client UI"); y += 18;
+        drawKB(c, cx, y, "ESC", "Voidfall Client button"); y += 18;
         drawKB(c, cx, y, "J", "Quick start/stop first module"); y += 18;
         drawKB(c, cx, y, "K", "Emergency stop ALL modules"); y += 18;
         drawKB(c, cx, y, "P", "Pause/resume all modules"); y += 18;
         drawKB(c, cx, y, "H", "Toggle in-game HUD"); y += 26;
         
-        drawSectionHeader(c, cx, y, "💬 COMMANDS"); y += 22;
-        drawCmd(c, cx, y, "/void", "Open Void UI"); y += 16;
-        drawCmd(c, cx, y, "/void start <module>", "Start a specific module"); y += 16;
-        drawCmd(c, cx, y, "/void stop", "Stop all modules"); y += 16;
-        drawCmd(c, cx, y, "/void wand", "Get the selection wand"); y += 16;
-        drawCmd(c, cx, y, "/void list", "List all available modules"); y += 26;
+        drawSectionHeader(c, cx, y, "COMMANDS"); y += 22;
+        drawCmd(c, cx, y, "/voidfall", "Open Void UI"); y += 16;
+        drawCmd(c, cx, y, "/voidfall start <module>", "Start a specific module"); y += 16;
+        drawCmd(c, cx, y, "/voidfall stop", "Stop all modules"); y += 16;
+        drawCmd(c, cx, y, "/voidfall wand", "Get the selection wand"); y += 16;
+        drawCmd(c, cx, y, "/voidfall list", "List all available modules"); y += 26;
         
-        drawSectionHeader(c, cx, y, "🎮 MOUSE CONTROLS"); y += 22;
+        drawSectionHeader(c, cx, y, "MOUSE CONTROLS"); y += 22;
         drawTip(c, cx, y, "Left Click", "Toggle module ON/OFF"); y += 16;
         drawTip(c, cx, y, "Gear Icon", "Open module settings"); y += 16;
         drawTip(c, cx, y, "Scroll", "Scroll through module list"); y += 16;
@@ -91,35 +90,35 @@ public class HelpUI extends Screen {
     }
     
     private void renderModulesTab(net.minecraft.client.gui.DrawContext c, int cx, int y, int w) {
-        drawSectionHeader(c, cx, y, "⚔ COMBAT MODULES"); y += 20;
+        drawSectionHeader(c, cx, y, "COMBAT MODULES"); y += 20;
         drawModuleInfo(c, cx, y, "Mob Grinder", "Kill mobs automatically. Use Stationary mode for mob farms"); y += 16;
         drawModuleInfo(c, cx, y, "Spawner Farm", "Find and camp mob spawners. Stationary mode = stay in place"); y += 16;
         drawModuleInfo(c, cx, y, "Blaze Farm", "Farm blazes in Nether. Needs sword + Nether dimension"); y += 16;
         drawModuleInfo(c, cx, y, "Enderman Farm", "Farm endermen in The End. Needs sword + End dimension"); y += 20;
         
-        drawSectionHeader(c, cx, y, "⛏ MINING MODULES"); y += 20;
+        drawSectionHeader(c, cx, y, "MINING MODULES"); y += 20;
         drawModuleInfo(c, cx, y, "Strip Mining", "Auto mine 2x1 tunnels. Stationary = mine blocks in front"); y += 16;
         drawModuleInfo(c, cx, y, "Branch Mining", "Main corridor + branches every N blocks"); y += 16;
         drawModuleInfo(c, cx, y, "Quarry", "Mine entire wand selection area layer by layer"); y += 20;
         
-        drawSectionHeader(c, cx, y, "🌾 FARMING MODULES"); y += 20;
+        drawSectionHeader(c, cx, y, "FARMING MODULES"); y += 20;
         drawModuleInfo(c, cx, y, "Crop Farm", "Harvest and replant wheat, carrots, potatoes, etc."); y += 16;
         drawModuleInfo(c, cx, y, "Tree Farm", "Chop trees and replant saplings"); y += 16;
         drawModuleInfo(c, cx, y, "Animal Farm", "Breed and harvest animals automatically"); y += 20;
         
-        drawSectionHeader(c, cx, y, "🚀 TRAVEL MODULES"); y += 20;
+        drawSectionHeader(c, cx, y, "TRAVEL MODULES"); y += 20;
         drawModuleInfo(c, cx, y, "Boat Fly", "Fly while riding a boat! Space=up, Shift=down"); y += 16;
         drawModuleInfo(c, cx, y, "Elytra", "Auto-deploy elytra and glide to destinations"); y += 16;
         drawModuleInfo(c, cx, y, "Auto Bridge", "Place blocks under you while walking. Safe mode = auto-shift"); y += 20;
         
-        drawSectionHeader(c, cx, y, "🛡 SAFETY MODULES"); y += 20;
+        drawSectionHeader(c, cx, y, "SAFETY MODULES"); y += 20;
         drawModuleInfo(c, cx, y, "Auto Totem", "Swap totem to offhand when low health"); y += 16;
         drawModuleInfo(c, cx, y, "Auto Gapple", "Eat golden apples when health is critical"); y += 16;
         drawModuleInfo(c, cx, y, "Safe Spot", "Run to safety when health is critical"); y += 16;
     }
     
     private void renderTipsTab(net.minecraft.client.gui.DrawContext c, int cx, int y, int w) {
-        drawSectionHeader(c, cx, y, "💡 TIPS & TRICKS"); y += 22;
+        drawSectionHeader(c, cx, y, "TIPS & TRICKS"); y += 22;
         
         drawTipBox(c, cx, y, w, "Mob Farm AFK", "Use Mob Grinder in Stationary mode + AutoTotem + AutoGapple for safe AFK farming"); y += 32;
         drawTipBox(c, cx, y, w, "Mining Setup", "Strip Mine + AutoEat + AutoTotem for safe mining. Set target Y to 12 for diamonds"); y += 32;

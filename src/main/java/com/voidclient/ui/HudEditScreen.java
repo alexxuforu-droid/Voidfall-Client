@@ -10,7 +10,7 @@ import net.minecraft.text.Text;
  * Renders the live HUD and lets the user drag each panel anywhere
  * on screen. Positions are saved on close.
  */
-public class HudEditScreen extends Screen {
+public class HudEditScreen extends VoidScreen {
 
     private String dragging = null;
     private int dragOffsetX;
@@ -22,8 +22,7 @@ public class HudEditScreen extends Screen {
         super(Text.of("\u00a75\u00a7l[VOID] \u00a7fHUD Editor"));
     }
 
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        protected void renderContent(DrawContext context, int mouseX, int mouseY, float delta) {
         // Render background dim so panels stand out
         context.fillGradient(0, 0, this.width, this.height, 0x66000000, 0x66000000);
 

@@ -117,7 +117,7 @@ public class ScheduleSystem {
         return id;
     }
 
-    /** Schedule at specific time of day (cron-like) */
+    /** Schedule at specific time of day (cron-like) — uses REAL WORLD TIME */
     public String scheduleAtTime(String name, String moduleName, Map<String, Object> settings,
                                  int hour, int minute, TimeZone timezone) {
         String id = name + "_" + UUID.randomUUID().toString().substring(0, 8);
@@ -154,6 +154,54 @@ public class ScheduleSystem {
         ScheduledTask task = new ScheduledTask(id, name, moduleName, settings,
             ScheduledTask.Type.CRON, 0, 1, TimeUnit.MINUTES);
         task.cronExpression = String.format("%d %d * * *", minute, hour);
+        scheduledTasks.put(id, task);
+        futures.put(id, future);
+        
+        return id;
+    }
+    
+    /** Schedule at specific MINECRAFT WORLD TIME (ticks 0-24000, where 6000=noon, 18000=midnight) */
+    public String scheduleAtWorldTime(String name, String moduleName, Map<String, Object> settings,
+                                      int worldTimeTicks) {
+        String id = name + "_" + UUID.randomUUID().toString().substring(0, 8);
+        
+        Runnable checkAndRun = () -> {
+            var mc = net.minecraft.client.MinecraftClient.getInstance();
+            var world = mc.world;
+            if (world == null) return;
+            
+            long worldTime = world.getTimeOfDay() % 24000;
+            // Allow small tolerance (20 ticks = 1 second)
+            if (Math.abs(worldTime - worldTimeTicks) <= 20) {
+                Module module = ModuleManager.getInstance().getModule(moduleName);
+                if (module != null && !module.isEnabled()) {
+                    for (var entry : settings.entrySet()) {
+                        var setting = module.getSetting(entry.getKey());
+                        if (setting != null) {
+                            try {
+                                if (entry.getValue() instanceof Boolean b) setting.setToggle(b);
+                                else if (entry.getValue() instanceof Number n) setting.setNumber(n.intValue());
+                                else if (entry.getValue() instanceof String s) {
+                                    String[] opts = setting.getDropdownOptions();
+                                    for (int i = 0; i < opts.length; i++) {
+                                        if (opts[i].equalsIgnoreCase(s)) { setting.setDropdownIndex(i); break; }
+                                    }
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                    }
+                    module.enable();
+                    VoidClientMod.LOGGER.info("World-time scheduled task '" + name + "' activated: " + moduleName);
+                }
+            }
+        };
+        
+        // Check every game tick (20 times/second)
+        ScheduledFuture<?> future = scheduler.scheduleAtFixedRate(checkAndRun, 0, 50, TimeUnit.MILLISECONDS);
+        
+        ScheduledTask task = new ScheduledTask(id, name, moduleName, settings,
+            ScheduledTask.Type.CRON, 0, 50, TimeUnit.MILLISECONDS);
+        task.cronExpression = String.format("world_time:%d", worldTimeTicks);
         scheduledTasks.put(id, task);
         futures.put(id, future);
         

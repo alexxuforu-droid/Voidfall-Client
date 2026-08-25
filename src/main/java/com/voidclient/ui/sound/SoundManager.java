@@ -27,8 +27,13 @@ public class SoundManager {
     }
     
     public void playHover() {
+        playHover(1.2f);
+    }
+
+    /** H11 recal: 45% bus vol; pitch mapped by element width (big = low). */
+    public void playHover(float pitch) {
         if (!enabled) return;
-        playHolder(SoundEvents.UI_BUTTON_CLICK, 0.3f, 1.2f);
+        playHolder(SoundEvents.UI_BUTTON_CLICK, 0.45f, pitch);
     }
     
     public void playToggle() {

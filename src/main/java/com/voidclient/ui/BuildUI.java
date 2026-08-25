@@ -6,7 +6,7 @@ import com.voidclient.ui.sound.SoundManager;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
-public class BuildUI extends Screen {
+public class BuildUI extends VoidScreen {
     
     private WandSelection selection;
     private int savedMouseX, savedMouseY;
@@ -19,8 +19,7 @@ public class BuildUI extends Screen {
     @Override
     protected void init() { super.init(); }
     
-    @Override
-    public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
+        protected void renderContent(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
         savedMouseX = mouseX;
         savedMouseY = mouseY;
         VoidRender.updateAnimTime(delta * 0.05f);
@@ -46,7 +45,7 @@ public class BuildUI extends Screen {
             context.drawTextWithShadow(this.textRenderer, Text.of("§7No selection - use wand"), panelX + 15, 90, VoidRender.COLOR_TEXT_SECONDARY);
         }
         
-        String[] builds = {"🧱 Wall", "🏠 House", "🏰 Castle", "🗼 Tower", "🌉 Bridge", "🛤️ Road"};
+        String[] builds = {"Wall", "House", "Castle", "Tower", "Bridge", "Road"};
         int bw = 100, bh = 40, bs = 10;
         int bsx = centerX - (3 * bw + 2 * bs) / 2;
         for (int i = 0; i < builds.length; i++) {
@@ -61,7 +60,7 @@ public class BuildUI extends Screen {
         int wandY = 170 + 2 * (bh + bs) + 20;
         boolean wh = mouseX >= centerX - 100 && mouseX <= centerX + 100 && mouseY >= wandY && mouseY <= wandY + 30;
         VoidRender.drawRoundedRectWithBorder(context, centerX - 100, wandY, 200, 30, 8, wh ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE, VoidRender.COLOR_ACCENT);
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("🪄 Get Wand"), centerX, wandY + 9, VoidRender.COLOR_TEXT);
+        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("Get Wand"), centerX, wandY + 9, VoidRender.COLOR_TEXT);
         
         renderBackButton(context);
     }

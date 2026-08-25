@@ -1,0 +1,7 @@
+.gradle/
+build/
+imagegen/
+launcher/libs/
+voidfall-theme-pack.zip
+build_out.txt
+*.log

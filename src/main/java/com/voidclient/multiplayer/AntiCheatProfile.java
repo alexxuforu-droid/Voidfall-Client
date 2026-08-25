@@ -7,25 +7,25 @@ package com.voidclient.multiplayer;
 public class AntiCheatProfile {
     // Static instances
     public static final AntiCheatProfile VANILLA = new AntiCheatProfile("Vanilla", true, 50, 100, 50, 10, 0.02f, 0.001f, 50, 10, 0.1f,
-        true, 30000, false, true, 1800000, 600000, 30000, false, 600000, false, 0.01f, 0.005f, true, true, true, 0.01f, 0.005f, true);
+        true, 30000, false, true, 1800000, 600000, 30000, false, 600000, false, 0.01f, 0.005f, true, true, true);
     
     public static final AntiCheatProfile NCP = new AntiCheatProfile("NoCheatPlus", true, 80, 150, 80, 15, 0.01f, 0.0005f, 30, 15, 0.2f,
-        true, 60000, false, true, 1200000, 300000, 60000, false, 600000, false, 0.01f, 0.005f, true, true, true, 0.01f, 0.005f, true);
+        true, 60000, false, true, 1200000, 300000, 60000, false, 600000, false, 0.01f, 0.005f, true, true, true);
     
     public static final AntiCheatProfile SPARTAN = new AntiCheatProfile("Spartan", true, 100, 200, 100, 20, 0.005f, 0.0002f, 20, 20, 0.3f,
-        true, 120000, false, true, 900000, 180000, 120000, false, 600000, false, 0.01f, 0.005f, true, true, true, 0.01f, 0.005f, true);
+        true, 120000, false, true, 900000, 180000, 120000, false, 600000, false, 0.01f, 0.005f, true, true, true);
     
     public static final AntiCheatProfile AAC = new AntiCheatProfile("AAC", true, 70, 130, 70, 12, 0.015f, 0.001f, 40, 12, 0.15f,
-        true, 45000, false, true, 1500000, 450000, 45000, false, 600000, false, 0.01f, 0.005f, true, true, true, 0.01f, 0.005f, true);
+        true, 45000, false, true, 1500000, 450000, 45000, false, 600000, false, 0.01f, 0.005f, true, true, true);
     
     public static final AntiCheatProfile MATRIX = new AntiCheatProfile("Matrix", true, 90, 180, 90, 18, 0.008f, 0.0003f, 25, 18, 0.25f,
-        true, 60000, false, true, 1200000, 300000, 60000, false, 600000, false, 0.01f, 0.005f, true, true, true, 0.01f, 0.005f, true);
+        true, 60000, false, true, 1200000, 300000, 60000, false, 600000, false, 0.01f, 0.005f, true, true, true);
     
     public static final AntiCheatProfile VULCAN = new AntiCheatProfile("Vulcan", true, 75, 140, 75, 14, 0.012f, 0.0008f, 35, 14, 0.18f,
-        true, 50000, false, true, 1200000, 400000, 50000, false, 600000, false, 0.01f, 0.005f, true, true, true, 0.01f, 0.005f, true);
+        true, 50000, false, true, 1200000, 400000, 50000, false, 600000, false, 0.01f, 0.005f, true, true, true);
     
     public static final AntiCheatProfile WATCHDOG = new AntiCheatProfile("Watchdog", true, 120, 250, 120, 25, 0.003f, 0.0001f, 15, 25, 0.4f,
-        true, 180000, false, true, 600000, 120000, 180000, false, 600000, false, 0.01f, 0.005f, true, true, true, 0.01f, 0.005f, true);
+        true, 180000, false, true, 600000, 120000, 180000, false, 600000, false, 0.01f, 0.005f, true, true, true);
 
     // All fields - declared ONCE
     public final String name;
@@ -54,9 +54,6 @@ public class AntiCheatProfile {
     public final boolean enableStatisticalMimicry;
     public final boolean enableMicroMovements;
     public final boolean randomizeJumpTiming;
-    public final float responseChance2;
-    public final float randomChatChance2;
-    public final boolean enableStatisticalMimicry2;
 
     private AntiCheatProfile(String name, boolean enabled, int baseClickDelay, int clickVariance,
                              int microMovementInterval, float microMovementAmount, double movementVariance,
@@ -65,8 +62,7 @@ public class AntiCheatProfile {
                              boolean enableSessionManagement, long maxSessionDuration, long breakInterval, long breakDuration,
                              boolean enableChatIntegration, long chatInterval, boolean respondToChat, float responseChance, float randomChatChance,
                              boolean enableStatisticalMimicry,
-                             boolean enableMicroMovements, boolean randomizeJumpTiming,
-                             float responseChance2, float randomChatChance2, boolean enableStatisticalMimicry2) {
+                             boolean enableMicroMovements, boolean randomizeJumpTiming) {
         this.name = name;
         this.enabled = enabled;
         this.baseClickDelay = baseClickDelay;
@@ -93,9 +89,6 @@ public class AntiCheatProfile {
         this.enableStatisticalMimicry = enableStatisticalMimicry;
         this.enableMicroMovements = enableMicroMovements;
         this.randomizeJumpTiming = randomizeJumpTiming;
-        this.responseChance2 = responseChance2;
-        this.randomChatChance2 = randomChatChance2;
-        this.enableStatisticalMimicry2 = enableStatisticalMimicry2;
     }
 
     // No duplicate field declarations here - they are declared ONCE above the constructor

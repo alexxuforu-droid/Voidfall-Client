@@ -1,0 +1,25 @@
+{
+  "version": "3.0.0",
+  "history": [
+    {
+      "version": "3.0.0",
+      "date": "2026-08-25",
+      "note": "PACK V3: font override, cyan glint, sun/moon, hand-pixeled ores"
+    },
+    {
+      "version": "2.2.0",
+      "date": "2026-08-25",
+      "note": "AI void panorama shipped (imagegen step 6)"
+    },
+    {
+      "version": "2.1.1",
+      "date": "2026-08-25",
+      "note": "validator newline fix"
+    },
+    {
+      "version": "2.1.0",
+      "date": "2026-08-25",
+      "note": "BLACK LOCK token flip"
+    }
+  ]
+}

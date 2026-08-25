@@ -55,35 +55,55 @@ All `modImplementation` via `fabric-loom` maven `https://maven.fabricmc.net` `se
 
 ## PHASE 4 — NEXT-GEN AI (v4 core, no fluff)
 
-### 4A — LLM-Enhanced Decision (Optional, Client-Side)
+### 4A — LLM-Enhanced Decision (Optional, Client-Side, Launcher-Gated)
 
 | # | Task | File | DoD |
 |---|------|------|-----|
-| 4A1 | Local LLM bridge: expose `GameContext` 18 signals + inventory + nearby entities as JSON to optional local LLM via `http://localhost:11434` (Ollama) | `ai/LLMBridge.java` (new) | No crash when LLM offline, falls back to utility scoring |
-| 4A2 | Prompt builder: `You are Voidfall AI, phase=MINING, health=0.8, nearbyHostiles=2, inventoryFull=60%... Recommend next action:` | `ai/LLMPrompt.java` | Prompt <500 tokens, includes 5 recent decisions |
+| 4A1 | Local LLM bridge: expose `GameContext` 18 signals + inventory + nearby entities as JSON to optional local LLM via `http://localhost:11434` (Ollama) — **async, non-blocking, 2s timeout** | `ai/LLMBridge.java` (new) | No crash when LLM offline, falls back to utility scoring, main thread <1ms |
+| 4A2 | Prompt builder: `You are Voidfall AI, phase=MINING, health=0.8, nearbyHostiles=2, inventoryFull=60%... Recommend next action:` — **prompt <300 tokens, cache last 5 decisions** | `ai/LLMPrompt.java` | Prompt <300 tokens, includes 5 recent decisions |
 | 4A3 | Response parser: LLM returns `{"action":"mine","target":"diamond_ore","reason":"low diamonds"}` → queue as `AIAction` with `priority=8` | `ai/LLMParser.java` | Invalid JSON falls back, logs warning |
 | 4A4 | Safety guard: LLM never suggests chat spam, illegal packet manipulation, or disallowed server commands | `ai/LLMSafety.java` | Blocklist tested: `/op`, `/give` rejected |
-| 4A5 | Toggle: `VoidConfig.llm.enabled` + endpoint + `temperature` slider | `config/VoidConfig.java` | UI toggle, persists |
-| 4A6 | Manual gate: With Ollama running `mistral:7b`, watch bot for 10 min, LLM suggests mining when diamonds low vs building when shelter needed — verify different suggestions per context | In-game | 2 suggestions differ by context |
+| 4A5 | **Launcher switch**: Voidfall Launcher toggles `llm.enabled` (writes `config/voidfall/llm.json`), mod reads on startup — if off, **all LLM code paths disabled, zero overhead** | `config/VoidConfig.java` + `launcher/llm_switch.go` | Launcher toggle → mod respects instantly, no LLM classes loaded |
+| 4A6 | Model selector: Launcher dropdown `mistral:7b` / `llama3.2:3b` / `qwen2.5:1.5b` / `custom` — smaller models for low-end hardware | `launcher/model_selector.go` | Selected model written to `llm.json`, mod uses endpoint + model |
+| 4A7 | Manual gate: With Ollama running selected model, watch bot for 10 min, LLM suggests mining when diamonds low vs building when shelter needed — verify different suggestions per context | In-game | 2 suggestions differ by context |
 
-### 4B — Advanced World Prediction
+**Performance Reality Check:**
+- `mistral:7b` = ~4.1GB RAM, 2-5s response on CPU, 0.5-1s on GPU — **too slow for real-time decisions**
+- **Recommended default**: `qwen2.5:1.5b` (~1GB RAM, 200-500ms CPU) or `llama3.2:3b` (~2GB RAM, 500ms-1s CPU)
+- **Fallback**: Utility scoring (existing `AIDecisionEngine`) runs in <0.1ms, always available
+- **Architecture**: LLM runs **async on separate thread**, main thread never blocks. If LLM times out (>2s), falls back silently.
+
+### 4B — Advanced World Prediction (Lightweight, Cached)
 
 | # | Task | File | DoD |
 |---|------|------|-----|
-| 4B1 | Player prediction: track nearby players' velocity + yaw/pitch history `Deque<Vec3d> 20`, predict `pos + vel*flightTime` for BowAimbot/PvP | `ai/PlayerPredictor.java` (new) | Bow hits moving target >50% at 20 blocks |
-| 4B2 | Block prediction: predict falling sand/gravel, piston extensions, door toggles for safe pathing | `ai/BlockPredictor.java` | PathFinder avoids predicted falling blocks |
+| 4B1 | Player prediction: track **closest 8 players** velocity + yaw/pitch history `Vec3d[20]` **pooled array (no allocations)**, predict `pos + vel*flightTime` for BowAimbot/PvP | `ai/PlayerPredictor.java` (new) | Bow hits moving target >50% at 20 blocks, <0.2ms/tick |
+| 4B2 | Block prediction: only for blocks **in PathFinder's active path** (radius 8), cache results 20 ticks — falling sand/gravel, piston extensions, door toggles | `ai/BlockPredictor.java` | PathFinder avoids predicted falling blocks, <0.1ms/tick |
 | 4B3 | Market prediction: track `ResourceTracker` item pickup rates per hour → predict `diamonds/hour` decay, suggest moving when `yield <50% avg` | `ai/YieldPredictor.java` | Notification "Yield down 60% — move 32 blocks" |
 | 4B4 | Weather prediction: `world.getRainGradient` + thunder timer → predict rain in 30s, suggest fishing bonus | `ai/WeatherPredictor.java` | Fishing module activates pre-rain |
 | 4B5 | Tick prediction: `PatternLearner.getPredictedTPS()` 1s ahead via `serverTicks` moving avg → pre-scale delays | `ai/TickPredictor.java` | TPS drop predicted before it happens |
 
-### 4C — Swarm Coordination (Single-Player Simulated Swarm)
+**Performance Notes:**
+- **Pooled `Vec3d` arrays** — zero GC allocations per tick
+- **Radius-limited** — only process entities/blocks near player
+- **Cached** — block predictions valid 20 ticks, player predictions 5 ticks
+- **Total budget**: <0.5ms/tick for all 4B predictors combined
+
+### 4C — Swarm Coordination (Opt-In, Lightweight, Single-Player)
 
 | # | Task | File | DoD |
 |---|------|------|-----|
-| 4C1 | Virtual swarm: simulate 3-5 bots in mind, each with role `miner/fighter/builder/farmer`, assign via `AIDecisionEngine` weighted scoring | `ai/SwarmCoordinator.java` (new) | Logs role assignments per tick |
-| 4C2 | Task delegation: `GoalPlanner.queueParallel()` already exists — now actually distribute: miner gets `diamond_ore`, builder gets `shelter`, farmer gets `wheat` | `ai/SwarmTaskDistributor.java` | No resource conflict (vs `ResourceDependencyGraph.getCommonIngredients`) |
-| 4C3 | Shared memory: `SwarmMemory` `ConcurrentHashMap<String,BlockPos>` for discovered ores/structures, all bots read | `ai/SwarmMemory.java` | Second bot prefers known vein via `PatternLearner` |
-| 4C4 | Communication delay: simulated chat `512` ticks between bots, not instant | `ai/SwarmComms.java` | Logs delayed messages |
+| 4C1 | **Opt-in only**: `VoidConfig.swarm.enabled` (default `false`) — when off, zero code runs, zero allocations | `config/VoidConfig.java` | Toggle persists, no overhead when disabled |
+| 4C2 | Virtual swarm: **1 simulated bot per tick (round-robin)**, not 3-5 parallel. Roles: `miner/fighter/builder/farmer` assigned via `AIDecisionEngine` weighted scoring | `ai/SwarmCoordinator.java` (new) | Logs role assignment per tick, <0.5ms/tick |
+| 4C3 | Task delegation: `GoalPlanner.queueParallel()` — distribute: miner gets `diamond_ore`, builder gets `shelter`, farmer gets `wheat` | `ai/SwarmTaskDistributor.java` | No resource conflict (vs `ResourceDependencyGraph.getCommonIngredients`) |
+| 4C4 | Shared memory: `SwarmMemory` `ConcurrentHashMap<String,BlockPos>` for discovered ores/structures — **max 1000 entries, LRU eviction** | `ai/SwarmMemory.java` | Second bot prefers known vein via `PatternLearner` |
+| 4C5 | Communication delay: simulated chat `512` ticks between bots, not instant | `ai/SwarmComms.java` | Logs delayed messages |
+
+**Performance Reality Check:**
+- Original 3-5 bots × full decision engine = 3-5x CPU — **unacceptable**
+- **Fixed**: 1 bot/tick round-robin = ~20% of one decision cycle/tick
+- **Memory**: LRU 1000 entries = ~200KB, bounded
+- **Gated**: `swarm.enabled=false` → classes not instantiated, no GC pressure
 
 ---
 
@@ -92,17 +112,17 @@ All `modImplementation` via `fabric-loom` maven `https://maven.fabricmc.net` `se
 | # | Feature | What's New vs v3 (already has Chams/XRay/Minimap/Chest/Item/Waypoints/Health/NameTags/Reach/TargetHUD/Trail) | File | DoD |
 |---|---------|----------------------------------------------------------------------------------------------------------------|------|-----|
 | 5.1 | Shader Chams | Real outline shader via `RenderLayer.getOutline()` + `OutlineVertexConsumerProvider` instead of box lines | `visual/render/ShaderChams.java` | Entity glows through walls with outline, not just box |
-| 5.2 | ESP Tracers v2 | Bezier curve tracers from screen center to entity with gradient alpha, not straight lines | `visual/render/TracerRenderer.java` | Curve visible, gradient fades |
+| 5.2 DONE-IN-SESSION | ESP Tracers v2 | Bezier curve tracers from screen center to entity with gradient alpha, not straight lines | `visual/render/TracerRenderer.java` | Curve visible, gradient fades |
 | 5.3 | X-Ray v2 | Include `BlockState` nbt check: only highlight ores with `exposed` (air adjacent), hide buried ores until cave found, age-based fade | `visual/render/ESPRenderer.java:305` | Buried diamonds not highlighted |
 | 5.4 | Block Highlight v2 | Fill + outline with `RenderLayer.getDebugFilledBox` + `getLines`, pulsing per-block | `visual/render/BlockHighlight.java` | Filled translucent + outline |
-| 5.5 | Waypoints v2 | Import/export via `waypoints.json` + share via base64, minimap waypoint icons, death auto-create | `visual/render/WaypointManager.java` | `/voidfall waypoint add base` persists after restart |
-| 5.6 | Nametags v2 | Health-based color lerp + armor preview (small icons), ping + TPS, distance + dimension | `visual/render/NametagRenderer.java` | Armor icons visible |
-| 5.7 | Health Bars v2 | Animated `lerp` on damage, absorption (yellow) overlay, poison/wither tint | `visual/render/HealthBarRenderer.java` | Smooth animation, not snap |
+| 5.5 DONE-IN-SESSION | Waypoints v2 | Import/export via `waypoints.json` + share via base64, minimap waypoint icons, death auto-create | `visual/render/WaypointManager.java` | `/voidfall waypoint add base` persists after restart |
+| 5.6 DONE-IN-SESSION | Nametags v2 | Health-based color lerp + armor preview (small icons), ping + TPS, distance + dimension | `visual/render/NametagRenderer.java` | Armor icons visible |
+| 5.7 DONE-IN-SESSION | Health Bars v2 | Animated `lerp` on damage, absorption (yellow) overlay, poison/wither tint | `visual/render/HealthBarRenderer.java` | Smooth animation, not snap |
 | 5.8 | Inventory Preview | Hover over chest ESP shows `Container` contents as `DrawContext` tooltip (9 slots) without opening | `visual/render/ContainerPreview.java` | Preview on hover within 8 blocks |
-| 5.9 | Particle Trail v2 | `TrailRenderer` with `Particle` `END_ROD` + `DRAGON_BREATH` per `Voidfall Trail` toggle, length 64, per-module color | `visual/render/TrailRenderer.java` | Trail visible behind player, per-module |
+| 5.9 DONE-IN-SESSION | Particle Trail v2 | `TrailRenderer` with `Particle` `END_ROD` + `DRAGON_BREATH` per `Voidfall Trail` toggle, length 64, per-module color | `visual/render/TrailRenderer.java` | Trail visible behind player, per-module |
 | 5.10 | FreeCam | `FreeCamModule` — detach camera, move `WASD` + `Space/Shift`, player stays, chunk culling disabled | `module/visual/FreeCamModule.java` | Camera moves, player not |
-| 5.11 | Fullbright v2 | Gamma `16` + `NightVision` effect + `Lightmap` override, not just gamma | `module/visual/FullbrightModule.java` | Cave fully lit, not just bright |
-| 5.12 | Zoom | `ZoomModule` — hold `C` to lerp FOV `70→15` with `0.2s` ease, mouse sensitivity scaled | `module/visual/ZoomModule.java` | Zoom smooth, not snap |
+| 5.11 DONE-IN-SESSION | Fullbright v2 | Gamma `16` + `NightVision` effect + `Lightmap` override, not just gamma | `module/visual/FullbrightModule.java` | Cave fully lit, not just bright |
+| 5.12 DONE-IN-SESSION | Zoom | `ZoomModule` — hold `C` to lerp FOV `70→15` with `0.2s` ease, mouse sensitivity scaled | `module/visual/ZoomModule.java` | Zoom smooth, not snap |
 
 ---
 
@@ -276,5 +296,28 @@ All `modImplementation` via `fabric-loom` maven `https://maven.fabricmc.net` `se
 12. Combat 16 modules have real packet/physics impl, not one-liners, PvP tested on dummy
 13. Update `roadmap_v4.md` checkbox to ✅ with `file:line` + date
 
-*Last updated: August 2026 — v4 HUGE. Previous v3 archived. All time estimates removed per request. This is the real next cycle. Do not rush. Manual testing gates are 40% of work.*
-*Version bump: 1.1.0 → 4.0.0 `gradle.properties:7`*
+## PHASE 13 — VOIDFALL THEME & UX OVERHAUL
+
+| # | Task | File | DoD |
+|---|------|------|-----|
+| 13.1 | **Voidfall Texture Pack** — Full resource pack: custom item/block textures, GUI sprites, font, particles, sky, UI elements all in voidfall palette (`#0a0a1e` bg, `#00d4aa` accent, `#16213e` panels). Pack format 15+, auto-loaded via launcher. | `assets/voidfall/` | Pack loads, all vanilla textures replaced, no pink/black missing |
+| 13.2 | **Tab Menu HUD Integration** — Move HUD toggle + active modules display to pause/tab menu overlay. Press `Tab` → shows active modules, safety status, session stats in voidfall theme. Press `V` → opens full UI. | `ui/TabMenuHud.java`, `mixin/GuiIngameMixin.java` | Tab menu shows modules + safety + session, voidfall themed |
+| 13.3 | **HUD Overhaul v2** — Animated panels with voidfall glow/pulse, safety indicator (CRITICAL/HIGH/MED/SAFE pulsing), session mini (time + diamonds/blocks), player stats (HP/hunger/XP/armor) with animated bars. Draggable via `/voidfall hud`. | `ui/HudOverlay.java`, `ui/HudEditScreen.java` | All panels animate, safety pulses, drag works, persists |
+| 13.4 | **Main UI v2** — Voidfall grid + particles, animated title glow, slide-in entrance, 6 main buttons with hover glow, 4 quick presets (PvP/Mining/Farm/Stop), animated status bar (safety + active count + TPS). | `ui/VoidUI.java`, `ui/render/VoidRender.java` | All animations smooth, presets work, status bar updates |
+| 13.5 | **ModuleListUI v2** — Category cards with progress bars, animated toggle switches (slide + glow), expandable settings panel, search with highlight, favorites tab, dependency icons. | `ui/ModuleListUI.java`, `ui/ModulesUI.java` | Toggles animate, search highlights, favorites persist |
+| 13.6 | **Wand & Blueprint UI** — Voidfall wand model/texture, preview ghost blocks with animated outline, rotate/mirror/elevate preview, material collection list. | `ui/BlueprintScreen.java`, `build/PreviewRenderer.java` | Wand is voidfall themed, preview animates |
+| 13.7 | **Command Updates** — `/voidfall` opens UI, `/voidfall preset pvp|mining|farm|stop`, `/voidfall wand` gives Voidfall Wand (custom model), `/voidfall hud` opens editor. Help text updated. | `command/VoidCommand.java` | All commands work, help text accurate |
+
+---
+
+## PHASE 14 — MODULE RELIABILITY PASS
+
+| # | Task | File | DoD |
+|---|------|------|-----|
+| 14.1 | **Audit all 90+ modules** — Each module: enables/disables cleanly, no "Module not found" warnings, state machine transitions logged, dependencies met, settings persist. | All `module/*.java` | `/voidfall selftest` passes, no warnings in log |
+| 14.2 | **Fix broken modules** — Auto Miner, Auto Smelt, Deposit, Vein Miner, Auto Tool, Auto Armor, Auto Eat, Auto Totem, Auto Shield, Reach, Hit Select, Anti Knockback, Anti AFK, Auto Fish, Auto Smelt, Deposit. | Respective module files | `/voidfall start <module>` works for all |
+| 14.3 | **Preset System** — `/voidfall preset pvp|mining|farm|stop` enables correct module sets. UI preset buttons call same logic. | `command/VoidCommand.java`, `ui/VoidUI.java` | Presets enable correct modules |
+
+---
+
+*Last updated: August 2026 — Added Phases 13-14 for Voidfall theme overhaul + module reliability. Version: 4.0.0-b13 `gradle.properties:7`*

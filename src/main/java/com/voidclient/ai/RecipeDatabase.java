@@ -104,7 +104,10 @@ public class RecipeDatabase {
         return out;
     }
 
-    public int size() { return recipes.size(); }
+    public int size() {
+        if (!initialized) init();
+        return recipes.size();
+    }
 
     public Map<String, Integer> getFuelValues() { return Collections.unmodifiableMap(fuelValues); }
 
@@ -127,6 +130,7 @@ public class RecipeDatabase {
 
     /** Validate that all ingredient IDs resolve to real items or tags */
     public List<String> validateRecipes() {
+        if (!initialized) init();
         List<String> errors = new ArrayList<>();
         for (Recipe r : recipes.values()) {
             for (String ing : r.ingredients.keySet()) {
@@ -147,6 +151,7 @@ public class RecipeDatabase {
 
     /** Find all recipes that use a given ingredient */
     public List<Recipe> getRecipesUsingIngredient(String ingredientId) {
+        if (!initialized) init();
         String norm = normalize(ingredientId);
         List<Recipe> out = new ArrayList<>();
         for (Recipe r : recipes.values()) {
@@ -160,6 +165,7 @@ public class RecipeDatabase {
 
     /** Find recipes that produce a given item (reverse lookup) */
     public List<Recipe> getRecipesForOutput(String outputId) {
+        if (!initialized) init();
         String norm = normalize(outputId);
         List<Recipe> out = new ArrayList<>();
         for (Recipe r : recipes.values()) if (r.id.equals(norm) || r.outputId.endsWith(norm)) out.add(r);
@@ -173,6 +179,7 @@ public class RecipeDatabase {
 
     /** Search recipes by substring in id or ingredient */
     public List<Recipe> searchRecipes(String query) {
+        if (!initialized) init();
         String q = normalize(query);
         List<Recipe> out = new ArrayList<>();
         for (Recipe r : recipes.values()) {

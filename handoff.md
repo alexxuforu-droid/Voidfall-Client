@@ -1,5 +1,7 @@
 # VOIDFALL CLIENT — HANDOFF (Aug 24, 2026)
 
+> **STATUS UPDATE (Aug 25, autonomous session):** the 17 errors below are FIXED — project compiles clean. Recovery is COMPLETE. Visual overhaul v1 (VISUAL_OVERHAUL.md) + roadmap v2 (VISUAL_ROADMAP.md) P0–P5 shipped same-session. **Remaining mandatory items: git init (user deferred) + in-game smoke test.** See VISUAL_ROADMAP.md §16 for reconciliation with roadmap_v4.md.
+
 > **Read this first.** The project is in recovery from a partial source corruption incident. Everything you need to finish the job is below. Do not skip "THE ONE THING IN PROGRESS".
 
 ---

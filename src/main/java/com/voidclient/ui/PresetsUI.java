@@ -12,11 +12,15 @@ import net.minecraft.text.Text;
 import java.util.ArrayList;
 import java.util.List;
 
-public class PresetsUI extends Screen {
+public class PresetsUI extends VoidScreen {
 
     private ModuleManager moduleManager;
     private PresetManager presetManager;
     private int savedMouseX, savedMouseY;
+
+    // X04 — save/export feedback: source flashes accent for 400ms
+    private long savedFlashAt = -1L;
+    private String savedFlashName = null;
     private int hoveredPreset = -1;
     private List<String> presetNames;
 
@@ -36,8 +40,7 @@ public class PresetsUI extends Screen {
         presetNames = new ArrayList<>(presetManager.listPresets());
     }
 
-    @Override
-    public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
+        protected void renderContent(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
         savedMouseX = mouseX;
         savedMouseY = mouseY;
         VoidRender.updateAnimTime(delta * 0.05f);
@@ -55,9 +58,12 @@ public class PresetsUI extends Screen {
         int saveBtnX = centerX - saveBtnWidth / 2;
         int saveBtnY = 55;
         boolean saveHover = mouseX >= saveBtnX && mouseX <= saveBtnX + saveBtnWidth && mouseY >= saveBtnY && mouseY <= saveBtnY + 25;
-        int saveBg = saveHover ? VoidRender.COLOR_SUCCESS : VoidRender.COLOR_SURFACE;
-        VoidRender.drawRoundedRectWithBorder(context, saveBtnX, saveBtnY, saveBtnWidth, 25, 6, saveBg, VoidRender.COLOR_SUCCESS);
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a7a+ Save Current"), centerX, saveBtnY + 8, VoidRender.COLOR_TEXT);
+        boolean flashing = savedFlashAt > 0 && System.currentTimeMillis() - savedFlashAt < 400L;
+        int saveBg = flashing ? VoidRender.ACCENT : saveHover ? VoidRender.COLOR_SUCCESS : VoidRender.COLOR_SURFACE;
+        VoidRender.drawRoundedRectWithBorder(context, saveBtnX, saveBtnY, saveBtnWidth, 25, 6, saveBg, flashing ? VoidRender.ACCENT_HI : VoidRender.COLOR_SUCCESS);
+        context.drawCenteredTextWithShadow(this.textRenderer,
+            Text.of(flashing ? "\u00a7bSAVED \u00a77" + savedFlashName : "\u00a7a+ Save Current"),
+            centerX, saveBtnY + 8, VoidRender.COLOR_TEXT);
 
         // Preset list
         int listY = 90;
@@ -133,6 +139,8 @@ public class PresetsUI extends Screen {
                 // Save current state
                 String profileName = "Profile " + (presetNames.size() + 1);
                 presetManager.savePreset(profileName);
+                savedFlashAt = System.currentTimeMillis();   // X04
+                savedFlashName = profileName;
                 refreshPresets();
 
                 if (client.player != null) {

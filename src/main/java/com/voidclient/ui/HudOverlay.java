@@ -5,44 +5,78 @@ import com.voidclient.module.Module;
 import com.voidclient.module.ModuleManager;
 import com.voidclient.stats.Statistics;
 import com.voidclient.safety.SafetySystem;
+import com.voidclient.ui.render.VoidMotion;
 import com.voidclient.ui.render.VoidRender;
+import com.voidclient.ui.render.VoidGlyphs;
+import com.voidclient.ui.render.VoidGlyphs.G;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * HUD Overlay - Shows active modules, player stats, and session info.
+ * HUD Overlay v3 — THE FALL in-game (VISUAL_OVERHAUL §3.6/§3.8).
+ * U01 module rows descend from the screen edge · U02 panels materialize
+ * top→bottom on join · U03 low-HP void rises at the bottom edge ·
+ * D01 eased bars · D02 bar-tip drips · D03 number tickers · D04 damage flash ·
+ * D05 heartbeat · D06 value flash · D07 hazard escalation flicker.
+ * Ambient budget: hazard breathe only (conditional).
  */
 public class HudOverlay {
 
     private static HudOverlay instance;
 
     private boolean enabled = true;
-    private long sessionStart = System.currentTimeMillis();
+    private final long sessionStart = System.currentTimeMillis();
 
-    // Draggable HUD (Phase 1.4): persisted panel positions
     public static class Bounds {
         public int x, y, width, height;
-        public Bounds(int x, int y, int width, int height) {
-            this.x = x; this.y = y; this.width = width; this.height = height;
-        }
+        public Bounds(int x, int y, int w, int h) { this.x=x; this.y=y; this.width=w; this.height=h; }
     }
 
-    // Current rendered bounds per panel (for hit-testing in the editor)
     private final Map<String, Bounds> panelBounds = new LinkedHashMap<>();
 
-    // Saved positions (-1 = use default)
-    private int modulesX = 5, modulesY = 5;
-    private int statsX = -1, statsY = 5;      // statsX default: right-aligned
-    private int sessionX = 5, sessionY = -1;  // sessionY default: bottom-aligned
+    private int modulesX = 8, modulesY = 8;
+    private int statsX = -1, statsY = 8;
+    private int sessionX = 8, sessionY = -1;
+
+    // U01: active-row set for re-descend on re-enable
+    private final Set<String> prevActiveRows = new HashSet<>();
+    // last raw values for drip/flash deltas
+    private float lastHp = -1;
+    private int lastFood = -1, lastArmor = -1, lastLevel = -1;
+    // event timestamps
+    private long hpDripAt = -1, foodDripAt = -1, dmgAt = -1;
+    private SafetySystem.HazardLevel lastHz;
+    private long hzChangeAt = -1;
+    // D03 tickers / D06 value flashes
+    private final Map<String, Integer> tickerVals = new HashMap<>();
+    private final Map<String, String> lastValStr = new HashMap<>();
+    private final Map<String, Long> valFlashAt = new HashMap<>();
+    // Phase 0.3 — string caches (no per-frame concat/format)
+    private String sessLine = "";
+    private long sessKey = -1;
+    private int lastDia = -1;
+    private String hpLine = "";
+    private int hpKey = -1;
+    private String fdLine = "";
+    private int fdKey = -1;
+    // U05 hotbar sync
+    private int lastHotbarSlot = -1;
 
     private HudOverlay() {}
 
-    /** Load saved panel positions from config */
+    public static HudOverlay getInstance() {
+        if (instance == null) instance = new HudOverlay();
+        return instance;
+    }
+
     public void loadPositions() {
         var config = VoidClientMod.getInstance().getConfig();
         int[] pos = config.hudPanelPositions.get("modules");
@@ -53,7 +87,6 @@ public class HudOverlay {
         if (pos != null && pos.length >= 2) { sessionX = pos[0]; sessionY = pos[1]; }
     }
 
-    /** Save current panel positions to config */
     public void savePositions() {
         var config = VoidClientMod.getInstance().getConfig();
         config.hudPanelPositions.put("modules", new int[]{modulesX, modulesY});
@@ -61,159 +94,333 @@ public class HudOverlay {
         config.hudPanelPositions.put("session", new int[]{sessionX, sessionY});
     }
 
-    /** Move a panel to a position, clamped on-screen. Called by the editor. */
     public void setPanelPosition(String panelId, int x, int y, int screenWidth, int screenHeight) {
         Bounds b = panelBounds.get(panelId);
         int maxX = b != null ? Math.max(0, screenWidth - b.width) : screenWidth;
         int maxY = b != null ? Math.max(0, screenHeight - b.height) : screenHeight;
         x = Math.max(0, Math.min(x, maxX));
         y = Math.max(0, Math.min(y, maxY));
-
         switch (panelId) {
             case "modules" -> { modulesX = x; modulesY = y; }
-            case "stats" -> { statsX = x; statsY = y; }
+            case "stats"   -> { statsX = x; statsY = y; }
             case "session" -> { sessionX = x; sessionY = y; }
         }
     }
 
-    /** Get last-rendered bounds of a panel (for the editor) */
-    public Bounds getPanelBounds(String panelId) {
-        return panelBounds.get(panelId);
-    }
+    public Bounds getPanelBounds(String panelId) { return panelBounds.get(panelId); }
 
-    public static HudOverlay getInstance() {
-        if (instance == null) {
-            instance = new HudOverlay();
-        }
-        return instance;
-    }
+    public void toggle() { enabled = !enabled; }
+    public void setEnabled(boolean e) { enabled = e; }
+    public boolean isEnabled() { return enabled; }
 
-    public void render(DrawContext context) {
+    public void render(DrawContext ctx) {
         if (!enabled) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null) return;
+        long now = System.currentTimeMillis();
+        int sw = mc.getWindow().getScaledWidth();
+        int sh = mc.getWindow().getScaledHeight();
 
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null) return;
-
-        VoidRender.updateAnimTime(0.02f);
-
-        int screenWidth = client.getWindow().getScaledWidth();
-        int screenHeight = client.getWindow().getScaledHeight();
+        VoidRender.updateAnimTime(0.05f);
+        TextRenderer tr = VoidRender.font();
 
         panelBounds.clear();
 
-        // Player stats panel
-        int statsRenderX = statsX < 0 ? screenWidth - 95 : statsX;
-        int statsRenderY = statsY;
-        renderPlayerStats(context, statsRenderX, statsRenderY);
-        panelBounds.put("stats", new Bounds(statsRenderX, statsRenderY, 90, 60));
+        // ===== MODULES (top-left) ===== U01/U02
+        renderModules(ctx, tr, modulesX, modulesY, now);
 
-        // Active modules panel
-        renderModulePanel(context, modulesX, modulesY);
-        int activeCount = ModuleManager.getInstance().getActiveModules().size();
-        int modulePanelHeight = activeCount > 0 ? 18 + activeCount * 13 + 8 : 0;
-        panelBounds.put("modules", new Bounds(modulesX, modulesY, 130, Math.max(modulePanelHeight, 20)));
+        // ===== PLAYER STATS (top-right) ===== D01–D06
+        int sx = statsX < 0 ? sw - 122 : statsX;
+        renderStats(ctx, tr, sx, statsY, now);
 
-        // Session stats (small)
-        int sessionRenderY = sessionY < 0 ? screenHeight - 25 : sessionY;
-        renderSessionMini(context, sessionX, sessionRenderY);
-        panelBounds.put("session", new Bounds(sessionX, sessionRenderY, 130, 14));
-    }
+        // ===== SESSION (bottom-left) ===== D03
+        int sy2 = sessionY < 0 ? sh - 26 : sessionY;
+        renderSession(ctx, tr, sessionX, sy2, now);
 
-    private void renderPlayerStats(DrawContext context, int x, int y) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null) return;
-
-        int panelWidth = 90;
-        int panelHeight = 60;
-        VoidRender.drawRoundedRectWithBorder(context, x, y, panelWidth, panelHeight, 6,
-            VoidRender.withAlpha(VoidRender.COLOR_SURFACE, 200), VoidRender.COLOR_BORDER);
-
-        int textY = y + 5;
-
-        // Health bar
-        float health = client.player.getHealth();
-        float maxHealth = client.player.getMaxHealth();
-        String healthColor = health > maxHealth * 0.5 ? "\u00a7a" : (health > maxHealth * 0.25 ? "\u00a7e" : "\u00a7c");
-        context.drawTextWithShadow(client.textRenderer, Text.of(healthColor + "\u2764 " + String.format("%.0f", health)), x + 5, textY, 0xFFFFFF);
-        VoidRender.drawProgressBar(context, x + 5, textY + 11, panelWidth - 10, 3, health / maxHealth,
-            VoidRender.COLOR_BORDER, health > maxHealth * 0.5 ? VoidRender.COLOR_SUCCESS : VoidRender.COLOR_ERROR);
-        textY += 18;
-
-        // Hunger bar
-        int hunger = client.player.getHungerManager().getFoodLevel();
-        String hungerColor = hunger > 14 ? "\u00a76" : (hunger > 6 ? "\u00a7e" : "\u00a7c");
-        context.drawTextWithShadow(client.textRenderer, Text.of(hungerColor + "\uD83C\uDF56 " + hunger), x + 5, textY, 0xFFFFFF);
-        VoidRender.drawProgressBar(context, x + 5, textY + 11, panelWidth - 10, 3, hunger / 20f,
-            VoidRender.COLOR_BORDER, hunger > 14 ? 0xFFAA00 : VoidRender.COLOR_ERROR);
-        textY += 18;
-
-        // XP bar
-        int xp = client.player.experienceLevel;
-        context.drawTextWithShadow(client.textRenderer, Text.of("\u00a7a\uD83D\uDD35 Lv." + xp), x + 5, textY, 0xFFFFFF);
-        textY += 12;
-    }
-
-    private void renderModulePanel(DrawContext context, int x, int y) {
-        ModuleManager moduleManager = ModuleManager.getInstance();
-        List<Module> activeModules = moduleManager.getActiveModules();
-
-        if (activeModules.isEmpty()) return;
-
-        int panelWidth = 130;
-        int lineHeight = 13;
-        int headerHeight = 18;
-        int panelHeight = headerHeight + activeModules.size() * lineHeight + 8;
-
-        VoidRender.drawRoundedRectWithBorder(context, x, y, panelWidth, panelHeight, 6,
-            VoidRender.withAlpha(VoidRender.COLOR_SURFACE, 200), VoidRender.COLOR_BORDER);
-
-        // Header
-        context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
-            Text.of("\u00a75\u00a7l[\u00a7dVOID\u00a75\u00a7l]"), x + 5, y + 4, VoidRender.COLOR_ACCENT);
-
-        context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
-            Text.of("\u00a77" + activeModules.size() + " active"), x + panelWidth - 40, y + 4, VoidRender.COLOR_TEXT_SECONDARY);
-
-        // Module list
-        int moduleY = y + headerHeight;
-        for (Module module : activeModules) {
-            String status = module.isPaused() ? "\u00a7e\u23f8" : "\u00a7a\u25b6";
-            context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
-                Text.of(status + " \u00a7f" + module.getName()), x + 5, moduleY, VoidRender.COLOR_TEXT);
-            moduleY += lineHeight;
+        // ===== U03 low-HP: the void rises from the bottom edge =====
+        float hpFrac = mc.player.getHealth() / Math.max(1f, mc.player.getMaxHealth());
+        if (hpFrac < 0.55f) {
+            int va = (int) (150 * (0.55f - hpFrac) / 0.55f);
+            VoidRender.drawGradient(ctx, 0, sh - 46, sw, 20, 0x00000000, VoidRender.withAlpha(0x000000, va));
+            VoidRender.drawGradient(ctx, 0, sh - 26, sw, 26, VoidRender.withAlpha(0x000000, va / 2), VoidRender.withAlpha(0x000000, va * 2));
         }
 
-        // Safety status at bottom
-        SafetySystem safety = VoidClientMod.getInstance().getSafetySystem();
-        SafetySystem.HazardLevel hazard = safety.getCurrentHazardLevel();
-
-        String safetyText;
-        int safetyColor;
-        switch (hazard) {
-            case CRITICAL -> { safetyText = "\u00a7c\u26a0 CRIT"; safetyColor = VoidRender.COLOR_ERROR; }
-            case HIGH -> { safetyText = "\u00a7e\u26a0 HIGH"; safetyColor = VoidRender.COLOR_WARNING; }
-            case MEDIUM -> { safetyText = "\u00a76\u26a0 MED"; safetyColor = 0xFFAA00; }
-            default -> { safetyText = "\u00a7a\u2714 SAFE"; safetyColor = VoidRender.COLOR_SUCCESS; }
+        // ===== D04 damage flash: 8% red vignette drops 4px and fades =====
+        if (dmgAt > 0) {
+            long dt = now - dmgAt;
+            if (dt < 160L) {
+                float q = dt / 160f;
+                ctx.fill(0, (int) (4 * q), sw, sh,
+                    VoidRender.withAlpha(VoidRender.ERROR, (int) (20 * (1f - q))));
+            } else {
+                dmgAt = -1;
+            }
         }
 
-        context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
-            Text.of(safetyText), x + 5, moduleY + 2, safetyColor);
+        // ===== U05 hotbar sync: selector brackets pulse once on slot change =====
+        if (mc.player.getInventory() != null) {
+            int slot = mc.player.getInventory().selectedSlot;
+            if (slot != lastHotbarSlot) {
+                lastHotbarSlot = slot;
+                VoidMotion.restart("hud:hotsel");
+            }
+            float hp5 = VoidMotion.progress("hud:hotsel", 0L, 300L);
+            if (hp5 > 0f && hp5 < 1f) {
+                int sx2 = sw / 2 - 91 + slot * 20;
+                int sy3 = sh - 22;
+                VoidRender.brackets(ctx, sx2 - 1, sy3 - 1, 24, 24, 6, VoidRender.ACCENT,
+                    1f - hp5);
+            }
+        }
     }
 
-    private void renderSessionMini(DrawContext context, int x, int y) {
-        long uptime = System.currentTimeMillis() - sessionStart;
-        String timeStr = String.format("%02d:%02d", (uptime % 3600000) / 60000, (uptime % 60000) / 1000);
+    // ==================== MODULES PANEL ====================
 
+    private void renderModules(DrawContext ctx, TextRenderer tr, int x, int y, long now) {
+        List<Module> active = ModuleManager.getInstance().getActiveModules();
+
+        if (active.isEmpty()) {
+            VoidRender.chamferPanel(ctx, x, y, 158, 20, 4, VoidRender.withAlpha(VoidRender.SURFACE, 215), VoidRender.LINE);
+            VoidGlyphs.draw(ctx, G.CUBE, x + 7, y + 6, 1, VoidRender.ACCENT_DIM);
+            ctx.drawTextWithShadow(tr, "VOIDFALL", x + 19, y + 3, VoidRender.TEXT_2);
+            ctx.drawTextWithShadow(tr, "V \u00b7 open", x + 116, y + 3, VoidRender.TEXT_3);
+            panelBounds.put("modules", new Bounds(x, y, 158, 20));
+            prevActiveRows.clear();
+            return;
+        }
+
+        // U01 — re-arm the descend whenever a row (re)appears in the active set
+        Set<String> nowActive = new HashSet<>();
+        for (Module m : active) nowActive.add(m.getName());
+        for (String n : nowActive) {
+            if (!prevActiveRows.contains(n)) VoidMotion.restart("hud:row:" + n);
+        }
+        prevActiveRows.clear();
+        prevActiveRows.addAll(nowActive);
+
+        int W = 168, rowH = 15, headH = 22, footH = 16;
+        int H = headH + active.size() * rowH + footH + 4;
+
+        // U02 panel materialize: header lands first, footer follows
+        int hyOff = VoidMotion.fallOffsetY("hud:m:head", 0L, 160L, 6);
+        int fyOff = VoidMotion.fallOffsetY("hud:m:foot", 90L, 160L, 6);
+
+        VoidRender.chamferPanel(ctx, x, y, W, H, 5, VoidRender.withAlpha(VoidRender.SURFACE, 235), VoidRender.mix(VoidRender.LINE, VoidRender.ACCENT, 0.35f));
+        VoidRender.brackets(ctx, x - 1, y - 1, W + 2, H + 2, 8, VoidRender.ACCENT, 0.85f);
+
+        // header
+        VoidGlyphs.draw(ctx, G.CUBE, x + 7, y + 7 + hyOff, 1, VoidRender.ACCENT);
+        ctx.drawTextWithShadow(tr, "\u00a7lVOIDFALL", x + 19, y + 6 + hyOff, VoidRender.TEXT);
+        String cnt = active.size() + " ON";
+        ctx.drawTextWithShadow(tr, cnt, x + W - tr.getWidth(cnt) - 7, y + 6 + hyOff, VoidRender.ACCENT);
+        VoidRender.hairlineH(ctx, x + 6, y + headH - 3, W - 12, VoidRender.LINE);
+
+        // rows — U01: each descends from the top screen edge into its slot, 250ms
+        int ry = y + headH;
+        for (int i = 0; i < active.size(); i++) {
+            Module m = active.get(i);
+            String n = m.getName();
+            long delay = Math.min(40L * i, 200L);           // light stagger on join burst
+            float lin = VoidMotion.progress("hud:row:" + n, delay, 250L);
+            int off = VoidMotion.fallOffsetY("hud:row:" + n, delay, 250L,
+                Math.min(ry, 26));                           // travel clamped to slot depth
+            int a = (int) (255 * Math.max(0.15f, lin));
+
+            boolean paused = m.isPaused();
+            VoidGlyphs.draw(ctx, paused ? G.PAUSE : G.PLAY, x + 8 + off, ry + 3, 1,
+                VoidRender.withAlpha(paused ? VoidRender.WARN : VoidRender.OK, a));
+            ctx.drawTextWithShadow(tr, m.getName(), x + 20 + off, ry + 3,
+                VoidRender.withAlpha(VoidRender.TEXT, a));
+
+            String st = m.getState();
+            if (!st.equals("ENABLED") && !st.equals("DISABLED")) {
+                String tag = "[" + st.toLowerCase() + "]";
+                ctx.drawTextWithShadow(tr, tag, x + W - tr.getWidth(tag) - 7 + off, ry + 3,
+                    VoidRender.withAlpha(VoidRender.TEXT_3, a));
+            }
+            ry += rowH;
+        }
+
+        // safety footer strip — D07 escalation flicker, then conditional breathe
+        SafetySystem.HazardLevel hz = VoidClientMod.getInstance().getSafetySystem().getCurrentHazardLevel();
+        if (hz != lastHz) { lastHz = hz; hzChangeAt = now; }
+        int sc = switch (hz) {
+            case CRITICAL -> VoidRender.ERROR;
+            case HIGH     -> VoidRender.WARN;
+            case MEDIUM   -> 0xFFAA00;
+            default       -> VoidRender.OK;
+        };
+        boolean threat = hz != SafetySystem.HazardLevel.SAFE;
+        float breathe;
+        if (hzChangeAt > 0 && now - hzChangeAt < 60L) {
+            breathe = (now / 30L) % 2 == 0 ? 1.35f : 0.25f;  // D07 single flicker
+        } else if (threat) {
+            breathe = 0.45f + 0.55f * VoidRender.pulse(hz == SafetySystem.HazardLevel.CRITICAL ? 5f : 2.2f);
+        } else {
+            breathe = 1f;
+        }
+
+        VoidRender.hairlineH(ctx, x + 6, y + H - footH, W - 12, VoidRender.LINE);
+        ctx.fill(x + 5, y + H - footH + 4 + fyOff, x + W - 5, y + H - footH + 7 + fyOff,
+            VoidRender.withAlpha(sc, Math.min(255, (int) (200 * breathe))));
+        String label = threat ? hz.name() : "SECURE";
+        ctx.drawTextWithShadow(tr, label, x + 8, y + H - footH + 9 + fyOff, VoidRender.mix(sc, VoidRender.TEXT, 0.25f));
+
+        panelBounds.put("modules", new Bounds(x, y, W, H));
+    }
+
+    // ==================== STATS PANEL ====================
+
+    private void renderStats(DrawContext ctx, TextRenderer tr, int x, int y, long now) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        int W = 114, H = 62;
+        int barW = W - 14;
+
+        VoidRender.chamferPanel(ctx, x, y, W, H, 5, VoidRender.withAlpha(VoidRender.SURFACE, 235), VoidRender.LINE);
+
+        // HP — D01 eased bar · D02 drip on gain · D04 red brackets on drop · D05 heartbeat
+        float hp = mc.player.getHealth(), maxHp = mc.player.getMaxHealth();
+        float hpR = VoidRender.ease("hud:hp", hp / maxHp, 0.14f);
+        boolean hpDrop = lastHp >= 0 && hp < lastHp - 2f;
+        if (lastHp >= 0 && hp > lastHp + 0.01f) { hpDripAt = now; VoidMotion.restart("drip:hud:hp"); }
+        lastHp = hp;
+
+        int hpBlock = VoidMotion.fallOffsetY("hud:s:hp", 0L, 160L, 6);   // U02
+        int hColor = hpR < 0.3f ? VoidRender.ERROR : hpR < 0.6f ? VoidRender.WARN : VoidRender.OK;
+
+        // D05 heartbeat — HP<30%: glyph hops at 1.2s intervals (double-thump)
+        int hop = 0; int hcol = hColor;
+        if (hpR < 0.3f) {
+            double ph = (now % 1200L) / 1000.0;
+            if (ph < 0.10 || (ph >= 0.20 && ph < 0.28)) {
+                hop = -2;
+                hcol = VoidRender.mix(hColor, VoidRender.TEXT, 0.55f);
+            }
+        }
+        VoidGlyphs.draw(ctx, G.HEART, x + 7, y + 7 + hpBlock + hop, 1, hcol);
+        int hpKey2 = (int) hp ^ ((int) maxHp << 16);
+        if (hpKey2 != hpKey) {
+            hpKey = hpKey2;
+            hpLine = String.format("%.0f/%.0f", hp, maxHp);
+        }
+        ctx.drawTextWithShadow(tr, hpLine, x + 19, y + 6 + hpBlock,
+            flashVal("hud:hpv", hpLine, VoidRender.TEXT, now));   // D06
+        VoidRender.statBar(ctx, x + 7, y + 17 + hpBlock, barW, 4, hpR, hColor);
+        if (now - hpDripAt < 200L) {
+            VoidRender.drip(ctx, "hud:hp", x + 7 + Math.round(barW * hpR) - 1, y + 21 + hpBlock, 4, 220L, hColor);
+        }
+        if (hpDrop) dmgAt = now;
+        if (dmgAt > 0 && now - dmgAt < 400L) {
+            VoidRender.brackets(ctx, x, y, W, H, 8, VoidRender.ERROR, VoidRender.pulse(6f));
+        }
+
+        // Hunger — D01 eased · D02 drip
+        int food = mc.player.getHungerManager().getFoodLevel();
+        if (lastFood >= 0 && food > lastFood) { foodDripAt = now; VoidMotion.restart("drip:hud:food"); }
+        lastFood = food;
+        float fdR = VoidRender.ease("hud:food", food / 20f, 0.14f);
+        int fBlock = VoidMotion.fallOffsetY("hud:s:food", 70L, 160L, 6); // U02
+        int fColor = fdR < 0.35f ? VoidRender.WARN : 0xFFC98A5B;
+        VoidGlyphs.draw(ctx, G.HUNGER, x + 7, y + 27 + fBlock, 1, fColor);
+        if (food != fdKey) {
+            fdKey = food;
+            fdLine = food + "/20";
+        }
+        ctx.drawTextWithShadow(tr, fdLine, x + 19, y + 26 + fBlock,
+            flashVal("hud:fdv", fdLine, VoidRender.TEXT, now));
+        VoidRender.statBar(ctx, x + 7, y + 37 + fBlock, barW, 4, fdR, fColor);
+        if (now - foodDripAt < 200L) {
+            VoidRender.drip(ctx, "hud:food", x + 7 + Math.round(barW * fdR) - 1, y + 41 + fBlock, 4, 220L, fColor);
+        }
+
+        // XP + armor pips row — U02 lands last · U04 level-up drip · D06 flashes
+        int xpBlock = VoidMotion.fallOffsetY("hud:s:xp", 140L, 160L, 6);
+        int xp = mc.player.experienceLevel;
+        float armor = mc.player.getArmor();
+        if (lastLevel >= 0 && xp > lastLevel) VoidMotion.restart("drip:hud:xp");   // U04
+        lastLevel = xp;
+        String lvStr = "Lv." + xp;
+        ctx.drawTextWithShadow(tr, lvStr, x + 7, y + H - 13 + xpBlock,
+            flashVal("hud:xpv", lvStr, VoidRender.INFO, now));
+        VoidRender.drip(ctx, "hud:xp", x + 7 + tr.getWidth(lvStr) + 1,
+            y + H - 11 + xpBlock, 4, 220L, VoidRender.INFO);
+        int px = x + 34;
+        int pips = Math.min(4, Math.round(armor / 5f));
+        for (int i = 0; i < 4; i++) {
+            boolean lit = i < pips;
+            ctx.fill(px + i * 10, y + H - 11 + xpBlock, px + i * 10 + 6, y + H - 10 + xpBlock,
+                lit ? VoidRender.ACCENT : VoidRender.LINE);
+        }
+        if (armor > 0) {
+            String arStr = (int) armor + "";
+            ctx.drawTextWithShadow(tr, arStr, px + 44, y + H - 13 + xpBlock,
+                flashVal("hud:arv", arStr, VoidRender.TEXT_2, now));
+        }
+
+        panelBounds.put("stats", new Bounds(x, y, W, H));
+    }
+
+    /** D03 — displayed ints count toward target (~18%/frame, min step 1). */
+    private int ticker(String key, int target) {
+        int cur = tickerVals.getOrDefault(key, target);
+        if (cur != target) {
+            cur += Math.max(1, Math.round((target - cur) * 0.18f));
+            if ((target - cur) * (target >= cur ? 1 : -1) < 0) cur = target;
+            cur = target >= cur ? Math.min(target, cur) : Math.max(target, cur);
+            tickerVals.put(key, cur);
+        }
+        return cur;
+    }
+
+    /** D06 — changed values flash accent for 100ms before returning to base color. */
+    private int flashVal(String key, String val, int base, long now) {
+        String prev = lastValStr.put(key, val);
+        if (prev == null || !prev.equals(val)) valFlashAt.put(key, now);
+        return now - valFlashAt.getOrDefault(key, 0L) < 140L ? VoidRender.ACCENT_HI : base;
+    }
+
+    // ==================== SESSION STRIP ====================
+
+    private void renderSession(DrawContext ctx, TextRenderer tr, int x, int y, long now) {
+        long ms = System.currentTimeMillis() - sessionStart;
         Statistics stats = Statistics.getInstance();
-        int totalActions = stats.cropsHarvested + stats.treesChopped + stats.mobsKilled +
-            stats.blocksMined + stats.blocksPlaced + stats.itemsCrafted;
 
-        context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
-            Text.of("\u00a77[\u00a75Void\u00a77] " + timeStr + " | " + totalActions + " actions"),
-            x + 2, y + 2, VoidRender.COLOR_TEXT_SECONDARY);
+        // D03 — diamonds and blocks tick toward their targets (cached line, rebuilt on change)
+        int dia = ticker("dia", stats.diamondsFound);
+        int blk = ticker("blk", stats.blocksMined);
+        // NV04 milestone burst — every 100 diamonds, 6 motes fall from the counter
+        if (lastDia >= 0 && (dia / 100) > (lastDia / 100)) VoidMotion.restart("fx:hud:mile");
+        lastDia = dia;
+        long sec = ms / 1000L;
+        long key = sec ^ ((long) dia << 20) ^ ((long) blk << 40);
+        if (key != sessKey) {
+            sessKey = key;
+            sessLine = String.format("%02d:%02d", ms / 60000, (ms % 60000) / 1000)
+                + "  \u00b7  \u25c6 " + dia + "  \u00b7  [] " + blk;
+        }
+        String line = sessLine;
+        int w = tr.getWidth(line) + 18;
+
+        int sOff = VoidMotion.fallOffsetY("hud:s:sess", 140L, 160L, 6);   // U02
+
+        VoidRender.chamferFill(ctx, x, y + sOff, w, 18, 4, VoidRender.withAlpha(VoidRender.BG, 190));
+        VoidRender.hairlineH(ctx, x + 3, y + sOff, w - 6, VoidRender.LINE);
+        VoidGlyphs.draw(ctx, G.CLOCK, x + 6, y + 5 + sOff, 1, VoidRender.TEXT_3);
+        ctx.drawTextWithShadow(tr, line, x + 17, y + 5 + sOff, VoidRender.TEXT_2);
+
+        // NV04 milestone motes (fall — gravity is law)
+        float mp = VoidMotion.progress("fx:hud:mile", 0L, 700L);
+        if (mp > 0f && mp < 1f) {
+            int bx = x + 17 + tr.getWidth("\u00a77" + String.format("%02d:%02d", ms / 60000, 0)) + 8;
+            for (int i = 0; i < 6; i++) {
+                float dir = (i - 2.5f) / 2.5f;
+                int mxp = bx + Math.round(dir * 12 * mp);
+                int myp = y + 4 + Math.round(14 * mp * mp) - Math.round(8 * mp);
+                ctx.fill(mxp + sOff, myp + sOff, mxp + 1 + sOff, myp + 1 + sOff,
+                    VoidRender.withAlpha(VoidRender.ACCENT, (int) (255 * (1f - mp))));
+            }
+        }
+
+        panelBounds.put("session", new Bounds(x, y + sOff, w, 18));
     }
-
-    public void toggle() { enabled = !enabled; }
-    public void setEnabled(boolean enabled) { this.enabled = enabled; }
-    public boolean isEnabled() { return enabled; }
 }
