@@ -7,7 +7,9 @@
   "client": [
     "ClientPlayerEntityMixin",
     "MinecraftClientMixin",
+    "GameMenuScreenMixin",
     "InGameHudMixin",
+    "ScreenAccessor",
     "WorldRendererMixin",
     "ClientWorldAccessor"
   ],
