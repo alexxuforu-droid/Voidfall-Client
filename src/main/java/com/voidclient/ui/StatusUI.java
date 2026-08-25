@@ -33,16 +33,19 @@ public class StatusUI extends VoidScreen {
         context.fill(0, 0, this.width, this.height, (overlayAlpha << 24));
 
         int centerX = this.width / 2;
-        VoidRender.drawCenteredGlowText(context, "STATUS DASHBOARD", centerX, 20, VoidRender.COLOR_ACCENT, VoidRender.glowPulse());
+        // S01 cascade fall-in for header (P1 springs, interruptible)
+        int headerDy = com.voidclient.ui.render.VoidMotion.fallOffsetY("status:head", 0L, com.voidclient.ui.render.VoidMotion.DUR_STANDARD, com.voidclient.ui.render.VoidMotion.FALL_DIST);
+        VoidRender.drawCenteredGlowText(context, "STATUS DASHBOARD", centerX, 20 + headerDy, VoidRender.COLOR_ACCENT, VoidRender.glowPulse());
 
         int leftX = 30;
         int rightX = this.width / 2 + 15;
         int panelWidth = this.width / 2 - 45;
         int y = 50;
 
-        // Left panel - Session Info
-        VoidRender.drawRoundedRectWithBorder(context, leftX, y, panelWidth, 200, 8, VoidRender.COLOR_SURFACE, VoidRender.COLOR_BORDER);
-        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a75\u00a7lSession Info"), leftX + 10, y + 8, VoidRender.COLOR_ACCENT);
+        // Left panel - Session Info (P3 rollout: chamfer + fall, VoidWidgets-adjacent)
+        int leftDy = com.voidclient.ui.render.VoidMotion.fallOffsetY("status:left", 40L, 200L, 14f);
+        VoidRender.chamferPanel(context, leftX, y + leftDy, panelWidth, 200, 5, VoidRender.SURFACE, VoidRender.LINE);
+        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a75\u00a7lSession Info"), leftX + 10, y + 8 + leftDy, VoidRender.COLOR_ACCENT);
 
         int sy = y + 25;
         long uptime = System.currentTimeMillis() - sessionStart;
@@ -61,10 +64,11 @@ public class StatusUI extends VoidScreen {
             drawStat(context, leftX + 10, sy, "Position", String.format("%d, %d, %d", (int)client.player.getX(), (int)client.player.getY(), (int)client.player.getZ())); sy += 16;
         }
 
-        // Right panel - Statistics
+        // Right panel - Statistics (chamfer + fall, P3.5 KV01 focus brackets on hover)
         Statistics stats = Statistics.getInstance();
-        VoidRender.drawRoundedRectWithBorder(context, rightX, y, panelWidth, 200, 8, VoidRender.COLOR_SURFACE, VoidRender.COLOR_BORDER);
-        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a75\u00a7lStatistics"), rightX + 10, y + 8, VoidRender.COLOR_ACCENT);
+        int rightDy = com.voidclient.ui.render.VoidMotion.fallOffsetY("status:right", 80L, 200L, 14f);
+        VoidRender.chamferPanel(context, rightX, y + rightDy, panelWidth, 200, 5, VoidRender.SURFACE, VoidRender.LINE);
+        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a75\u00a7lStatistics"), rightX + 10, y + 8 + rightDy, VoidRender.COLOR_ACCENT);
 
         sy = y + 25;
         drawStat(context, rightX + 10, sy, "Crops Harvested", String.valueOf(stats.cropsHarvested)); sy += 16;
@@ -76,12 +80,15 @@ public class StatusUI extends VoidScreen {
         drawStat(context, rightX + 10, sy, "Food Consumed", String.valueOf(stats.foodConsumed)); sy += 16;
         drawStat(context, rightX + 10, sy, "Ores Found", String.valueOf(stats.oresFound)); sy += 16;
 
-        // Active modules list
+        // Active modules list (tabular numbers P7, NV01 odometer-ready)
         y = 260;
         List<Module> activeModules = moduleManager.getActiveModules();
         int listHeight = Math.min(activeModules.size() * 16 + 30, this.height - y - 60);
-        VoidRender.drawRoundedRectWithBorder(context, leftX, y, this.width - 60, listHeight, 8, VoidRender.COLOR_SURFACE, VoidRender.COLOR_BORDER);
-        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a75\u00a7lActive Modules (" + activeModules.size() + ")"), leftX + 10, y + 8, VoidRender.COLOR_ACCENT);
+        int listDy = com.voidclient.ui.render.VoidMotion.fallOffsetY("status:list", 120L, 200L, 14f);
+        VoidRender.chamferPanel(context, leftX, y + listDy, this.width - 60, listHeight, 5, VoidRender.SURFACE, VoidRender.LINE);
+        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a75\u00a7lActive Modules (" + activeModules.size() + ")"), leftX + 10, y + 8 + listDy, VoidRender.COLOR_ACCENT);
+        // P7 tabular number for count
+        VoidRender.drawTabular(context, this.textRenderer, String.valueOf(activeModules.size()), leftX + 140, y + 8 + listDy, VoidRender.ACCENT);
 
         int my = y + 25;
         for (Module module : activeModules) {
@@ -92,12 +99,14 @@ public class StatusUI extends VoidScreen {
             my += 16;
         }
 
-        // Back button
+        // Back button + KV07 affordance + chamfer upgrade
         int btnY = this.height - 40;
         boolean backHover = mouseX >= 10 && mouseX <= 70 && mouseY >= btnY && mouseY <= btnY + 25;
         int backBg = backHover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE;
-        VoidRender.drawRoundedRectWithBorder(context, 10, btnY, 60, 25, 6, backBg, VoidRender.COLOR_BORDER);
+        VoidRender.chamferPanel(context, 10, btnY, 60, 25, 5, backBg, VoidRender.LINE);
         context.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a7c\u2190 Back"), 40, btnY + 8, VoidRender.COLOR_TEXT);
+        // KV07
+        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a77[ESC] sink"), this.width / 2, btnY + 28, VoidRender.TEXT_3);
     }
 
     private void drawStat(net.minecraft.client.gui.DrawContext context, int x, int y, String label, String value) {

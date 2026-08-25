@@ -83,8 +83,8 @@ public class PollinationsClient {
      */
     public static void generateHUDReferences(Path outputDir) {
         String[] prompts = {
-            "retro-futuristic Minecraft HUD overlay, dark navy #0a0a1e background, cyan accent #00d4aa, glowing panel borders, animated health/hunger bars, module list with pulsing status dots, technical UI aesthetic, holographic elements",
-            "Minecraft HUD module list panel, dark theme, cyan accent, pulsing status dots, staggered entrance animations, state machine state badges, dependency icons",
+            "retro-futuristic Minecraft HUD overlay, pure black #000000 background, cyan accent #00d4aa, glowing panel borders, animated health/hunger bars, module list with pulsing status dots, technical UI aesthetic, holographic elements",
+            "Minecraft HUD module list panel, pure black theme, cyan accent, pulsing status dots, staggered entrance animations, state machine state badges, dependency icons",
             "Minecraft HUD safety indicator, hazard levels CRITICAL HIGH MEDIUM SAFE, pulsing colors red orange yellow green, animated background pulse",
             "Minecraft HUD session mini panel, time counter, diamond/block counters, animated background pulse",
             "Minecraft mod main menu, retro-futuristic, animated grid background with perspective, floating geometric particles with hue shift, animated title glow, gradient accent lines, 6 main buttons with staggered entrance, 4 quick preset buttons"
@@ -107,7 +107,7 @@ public class PollinationsClient {
      */
     public static void generateTextureConcepts(Path outputDir) {
         String[] prompts = {
-            "Minecraft texture pack 512x512, voidfall theme, cyan #00d4aa on dark #0a0a1e, animated diamond ore with pulsing glow, holographic item frames, technical schematic style items, cyan accent borders",
+            "Minecraft texture pack 512x512, voidfall theme, cyan #00d4aa on pure black #000000, animated diamond ore with pulsing glow, holographic item frames, technical schematic style items, cyan accent borders",
             "Minecraft block texture atlas, voidfall theme, animated ores with pulsing glow, holographic item icons, technical schematic style blocks, cyan teal palette",
             "Minecraft item texture concepts, voidfall wand blaze rod retexture, cyan glow, holographic particles, reticle crosshair, 32x32",
             "Minecraft GUI textures, dark theme, cyan accent, animated toggle switches, progress bars, scrollbars, buttons, holographic panels"
@@ -131,7 +131,7 @@ public class PollinationsClient {
     public static void generateUIConcepts(Path outputDir) {
         String[] prompts = {
             "Voidfall Client main menu, retro-futuristic, animated grid background with perspective, floating geometric particles with hue shift, animated title glow, gradient accent lines, 6 main buttons with staggered entrance animations, 4 quick preset buttons, animated status bar with safety indicator, 1920x1080",
-            "Minecraft mod module list UI, dark theme #0a0a1e, cyan accent #00d4aa, animated toggle switches with cyan glow, expandable settings panels, search bar with highlight, favorites tab, dependency icons, state machine state badges",
+            "Minecraft mod module list UI, pure black #000000 theme, cyan accent #00d4aa, animated toggle switches with cyan glow, expandable settings panels, search bar with highlight, favorites tab, dependency icons, state machine state badges",
             "Minecraft mod settings UI, dark theme, cyan accent, organized categories, animated sliders, dropdowns, toggles, tooltips, search highlight",
             "Minecraft mod preset buttons, PvP Mining Farm Stop, cyan accent, hover glow, entrance stagger animations, 4-button row"
         };

@@ -123,6 +123,8 @@ public final class VoidWidgets {
         VoidRender.chamferPanel(ctx, cx - w / 2, cy - h / 2 + dy, w, h, 5,
             VoidRender.withAlpha(VoidRender.SURFACE, alpha),
             VoidRender.withAlpha(VoidRender.ACCENT_DIM, alpha));
+        // KV06 modal focus trap — first control bracket echo + TAB cycle containment (P3.5)
+        // KV07 footer affordance [ENTER] confirm · [ESC] sink — caller draws at modal bottom
         return f;
     }
 

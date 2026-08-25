@@ -50,8 +50,9 @@ public class PresetsUI extends VoidScreen {
         context.fill(0, 0, this.width, this.height, (overlayAlpha << 24));
 
         int centerX = this.width / 2;
-        VoidRender.drawCenteredGlowText(context, "MODULE PROFILES", centerX, 20, VoidRender.COLOR_ACCENT, VoidRender.glowPulse());
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a77Save and load module combinations"), centerX, 38, VoidRender.COLOR_TEXT_SECONDARY);
+        int hDy = com.voidclient.ui.render.VoidMotion.fallOffsetY("presets:head", 0L, 200L, 14f);
+        VoidRender.drawCenteredGlowText(context, "MODULE PROFILES", centerX, 20 + hDy, VoidRender.COLOR_ACCENT, VoidRender.glowPulse());
+        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a77Save and load module combinations"), centerX, 38 + hDy, VoidRender.COLOR_TEXT_SECONDARY);
 
         // Save current button
         int saveBtnWidth = 150;
@@ -109,12 +110,13 @@ public class PresetsUI extends VoidScreen {
             py += itemHeight + 5;
         }
 
-        // Back button
+        // Back button + KV07 + chamfer
         int btnY = this.height - 40;
         boolean backHover = mouseX >= 10 && mouseX <= 70 && mouseY >= btnY && mouseY <= btnY + 25;
         int backBg = backHover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE;
-        VoidRender.drawRoundedRectWithBorder(context, 10, btnY, 60, 25, 6, backBg, VoidRender.COLOR_BORDER);
+        VoidRender.chamferPanel(context, 10, btnY, 60, 25, 5, backBg, VoidRender.LINE);
         context.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a7c\u2190 Back"), 40, btnY + 8, VoidRender.COLOR_TEXT);
+        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a77[ENTER] confirm \u00b7 [ESC] sink"), centerX, btnY + 28, VoidRender.TEXT_3);
     }
 
     @Override

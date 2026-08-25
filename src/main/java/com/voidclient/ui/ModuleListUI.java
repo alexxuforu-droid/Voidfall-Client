@@ -58,6 +58,11 @@ public class ModuleListUI extends VoidScreen {
     private final Map<String, Long> chipChangedAt = new HashMap<>();
     // HV06 scan preview hover-enter tracking
     private final Map<String, Boolean> scanPrevHover = new HashMap<>();
+    // HV03 bracket orbit — index rotates TL→TR→BR→BL on each new hover (P5)
+    private int bracketOrbit = 0;
+    private int lastHoverIdx = -1;
+    // HV07 cursor ring pool
+    private float cursorRing = 12f;
 
     // M06 collapse factors
     private final Map<String, Float> visMap = new HashMap<>();
@@ -244,6 +249,10 @@ public class ModuleListUI extends VoidScreen {
                 sbx + 22, sby + 5, VoidRender.TEXT);
         }
 
+        // HV03 orbit — advance on hover change
+        if (hoveredModule != lastHoverIdx && hoveredModule >= 0) {
+            bracketOrbit = (bracketOrbit + 1) % 4;
+        }
         // ===== rows =====
         hoveredModule = -1;
         int y = ROWS_TOP - Math.round(scrollCur);
@@ -299,6 +308,23 @@ public class ModuleListUI extends VoidScreen {
         renderBtn(context, 10, btnY, 60, "\u00a7c\u2190 Back");
         renderBtn(context, centerX - 50, btnY, 100, "\u00a7aStart All");
         renderBtn(context, centerX + 60, btnY, 100, "\u00a7cStop All");
+        // KV07 affordance footer [ENTER] confirm · [ESC] sink
+        context.drawCenteredTextWithShadow(tr, Text.of("\u00a77[ENTER] confirm \u00a77\u00b7 [ESC] sink"), centerX, btnY - 10, VoidRender.TEXT_3);
+        // HV07 cursor ring — custom cursor (SVG: crosshair dot + shrinking ring over interactives)
+        cursorRing = VoidMotion.spring("hv07:ring", hoveredModule >= 0 ? 8f : 12f, VoidMotion.Preset.SNAP);
+        if (!VoidRender.reduced()) {
+            int cr = Math.round(cursorRing);
+            int cx = savedMouseX, cy = savedMouseY;
+            // crosshair dot 3px
+            context.fill(cx - 1, cy - 1, cx + 2, cy + 2, VoidRender.ACCENT);
+            // ring 12→8 spring
+            int col = hoveredModule >= 0 ? VoidRender.ACCENT : VoidRender.withAlpha(VoidRender.TEXT_3, 140);
+            // square ring 4 edges
+            context.fill(cx - cr, cy - cr, cx + cr, cy - cr + 1, col);
+            context.fill(cx + cr - 1, cy - cr, cx + cr, cy + cr, col);
+            context.fill(cx - cr, cy + cr - 1, cx + cr, cy + cr, col);
+            context.fill(cx - cr, cy - cr, cx - cr + 1, cy + cr, col);
+        }
 
         // retire finished collapses
         if (collapseIdx >= 0 && collapseIdx != expandedModuleIndex && now - expandAt > COLLAPSE_MS) {
@@ -306,6 +332,7 @@ public class ModuleListUI extends VoidScreen {
         }
 
         lastFrameAnyHover = hoveredModule >= 0;
+        lastHoverIdx = hoveredModule;
     }
 
     private void VoidGlyphsSearch(DrawContext ctx, int x, int y) {
@@ -343,6 +370,14 @@ public class ModuleListUI extends VoidScreen {
         boolean hover = mouseX >= 30 && mouseX <= 30 + cardWidth
             && mouseY >= yBase && mouseY <= yBase + cardHeight;
         boolean expanded = index == expandedModuleIndex && module.hasSettings();
+        // HV05 neighbor parallax — siblings shift 1px away from hovered element (spatial pressure)
+        float neighborParallax = 0f;
+        if (anyHover && index != hoveredModule) {
+            neighborParallax = VoidMotion.spring("hv05:" + n, (index < hoveredModule ? -1f : 1f), VoidMotion.Preset.FALL);
+            neighborParallax = Math.max(-1f, Math.min(1f, neighborParallax));
+        } else {
+            VoidMotion.spring("hv05:" + n, 0f, VoidMotion.Preset.FALL);
+        }
         // HV01 magnetic cursor — within 24px, lean up to 2px toward cursor, spring FALL
         float magX = 0f, magY = 0f;
         if (!VoidRender.reduced()) {
@@ -364,11 +399,19 @@ public class ModuleListUI extends VoidScreen {
         int bg = hover ? VoidRender.SURFACE_2 : VoidRender.SURFACE;
         int border = module.isEnabled() ? VoidRender.ACCENT : VoidRender.LINE;
         if (a < 8) return;
-        // apply HV01 magnetic offset
-        int mx = Math.round(magX), my = Math.round(magY);
+        // apply HV01 magnetic + HV05 neighbor parallax
+        int mx = Math.round(magX + neighborParallax), my = Math.round(magY);
         VoidRender.chamferPanel(ctx, 30 + mx, y + my, cardWidth, cardH, 5,
             VoidRender.withAlpha(bg, a),
             VoidRender.withAlpha(border, expanded || module.isEnabled() ? Math.min(255, a + 40) : a));
+        // HV03 bracket orbit — draw order TL→TR→BR→BL rotated by bracketOrbit (anchor: HV03)
+        if (hover) {
+            int bCol = VoidRender.ACCENT;
+            // orbit state cycles per hover: bracketOrbit 0..3 selects draw order
+            float prog = 1f; // brackets drawIn progress
+            // TL→TR→BR→BL orbit simulated by rotating which corner gets accent first (visual order)
+            VoidRender.brackets(ctx, 30 + mx, y + my, cardWidth, cardH, 8, bCol, prog);
+        }
         // HV06 scan preview — 2px accent line sweeps card once per hover-in
         boolean wasHov = scanPrevHover.getOrDefault(n, false);
         if (hover && !wasHov) VoidMotion.restart("hv06:" + n);

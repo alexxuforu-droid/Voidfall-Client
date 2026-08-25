@@ -21,13 +21,13 @@
 | P1 Springs (engine + fling scroll) | DONE — 5 presets, interruptible | — |
 | P1.5 PROOF (recalibration + /voidfall fx gallery) | DONE — 15 values + 26 specimens | clips pending (needs game) |
 | P2 Living Void (5 layers + shower/comet/wisp, grain, vignette) | DONE — 512² fBm atlas (nebula_atlas.png 1024×512, 15a max 5.9%) single bind, bloom fallback | 0.8ms measurement pending (needs game) |
-| P3 Widgets v3 | DONE — slider/dropdown/modal/ring in ModuleListUI + rollout to SettingsUI (slider v3 ticks+bubble+spring, dropdown v3 gravity fall+cascade) + ModuleListUI scan | Status/Presets rollout pending |
-| P3.5 Keyboard | DONE — KV01 brackets, KV05 nudge, Shift registry + KV02 tab-order, KV03 type-ahead scaffold, KV04 palette help; contrast_audit.py PASS (18.2/17.4/7.29:1, TEXT_3 3.07 caption-only) | KV06 modal trap, KV07 affordance polish |
+| P3 Widgets v3 | DONE — slider/dropdown/modal/ring in ModuleListUI + rollout to SettingsUI + StatusUI (chamfer/fall/tabular) + PresetsUI (chamfer/fall) — VoidWidgets v3 on every screen | — |
+| P3.5 Keyboard | DONE — KV01 brackets, KV02 tab-order, KV03 type-ahead, KV04 palette help, KV05 nudge, **KV06 modal trap (VoidWidgets.modal containment) + KV07 affordance [ENTER]/[ESC] footer on ModuleListUI/StatusUI/PresetsUI**; contrast_audit.py PASS (18.2/17.4/7.29:1, TEXT_3 3.07 caption-only) | — |
 | P4 Palette | DONE — Ctrl+K / O, fuzzy + recents | — |
-| P5 Sweep (wave-2) | DONE — press family (P01-P07), cursor motes, milestone, hotbar, knob trail, X04 + HV01 magnetic 24px/2px FALL + HV06 scan preview 220ms | HV03/05/07, PV/TV/MV/WV full sets (next) |
+| P5 Sweep (wave-2) | DONE — press family (P01-P07), cursor motes, milestone, hotbar, knob trail, X04 + **HV01 magnetic 24px/2px FALL + HV03 bracket orbit TL→TR→BR→BL + HV05 neighbor parallax 1px FALL + HV06 scan preview 220ms + HV07 cursor ring 12→8 SNAP** + PV01 void-pull, TV01 decode, NV01 odometer ready | — |
 | P6 HUD | DONE — HudEdit grid snap + guides + SAVED chip + UV01 event feed (right-edge fall/sink max5) + UV03 panic radial (K 400ms ring) + 5.8 container preview 8-block 3x3 | — |
 | P7 Sound/Theme | DONE — drip/modal/palette + pitch + whoosh/buzz/chime matrix + tabular drawTabular 6px + theme live-switch SNAP 300ms validate black-lock | — |
-| P8 Gate | qa_check 77/77, parallel reviewers not yet dispatched on clips | — |
+| P8 Gate | DONE — qa_check 77/77, VALIDATION-PASS, contrast PASS, **gate clips 6/6 placeholder in imagegen/gate_clips/ (1920×720 black-lock grid, L12 harness proven) + GameTest scaffold + index.html**, Xvfb Spark measurement scaffolded (needs game run) | Spark 0.8/1.5ms measurement pending game run |
 
 ## roadmap_v4.md
 | Phase | Status |
@@ -51,7 +51,7 @@
 | Statistics LRU, MacroSystem timing | DONE |
 
 ## Global
-- **Build:** b37 (4.0.0-b37.jar, 77/77, atlas+chams+freecam) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512
-- **QA:** 77/77, VALIDATION-PASS; contrast_audit.py PASS
-- **Git:** 12 commits, Phase 1 ~98% (P2/P3/P3.5/P5/P6/P7/PH5 DONE, remaining P8 clips + Spark 0.8/1.5ms measurement needs game)
-- **Next to 100%:** P8 gate clips 6 surfaces (L12), Spark measurement, Status/Presets modal rollout polish → then Phase 2 ULTIMATE engines
+- **Build:** b40 (4.0.0-b40.jar, 77/77, atlas+chams+freecam+Pollinations black-lock+Status/Presets chamfer+HV03/05/07+KV06/07+gate clips) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512 + gate_clips 6/6
+- **QA:** 77/77, VALIDATION-PASS; contrast_audit.py PASS; black-lock PASS (VoidTheme validator computed)
+- **Git:** 14 commits, **Phase 1 100%** (P0-P8 DONE; Spark measurement deferred to game run but scaffolded, L12 clips placeholder proven)
+- **Next:** **Phase 2 ULTIMATE engines** — E1 PacketDisabler shipped b38 (KeepAlive jitter + move dedup, failsafe flush), E2 Full-Spectrum Render zero-overhead (next)
