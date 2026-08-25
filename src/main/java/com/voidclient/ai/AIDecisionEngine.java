@@ -1,6 +1,7 @@
 package com.voidclient.ai;
 
 import com.voidclient.VoidClientMod;
+import com.voidclient.config.VoidConfig;
 import com.voidclient.core.*;
 import com.voidclient.module.Module;
 import com.voidclient.module.ModuleManager;
@@ -10,6 +11,8 @@ import java.util.concurrent.*;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
 import com.voidclient.ai.GoalPlanner.GoalPlan;
+import com.voidclient.ai.LLMManager;
+import com.voidclient.ai.LLMParser;
 
 public class AIDecisionEngine {
 
@@ -23,9 +26,11 @@ public class AIDecisionEngine {
     private final ResourceTracker resourceTracker = ResourceTracker.getInstance();
     private final EfficiencyAnalyzer efficiencyAnalyzer = EfficiencyAnalyzer.getInstance();
     private final PatternLearner patternLearner = PatternLearner.getInstance();
+    private final LLMManager llmManager = LLMManager.getInstance();
 
     private boolean running = false;
     private int tickCounter = 0;
+    private int llmRequestCounter = 0;
 
     // Decision history for learning
     private final Map<String, List<DecisionRecord>> decisionHistory = new ConcurrentHashMap<>();
@@ -79,6 +84,14 @@ public class AIDecisionEngine {
             efficiencyAnalyzer.analyze();
             patternLearner.update();
             pruneHistory(); // POLISH: age out old decision records
+        }
+
+        // Phase 4A: LLM-Enhanced Decision — async, non-blocking, ~every 20 seconds
+        if (tickCounter % 400 == 0) {
+            llmRequestCounter++;
+            if (llmRequestCounter % 1 == 0) { // Every LLM cycle
+                requestLLMDecision();
+            }
         }
 
         // Situational override: emergency bypasses queue
@@ -151,6 +164,77 @@ public class AIDecisionEngine {
         }
         // Clear busy flags after tick
         for (ModuleContext c : moduleContexts.values()) c.isBusy = false;
+    }
+
+    /** Phase 4A: Request LLM decision asynchronously */
+    private void requestLLMDecision() {
+        VoidConfig config = VoidClientMod.getInstance().getConfig();
+        if (config == null || !config.llmEnabled) return;
+
+        GameContext ctx = getCurrentContext();
+        if (ctx == null) return;
+
+        llmManager.requestDecision(ctx).thenAccept(action -> {
+            if (action != null && action.isValid()) {
+                String moduleName = mapActionToModule(action.action);
+                if (moduleName != null) {
+                    Runnable runnable = createActionFromLLM(action);
+                    if (runnable != null) {
+                        requestAction(moduleName, runnable, action.priority,
+                                "LLM: " + action.action + " " + action.target + " (" + action.reason + ")",
+                                "llm", false);
+                        VoidClientMod.LOGGER.info("[LLM] Suggested: " + action.action + " " + action.target + " — " + action.reason);
+                    }
+                }
+            }
+        });
+    }
+
+    private String mapActionToModule(String action) {
+        return switch (action) {
+            case "mine" -> "AutoMiner";
+            case "build" -> "Builder";
+            case "farm" -> "AutoFarm";
+            case "fight" -> "KillAura";
+            case "move" -> "Goto";
+            case "loot" -> "AutoLoot";
+            default -> null;
+        };
+    }
+
+    private Runnable createActionFromLLM(LLMParser.AIAction action) {
+        return () -> {
+            try {
+                switch (action.action) {
+                    case "mine" -> {
+                        var mod = ModuleManager.getInstance().getModule("AutoMiner");
+                        if (mod != null && !mod.isEnabled()) mod.enable();
+                    }
+                    case "build" -> {
+                        var mod = ModuleManager.getInstance().getModule("Builder");
+                        if (mod != null && !mod.isEnabled()) mod.enable();
+                    }
+                    case "farm" -> {
+                        var mod = ModuleManager.getInstance().getModule("AutoFarm");
+                        if (mod != null && !mod.isEnabled()) mod.enable();
+                    }
+                    case "fight" -> {
+                        var mod = ModuleManager.getInstance().getModule("KillAura");
+                        if (mod != null && !mod.isEnabled()) mod.enable();
+                    }
+                    case "move" -> {
+                        var mod = ModuleManager.getInstance().getModule("Goto");
+                        if (mod != null && !mod.isEnabled()) mod.enable();
+                    }
+                    case "loot" -> {
+                        var mod = ModuleManager.getInstance().getModule("AutoLoot");
+                        if (mod != null && !mod.isEnabled()) mod.enable();
+                    }
+                }
+            } catch (Exception e) {
+                VoidClientMod.LOGGER.debug("[LLM] Action execution failed: " + e.getMessage());
+            }
+        };
     }
 
     private void updateModuleContexts() {

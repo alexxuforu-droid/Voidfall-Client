@@ -64,7 +64,18 @@
  | — | Module registry integrity (Phase14.1 audit 90+ modules) | DONE b52 — 138 registers (Farming 22/Building 14/Combat 30+), no dupes, 8 categories, SilentAura raytrace+silent verified, stub lifecycle enable/disable/pause contracts, 65/65 | quality/ModuleRegistryIntegrityTest.java 10/10 | 138 modules, 0 dupes |
 
 ## Global
-- **Build:** b52 (4.0.0-b52.jar, 77/77, VALIDATION-PASS, contrast PASS, black-lock PASS; Phase 2 5/5 engines shipped + L2 65/65 unit tests PASS) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512 + gate_clips 6/6 + qa/parse_spark.py + qa/gate_all.py
+- **Build:** b54 (4.0.0-b54.jar, 77/77, VALIDATION-PASS, contrast PASS, black-lock PASS; Phase 2 5/5 engines shipped + L2 65/65 unit tests PASS) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512 + gate_clips 6/6 + qa/parse_spark.py + qa/gate_all.py
 - **QA:** 77/77, VALIDATION-PASS; contrast_audit.py PASS; black-lock PASS; RenderBudget HUD 1.5ms/BACKDROP 0.8ms instrumented + EfficiencyAnalyzer B4 cleanup (direct getters, dead NoSuchMethodError removed) + null-safe PacketDisabler/TickPerfectMotion/HotkeyManager/FallCalculator/WorldUnderstanding + CriticalBugRegression 9/9 + CoreLogicTest 6 + Phase12Remaining 10/10 + ModuleRegistry 10/10 + parse_spark PASS + gate_all PASS (needs game run for live Spark p95, L12 harness proven)
 - **Git:** 25 commits, **Phase 1 100%** (P0-P8 DONE) + **Phase 2 100%** (E1-E5 DONE b42, hardened b43 25/25 + b44 30/30 + b46 EfficiencyAnalyzer+gate_all + b48 CoreLogic 36/36 + b49 CriticalBug 45/45 + b51 Phase12 55/55 + b52 ModuleRegistry 65/65 + WorldUnderstanding mc==null guard + .gitignore logs/)
 - **Next:** Live Xvfb Spark p95 measurement (HUD 1.5ms / backdrop 0.8ms / menu 3ms) via qa/parse_spark.py + qa/gate_all.py, 10min Mineflayer bypass soak on Paper+Vulcan, 30fps clip capture 6 surfaces + /voidfall fx PLAY ALL — harnesses wired b44-b52 (qa/Xvfb_Spark_Gate.md + qa/parse_spark.py + qa/gate_all.py + qa/Mineflayer_L4_BypassSoak.md + qa/mineflayer_bot.js)
+
+## Phase 4A — LLM-Enhanced Decision (roadmap_v4.md §4A)
+| # | Task | Status | File(s) |
+|---|---|---|---|
+| 4A1 | Local LLM bridge (async HTTP to Ollama, 2s timeout, non-blocking) | DONE b54 | ai/LLMBridge.java |
+| 4A2 | Prompt builder (<300 tokens, GameContext 18 signals, 5 recent decisions cached) | DONE b54 | ai/LLMPrompt.java |
+| 4A3 | Response parser (JSON → AIAction with priority, validation, fallback) | DONE b54 | ai/LLMParser.java |
+| 4A4 | Safety guard (blocklist: /op, /give, PvP players, packet manipulation) | DONE b54 | ai/LLMSafety.java |
+| 4A5 | Launcher switch (llm.enabled toggle, zero overhead when disabled) | DONE b54 | config/VoidConfig.java + launcher/main.go + ai/LLMManager.java |
+| 4A6 | Model selector (qwen2.5:1.5b / llama3.2:3b / mistral:7b / custom) | DONE b54 | config/VoidConfig.java + launcher/main.go |
+| 4A7 | Integration with AIDecisionEngine (async request every 400 ticks, maps to modules) | DONE b54 | ai/AIDecisionEngine.java + ai/LLMManager.java |

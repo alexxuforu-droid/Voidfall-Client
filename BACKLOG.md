@@ -10,7 +10,36 @@
 | 3 | Tick-Perfect Motion (1:1 vanilla physics) | DONE b42 — vanilla mirror, zero rubberband | Performance + bypass |
 | 4 | Silent Combat/Aura (raytrace + rotation) | DONE b42 — silent LookAndOnGround, RaycastContext | Bypass |
 | 5 | Protocol Spoofer (brand/handshake) | DONE b42 — vanilla brand, block mod channels | Bypass |
-## Next — Phase 2 polish / §5 pipeline hardening — **b52 WIRED, pending live run**
+## Phase 4A — LLM-Enhanced Decision (roadmap_v4.md §4A) — **DONE b54**
+| # | Task | Status | Why |
+|---|---|---|---|
+| 15 | LLMBridge: async HTTP to Ollama, 2s timeout, non-blocking, single-thread executor | DONE b54 | Foundation for LLM integration, zero overhead when disabled |
+| 16 | LLMPrompt: <300 tokens, 18 GameContext signals, 5 recent decisions cached | DONE b54 | Context-aware prompts for meaningful AI suggestions |
+| 17 | LLMParser: JSON → AIAction with priority, validation, fallback to idle | DONE b54 | Robust parsing with safety defaults |
+| 18 | LLMSafety: blocklist commands (/op, /give, etc.), PvP players, packet actions | DONE b54 | Prevent dangerous LLM suggestions |
+| 19 | LLMManager: health check scheduler, decision request orchestrator | DONE b54 | Coordinates bridge/prompt/parser/safety |
+| 20 | VoidConfig: llmEnabled, llmModel, llmEndpoint fields + migration | DONE b54 | Launcher-gated toggle, persists across sessions |
+| 21 | AIDecisionEngine integration: async request every 400 ticks, maps actions to modules | DONE b54 | LLM suggestions feed into utility-scored action queue |
+| 22 | VoidClientMod: initialize/shutdown LLMManager | DONE b54 | Proper lifecycle management |
+
+## Phase 4B — Advanced World Prediction (roadmap_v4.md §4B) — **PENDING**
+| # | Task | Status | Why |
+|---|---|---|---|
+| 23 | PlayerPredictor: closest 8 players, pooled Vec3d[20], predict pos+vel*flightTime | PENDING | BowAimbot/PvP accuracy improvement |
+| 24 | BlockPredictor: active path radius 8, cache 20 ticks, falling sand/gravel/pistons/doors | PENDING | PathFinder avoids predicted hazards |
+| 25 | YieldPredictor: ResourceTracker pickup rates → diamonds/hour decay, move suggestion | PENDING | Mining efficiency optimization |
+| 26 | WeatherPredictor: rain gradient + thunder timer → fishing bonus activation | PENDING | Farming automation enhancement |
+| 27 | TickPredictor: PatternLearner.getPredictedTPS() 1s ahead via moving avg | PENDING | Pre-scale delays for TPS drops |
+
+## Phase 4C — Swarm Coordination (roadmap_v4.md §4C) — **PENDING**
+| # | Task | Status | Why |
+|---|---|---|---|
+| 28 | SwarmCoordinator: opt-in only (swarm.enabled=false → zero overhead), 1 bot/tick round-robin | PENDING | Lightweight multi-agent simulation |
+| 29 | SwarmTaskDistributor: GoalPlanner.queueParallel() with ResourceDependencyGraph conflict check | PENDING | No resource conflicts between virtual bots |
+| 30 | SwarmMemory: ConcurrentHashMap LRU 1000 entries for ores/structures | PENDING | Shared knowledge between virtual bots |
+| 31 | SwarmComms: simulated chat 512-tick delay between bots | PENDING | Realistic communication latency |
+
+## Next — Phase 2 polish / §5 pipeline hardening — **b54 WIRED, pending live run**
 | # | Task | Status | Why |
 |---|---|---|---|
 | 6 | GameTest expansion (SilentAura raytrace, PacketDisabler jitter, RenderBudget budgets) | DONE b48 — 36/36 JUnit PASS (ProtocolSpoofer 4, RenderBudget 8, PacketDisabler 4, TickPerfectMotion 4, Quality 5, SilentAuraLogic 5, CoreLogic 6) + null-safe guards + blank-brand matrix + HotkeyManager B10/B12 | Prove engines in CI |

@@ -31,6 +31,11 @@ public class VoidConfig {
     public boolean silentAuraEnabled = false;
     public boolean protocolSpooferEnabled = false;
     public String spoofedBrand = "vanilla";
+
+    // Phase 4A: LLM-Enhanced Decision (optional, launcher-gated, zero overhead when disabled)
+    public boolean llmEnabled = false;
+    public String llmModel = "qwen2.5:1.5b";
+    public String llmEndpoint = "http://localhost:11434";
     
     // Safety
     public SafetyConfig safety = new SafetyConfig();

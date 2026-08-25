@@ -10,6 +10,7 @@ import com.voidclient.ai.ScheduleSystem;
 import com.voidclient.ai.PipelineSystem;
 import com.voidclient.ai.ErrorRecovery;
 import com.voidclient.ai.ModuleStateMachine;
+import com.voidclient.ai.LLMManager;
 import com.voidclient.command.VoidCommand;
 import com.voidclient.config.VoidConfig;
 import com.voidclient.module.ModuleManager;
@@ -91,6 +92,7 @@ public class VoidClientMod implements ClientModInitializer {
         try { HudOverlay.getInstance().loadPositions(); } catch (Exception e) { LOGGER.error("HudOverlay loadPositions failed", e); }
         // Phase 3: AI Systems — each guarded, start() last
         try { AIDecisionEngine.getInstance().start(); } catch (Exception e) { LOGGER.error("AIDecisionEngine failed", e); }
+        try { LLMManager.getInstance().initialize(); } catch (Exception e) { LOGGER.error("LLMManager failed", e); }
         try { GoalPlanner.getInstance(); } catch (Exception e) { LOGGER.error("GoalPlanner failed", e); }
         try { ResourceTracker.getInstance(); } catch (Exception e) { LOGGER.error("ResourceTracker failed", e); }
         try { EfficiencyAnalyzer.getInstance(); } catch (Exception e) { LOGGER.error("EfficiencyAnalyzer failed", e); }
@@ -213,6 +215,7 @@ public class VoidClientMod implements ClientModInitializer {
             ScheduleSystem.getInstance().shutdown();
             WorldUnderstanding.getInstance().shutdown();
             AIDecisionEngine.getInstance().stop();
+            LLMManager.getInstance().shutdown();
         }));
     }
     
