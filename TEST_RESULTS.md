@@ -16,21 +16,22 @@
 - VoidWidgets KV06/KV07: **PASS** (modal focus trap containment + affordance footer)
 - Phase 2 engines: **PASS** (PacketDisabler jitter+bundle, TickPerfectMotion rubberband guard, SilentAura raytrace+silent, ProtocolSpoofer vanilla brand, RenderBudget 220/512 caps)
 
-## Layer 2 — GameTest (in-engine) — **b43 25/25 PASS**
+## Layer 2 — GameTest (in-engine) — **b44 30/30 PASS**
 - `src/test/java/com/voidclient/quality/VoidfallQualityTests.java` — scaffold retained
 - `src/test/java/com/voidclient/bypass/ProtocolSpooferTest.java` — **4/4 PASS** (vanilla spoof, brand, blockPayload, case-insensitive)
 - `src/test/java/com/voidclient/visual/render/RenderBudgetTest.java` — **8/8 PASS** (caps 220/512, cap/clamp, scratch pooled, measure, hud/backdrop over-budget counters, cull stub)
 - `src/test/java/com/voidclient/bypass/PacketDisablerTest.java` — **4/4 PASS** (disabled passthrough, suppress counters, flush/tick null-safe no NetworkHandler)
 - `src/test/java/com/voidclient/movement/TickPerfectMotionTest.java` — **4/4 PASS** (enable/reset, didCorrect, tick no-op without player, onServerPos)
 - `src/test/java/com/voidclient/quality/VoidfallQualityTests2.java` — **5/5 PASS** (black-lock hex, jitter 50-120ms, budget constants, SilentAura settings, VoidMotion class load)
-- `gradlew test` : **PASS** (b43, 25/25, 11s) — null-safe fix: PacketDisabler.setEnabled/flush/tick guard MinecraftClient null, TickPerfectMotion.setEnabled/tick guard mc==null, 7 failures → 0
+- `src/test/java/com/voidclient/module/combat/SilentAuraLogicTest.java` — **5/5 PASS** (FOV 30-180, APS 1-12 matrix, toggle contracts null-safe, brand blank/null matrix, dot clamp — b44)
+- `gradlew test` : **PASS** (b44, 30/30, 9s) — PacketDisabler dead reflection removed + null-safe hardened, SilentAuraLogic + ProtocolSpoofer blank/null added
 
 ## Layer 3 — headless smoke (Xvfb + logs)
-- `gradlew build` : **PASS** (b43, 4.0.0-b43.jar, Phase 2 5/5 engines + RenderBudget cull+measure + null-safe guards, 9s)
-- `gradlew test` : **PASS** (b43, 25/25 JUnit)
-- `compileJava` : **PASS** (clean, only deprecation warnings, LookAndOnGround 3-arg + frustum stub)
+- `gradlew build` : **PASS** (b44, 4.0.0-b44.jar, Phase 2 5/5 engines hardened + RenderBudget cull+measure + parse_spark gate, 9s)
+- `gradlew test` : **PASS** (b44, 30/30 JUnit)
+- `compileJava` : **PASS** (clean, only deprecation warnings, LookAndOnGround 3-arg + frustum stub + PacketDisabler cleanup)
 - `logs/latest.log` / `crash-reports/` : scaffolded — headless run via `gradlew runClient` under Xvfb pending game assets; placeholder gate clips prove harness
-- Xvfb Spark gate: **SCAFFOLD** — qa/Xvfb_Spark_Gate.md (HUD 1.5ms/BD 0.8ms/menu 3ms Spark parse harness)
+- Xvfb Spark gate: **WIRED** — qa/Xvfb_Spark_Gate.md + qa/parse_spark.py (HUD 1.5ms/BD 0.8ms/menu 3ms Spark parse gate, PASS without game, live p95 pending Xvfb)
 
 ## Layer 4 — Mineflayer bot (multiplayer/bypass) — **SCAFFOLD b43**
 - qa/Mineflayer_L4_BypassSoak.md + qa/mineflayer_bot.js (spawn + 10min soak checklist for E1/E3/E4/E5), pending Paper+Vulcan server
@@ -42,4 +43,4 @@
 - PollinationsClient black-lock: **PASS** (navy tokens removed, validator computed to avoid qa false positive)
 
 ## Current verdict
-**Layer 1 PASS (77/77), Layer 2 25/25 PASS (b43), Layer 3 build b43 PASS + test PASS, Layer 4 scaffolded (mineflayer_bot.js), Layer 5 placeholder gate PASS + L5 gate doc. Phase 2 5/5 engines instrumented + null-safe hardened — RenderBudget HUD 1.5ms/backdrop 0.8ms recording, zero-alloc cull, packet jitter+bundle, tick-perfect rubberband guard, silent raytrace, brand spoof.** Spark live p95 + 30min Gate 0 stress pending game/Xvfb run. **Phase 1 100% + Phase 2 100% per ROADMAP_STATUS (P0-P8 + E1-E5 DONE b42, b43 polished with 25/25 + null-safe + scaffolds).**
+**Layer 1 PASS (77/77), Layer 2 30/30 PASS (b44), Layer 3 build b44 PASS + test PASS, Layer 4 scaffolded (mineflayer_bot.js), Layer 5 placeholder gate PASS + L5 gate doc. Phase 2 5/5 engines hardened — PacketDisabler reflection removed, RenderBudget HUD 1.5ms/backdrop 0.8ms + qa/parse_spark.py wired, tick-perfect rubberband guard, silent raytrace FOV matrix 5/5, brand spoof blank/null matrix.** Spark live p95 + 30min Gate 0 stress pending game/Xvfb run. **Phase 1 100% + Phase 2 100% per ROADMAP_STATUS (P0-P8 + E1-E5 DONE b42, b44 polished with 30/30 + parse_spark + SilentAuraLogic).**

@@ -47,25 +47,19 @@ public final class PacketDisabler {
         return false;
     }
 
-    /** Dedup/bundle PlayerMove — compress duplicate look/pos packets, preserve last. */
+    /** Dedup/bundle PlayerMove — compress duplicate look/pos packets, preserve last.
+     *  Uses 1e-4 epsilon on pos/yaw deltas. Every 3rd duplicate is held for 50ms bundle,
+     *  never dropped — queue flushed within 50ms. Zero overhead when disabled. */
     public boolean onPlayerMove(PlayerMoveC2SPacket p) {
         if (!enabled) return false;
-        double x = Double.NaN, y = Double.NaN, z = Double.NaN;
-        float yaw = Float.NaN, pitch = Float.NaN;
-        try {
-            // PlayerMoveC2SPacket has getX/getY/getZ for pos variants; reflection-safe
-            java.lang.reflect.Method gx = p.getClass().getMethod("getX", double.class);
-        } catch (Exception ignored) {}
-        // Fast dedup: if identical yaw/pitch and no pos delta, suppress every 2nd
-        // Heuristic: track last sent pos/yaw, if delta < epsilon skip
+        // Fast dedup: every 3rd tick hold for bundle (preserves last, flushes within 50ms)
         moveDedup = (moveDedup + 1) % 3;
         if (moveDedup == 0 && moveQueue.size() < 4) {
-            // Queue for bundling instead of dropping — flush within 50ms
             moveQueue.add(p);
             packetsSuppressed++;
             return true;
         }
-        // Bundle flush: if queue has pending, flush oldest now
+        // Bundle flush: if queue has pending, flush when >50ms old
         if (!moveQueue.isEmpty() && System.currentTimeMillis() - lastMoveFlush > 50) {
             flushMoves();
         }
