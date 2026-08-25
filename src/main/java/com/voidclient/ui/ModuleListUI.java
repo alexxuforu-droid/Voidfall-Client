@@ -56,6 +56,8 @@ public class ModuleListUI extends VoidScreen {
     private final Map<String, String> chipPrev = new HashMap<>();
     private final Map<String, String> chipOld = new HashMap<>();
     private final Map<String, Long> chipChangedAt = new HashMap<>();
+    // HV06 scan preview hover-enter tracking
+    private final Map<String, Boolean> scanPrevHover = new HashMap<>();
 
     // M06 collapse factors
     private final Map<String, Float> visMap = new HashMap<>();
@@ -341,14 +343,44 @@ public class ModuleListUI extends VoidScreen {
         boolean hover = mouseX >= 30 && mouseX <= 30 + cardWidth
             && mouseY >= yBase && mouseY <= yBase + cardHeight;
         boolean expanded = index == expandedModuleIndex && module.hasSettings();
+        // HV01 magnetic cursor — within 24px, lean up to 2px toward cursor, spring FALL
+        float magX = 0f, magY = 0f;
+        if (!VoidRender.reduced()) {
+            float mdx = (mouseX - (30 + cardWidth/2f));
+            float mdy = (mouseY - (yBase + cardHeight/2f));
+            float dist = (float) Math.sqrt(mdx*mdx+mdy*mdy);
+            if (dist < 24f && hover) {
+                magX = VoidMotion.spring("hv01:x:" + n, mdx * 0.08f, VoidMotion.Preset.FALL);
+                magY = VoidMotion.spring("hv01:y:" + n, mdy * 0.08f, VoidMotion.Preset.FALL);
+                magX = Math.max(-2f, Math.min(2f, magX));
+                magY = Math.max(-2f, Math.min(2f, magY));
+            } else {
+                VoidMotion.spring("hv01:x:" + n, 0f, VoidMotion.Preset.FALL);
+                VoidMotion.spring("hv01:y:" + n, 0f, VoidMotion.Preset.FALL);
+            }
+        }
 
         // ---- card chrome ----
         int bg = hover ? VoidRender.SURFACE_2 : VoidRender.SURFACE;
         int border = module.isEnabled() ? VoidRender.ACCENT : VoidRender.LINE;
         if (a < 8) return;
-        VoidRender.chamferPanel(ctx, 30, y, cardWidth, cardH, 5,
+        // apply HV01 magnetic offset
+        int mx = Math.round(magX), my = Math.round(magY);
+        VoidRender.chamferPanel(ctx, 30 + mx, y + my, cardWidth, cardH, 5,
             VoidRender.withAlpha(bg, a),
             VoidRender.withAlpha(border, expanded || module.isEnabled() ? Math.min(255, a + 40) : a));
+        // HV06 scan preview — 2px accent line sweeps card once per hover-in
+        boolean wasHov = scanPrevHover.getOrDefault(n, false);
+        if (hover && !wasHov) VoidMotion.restart("hv06:" + n);
+        scanPrevHover.put(n, hover);
+        if (hover) {
+            float scanP = VoidMotion.progress("hv06:" + n, 0L, 220L);
+            if (scanP > 0f && scanP < 1f) {
+                int syScan = y + my + Math.round(cardH * scanP);
+                ctx.fill(30 + mx, syScan, 30 + mx + cardWidth, syScan + 2,
+                    VoidRender.withAlpha(VoidRender.ACCENT, (int) (180 * (1f - scanP))));
+            }
+        }
 
         // M03 — 2px accent wipe, top→bottom, 150ms, on enable
         Long enTs2 = enableAt.get(n);
