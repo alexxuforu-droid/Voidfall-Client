@@ -325,23 +325,24 @@ public class ESPRenderer {
     }
     
     private void renderChams(Entity entity, int color, MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera) {
+        // PH5 5.1 — delegate to outline shader (through-walls), fallback to lines
+        ShaderChams.renderOutline(entity, color, matrices, vertexConsumers, camera);
         if (entity == null || mc.player == null) return;
-        Box box = entity.getBoundingBox().expand(0.05);
-        Vec3d camPos = camera.getPos();
-        Box camBox = box.offset(-camPos.x, -camPos.y, -camPos.z);
-        float r = (color >> 16 & 0xFF) / 255f;
-        float g = (color >> 8 & 0xFF) / 255f;
-        float b = (color & 0xFF) / 255f;
-        float a = 0.35f + 0.15f * (float)Math.sin(animTime * 3);
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-        net.minecraft.client.render.VertexConsumer consumer = vertexConsumers.getBuffer(net.minecraft.client.render.RenderLayer.getLines());
-        net.minecraft.client.render.WorldRenderer.drawBox(matrices, consumer, camBox, r, g, b, a);
-        // Also draw filled translucent box for wallhack effect
-        net.minecraft.client.render.VertexConsumer fill = vertexConsumers.getBuffer(net.minecraft.client.render.RenderLayer.getDebugFilledBox());
-        // DebugFilledBox uses different format — fallback to lines with alpha if not available
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+        // legacy filled translucent box retained for depth test fallback
+        try {
+            Box box = entity.getBoundingBox().expand(0.05);
+            Vec3d camPos = camera.getPos();
+            Box camBox = box.offset(-camPos.x, -camPos.y, -camPos.z);
+            float r = (color >> 16 & 0xFF) / 255f;
+            float g = (color >> 8 & 0xFF) / 255f;
+            float b = (color & 0xFF) / 255f;
+            RenderSystem.disableDepthTest();
+            RenderSystem.enableBlend();
+            net.minecraft.client.render.VertexConsumer fill = vertexConsumers.getBuffer(net.minecraft.client.render.RenderLayer.getDebugFilledBox());
+            net.minecraft.client.render.WorldRenderer.drawBox(matrices, fill, camBox, r, g, b, 0.12f);
+            RenderSystem.enableDepthTest();
+            RenderSystem.disableBlend();
+        } catch (Exception ignored) {}
     }
 
     private void renderGlobalChams(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera, float animTime) {
