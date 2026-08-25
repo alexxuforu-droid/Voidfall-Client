@@ -29,6 +29,7 @@ import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.util.math.Direction;
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -365,6 +366,14 @@ public class ESPRenderer {
     
     private final Map<Long, Long> xrayTimestamps = new java.util.concurrent.ConcurrentHashMap<>();
 
+    private boolean isExposed(BlockPos pos) {
+        if (mc.world == null) return true;
+        for (Direction d : Direction.values()) {
+            try { if (mc.world.getBlockState(pos.offset(d)).isAir()) return true; } catch (Exception ignored) {}
+        }
+        return false;
+    }
+
     private void renderXRay(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera, ESPModule esp, float animTime) {
         if (!esp.getToggle("xray") || mc.player == null || mc.world == null) return;
         int range = esp.getNumber("xrayRange") > 0 ? esp.getNumber("xrayRange") : 24;
@@ -379,9 +388,14 @@ public class ESPRenderer {
         RenderSystem.disableDepthTest();
         RenderSystem.enableBlend();
         for (BlockPos pos : diamonds) {
+            if (!isExposed(pos)) continue; // 5.3 X-ray v2: only exposed ores
+            Long first = xrayTimestamps.get(pos.asLong());
+            if (first == null) first = now;
             xrayTimestamps.put(pos.asLong(), now);
             Box box = new Box(pos).offset(-camPos.x, -camPos.y, -camPos.z);
-            float a = 0.35f + 0.1f * (float)Math.sin(animTime * 2 + pos.hashCode() * 0.1f);
+            float ageF = Math.max(0f, 1f - (now - first) / 30000f); // age-based fade
+            float a = (0.35f + 0.1f * (float)Math.sin(animTime * 2 + pos.hashCode() * 0.1f)) * ageF;
+            if (a < 0.06f) continue;
             net.minecraft.client.render.VertexConsumer cons = vertexConsumers.getBuffer(net.minecraft.client.render.RenderLayer.getLines());
             net.minecraft.client.render.WorldRenderer.drawBox(matrices, cons, box, 0f, 1f, 1f, a);
         }
