@@ -1,6 +1,11 @@
 {
-  "version": "3.0.0",
+  "version": "3.0.1",
   "history": [
+    {
+      "version": "3.0.1",
+      "date": "2026-08-25",
+      "note": "inventory GUI, 6-face panorama, black-lock polish"
+    },
     {
       "version": "3.0.0",
       "date": "2026-08-25",

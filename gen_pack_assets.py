@@ -445,6 +445,27 @@ for inset,col in [(2,(*ACCENT_DIM[:3],255)),(5,(*ACCENT_DIM[:3],255))]:
 im.save(out(os.path.join("block","ancient_debris_top.png")))
 
 # ============================================================
+# GUI CONTAINERS — inventory (176x166) + generic_54 chest (176x222)
+# Most visible GUI in the game — must match HUD's chamfer + cyan language.
+# ============================================================
+for name, W, H in [("container/inventory", 176, 166), ("container/generic_54", 176, 222)]:
+    im,d = new(W, H)
+    # outer panel: chamfered bg with line border + inner top highlight
+    chamfer_draw(d, 0, 0, W, H, 6, fill=BG, outline=LINE, width=1)
+    chamfer_draw(d, 1, 1, W-2, H-2, 5, fill=SURFACE)
+    d.line([(7, 1), (W-8, 1)], fill=(*WHITE, 12))
+    # slot grid — 9x3 inventory + hotbar + armor/offhand are vanilla layout;
+    # we just tint the slot backgrounds via a subtle checker overlay
+    for sx in range(7, 7 + 9*18, 18):
+        for sy in range(17, 17 + 3*18, 18):
+            d.rectangle([sx, sy, sx+17, sy+17], fill=(12, 12, 16, 40))
+            d.rectangle([sx, sy, sx+17, sy], fill=(*LINE[:3], 60))
+            d.rectangle([sx, sy, sx+1, sy+17], fill=(*LINE[:3], 60))
+    # title bar accent rule
+    d.line([(6, 6), (W-7, 6)], fill=(*ACCENT[:3], 90))
+    im.save(out(os.path.join("gui", name + ".png")))
+
+# ============================================================
 # ZIP — forward slashes, deterministic (THE fix)
 # ============================================================
 def build_zip():
