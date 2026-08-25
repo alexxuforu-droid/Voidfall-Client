@@ -193,6 +193,9 @@ public class HudOverlay {
 
         // ===== UV03 panic radial — hold K 400ms → ring fills → STOP ALL → edge flash =====
         renderPanicRadial(ctx, sw, sh, now);
+
+        // ===== PH5 5.8 container preview — hover chest within 8 blocks shows 9 slots DrawContext tooltip =====
+        renderContainerPreview(ctx, tr, sw, sh, now);
     }
 
     private void renderEventFeed(DrawContext ctx, TextRenderer tr, int sw, int sh, long now) {
@@ -251,6 +254,34 @@ public class HudOverlay {
             panicArmed = false;
         }
         if (panicArmed && now - panicHoldStart > 600L) panicArmed = false;
+    }
+
+    private void renderContainerPreview(DrawContext ctx, TextRenderer tr, int sw, int sh, long now) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.crosshairTarget == null || mc.crosshairTarget.getType() != net.minecraft.util.hit.HitResult.Type.BLOCK) return;
+        if (mc.player == null || mc.world == null) return;
+        net.minecraft.util.hit.BlockHitResult hit = (net.minecraft.util.hit.BlockHitResult) mc.crosshairTarget;
+        net.minecraft.util.math.BlockPos pos = hit.getBlockPos();
+        if (mc.player.getBlockPos().getManhattanDistance(pos) > 8) return;
+        var be = mc.world.getBlockEntity(pos);
+        if (!(be instanceof net.minecraft.block.entity.LockableContainerBlockEntity chest)) return;
+        // filter: only if not empty
+        boolean hasItems = false; for (int i=0;i<Math.min(9,chest.size());i++) if (!chest.getStack(i).isEmpty()) {hasItems=true;break;}
+        if (!hasItems) return;
+        int cols=3, cell=18, pad=4;
+        int w = cols*cell + pad*2, h = 3*cell + pad*2 + 12;
+        int x = sw/2 - w/2, y = sh/2 + 24;
+        VoidRender.chamferPanel(ctx, x, y, w, h, 5, VoidRender.withAlpha(VoidRender.BG, 235), VoidRender.ACCENT_DIM);
+        ctx.drawTextWithShadow(tr, "CONTAINER " + pos.toShortString(), x+6, y+4, VoidRender.TEXT_3);
+        for (int i=0;i<9;i++) {
+            int cx = x+pad + (i%3)*cell, cy = y+14 + (i/3)*cell;
+            ctx.fill(cx, cy, cx+cell-2, cy+cell-2, VoidRender.withAlpha(VoidRender.SURFACE_2, 200));
+            var stack = i < chest.size() ? chest.getStack(i) : net.minecraft.item.ItemStack.EMPTY;
+            if (!stack.isEmpty()) {
+                ctx.drawItem(stack, cx+1, cy+1);
+            }
+        }
+        VoidRender.brackets(ctx, x-1, y-1, w+2, h+2, 6, VoidRender.ACCENT, 0.9f);
     }
 
     // ==================== MODULES PANEL ====================
