@@ -330,6 +330,7 @@ public final class VoidRender {
     public static void drip(DrawContext ctx, String key, int x, int y, int fallPx, long durMs, int color) {
         float p = VoidMotion.progress("drip:" + key, 0L, durMs);
         if (p <= 0f || p >= 1f) return;
+        if (p > 0f && p < 0.08f) com.voidclient.ui.sound.SoundManager.getInstance().playDrip();
         int dy = Math.round(fallPx * p * p);
         ctx.fill(x, y + dy, x + 2, y + dy + 2, withAlpha(color, (int) (225 * (1f - p))));
     }
@@ -364,6 +365,14 @@ public final class VoidRender {
         if (hv > 0.02f) brackets(ctx, x - 1, y - 1, w + 2, h + 2, 8, ACCENT, hv);
         int tc = enabled ? mix(TEXT_2, TEXT, hv) : TEXT_3;
         ctx.drawCenteredTextWithShadow(tr, label, x + w / 2, y + (h - 8) / 2, tc);
+    }
+
+    /** T07 — disabled toggle: gray, desaturated, no spring. */
+    public static float toggleDisabled(String id, DrawContext ctx, int x, int y) {
+        int w = 36, hgt = 18, knob = 14;
+        chamferFill(ctx, x, y, w, hgt, 4, mix(LINE, TEXT_3, 0.35f));
+        chamferFill(ctx, x + 2, y + 2, knob, hgt - 4, 3, TEXT_3);
+        return 0f;
     }
 
     /**

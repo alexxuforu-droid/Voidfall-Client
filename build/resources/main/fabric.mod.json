@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "voidclient",
-  "version": "4.0.0",
+  "version": "4.0.0-b22",
   "name": "Void Client",
   "description": "Client-side automation mod for Minecraft",
   "authors": [

@@ -407,9 +407,14 @@ public class ModuleListUI extends VoidScreen {
                 30 + cardWidth - 80, y + 12, VoidRender.withAlpha(VoidRender.TEXT_2, a));
         }
 
-        // toggle — self-easing component
-        VoidRender.toggle("ml:" + n, ctx, 30 + cardWidth - 55, y + (cardHeight - 20) / 2,
-            module.isEnabled());
+        // toggle — T07 disabled state when deps unmet
+        boolean disabled = module.hasDependencies() && !module.areDependenciesMet() && !module.isEnabled();
+        if (disabled) {
+            VoidRender.toggleDisabled("ml:" + n, ctx, 30 + cardWidth - 55, y + (cardHeight - 20) / 2);
+        } else {
+            VoidRender.toggle("ml:" + n, ctx, 30 + cardWidth - 55, y + (cardHeight - 20) / 2,
+                module.isEnabled());
+        }
 
         // settings panel — M11 4-step unfold / M12 collapse
         if (step > 0f && module.hasSettings()) {
@@ -498,7 +503,9 @@ public class ModuleListUI extends VoidScreen {
         int sy = y + 18;
         for (ModuleSetting setting : module.getSettings()) {
             if (sy + 16 > cut) break;                          // reveal cut-off
-            ctx.drawTextWithShadow(tr, Text.of("\u00a7f" + setting.getLabel()), x + 8, sy + 2, VoidRender.TEXT);
+            // T05 — label shifts +1px right when toggle is ON
+            int labelShift = (setting.getType() == ModuleSetting.Type.TOGGLE && setting.getToggle()) ? 1 : 0;
+            ctx.drawTextWithShadow(tr, Text.of("\u00a7f" + setting.getLabel()), x + 8 + labelShift, sy + 2, VoidRender.TEXT);
 
             int controlX = x + w - 120;
             int controlW = 110;
@@ -624,10 +631,14 @@ public class ModuleListUI extends VoidScreen {
                     return true;
                 }
 
-                // toggle area or anywhere on card = toggle
+                // toggle area or anywhere on card = toggle — T07: block when deps unmet
                 int toggleX = 30 + cardWidth - 55;
                 if ((mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= cardY && mouseY <= cardY + cardHeight)
                     || (mouseX >= 30 && mouseX <= 30 + cardWidth && mouseY >= cardY && mouseY <= cardY + cardHeight)) {
+                    if (module.hasDependencies() && !module.areDependenciesMet() && !module.isEnabled()) {
+                        com.voidclient.notification.NotificationManager.getInstance().warning(module.getFailedDependencyDesc());
+                        return true;
+                    }
                     SoundManager.getInstance().playClick();
                     module.toggle();
                     if (module.isEnabled()) {

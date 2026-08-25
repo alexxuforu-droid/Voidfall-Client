@@ -7,7 +7,9 @@
   "client": [
     "ClientPlayerEntityMixin",
     "MinecraftClientMixin",
-    "InGameHudMixin"
+    "InGameHudMixin",
+    "WorldRendererMixin",
+    "ClientWorldAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

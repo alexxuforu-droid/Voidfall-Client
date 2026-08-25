@@ -3,6 +3,7 @@
   "key.voidclient.quickstart": "Quick Start/Stop",
   "key.voidclient.emergencystop": "Emergency Stop",
   "key.voidclient.pause": "Pause/Resume All",
+  "key.voidclient.palette": "Open Command Palette",
   "key.voidclient.togglehud": "Toggle HUD",
   "category.voidclient": "Void Client"
 }

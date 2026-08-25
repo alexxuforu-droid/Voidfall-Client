@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "skills": {
+    "architecture-review": {
+      "source": "shcherbi/open-code-ai-java",
+      "sourceType": "github",
+      "skillPath": ".opencode/skill/architecture-review/SKILL.md",
+      "computedHash": "d090ea88349122cc4955b47d5905e63a4a9bee03660bb66984a1012f46fe1f43"
+    },
+    "concurrency-review": {
+      "source": "shcherbi/open-code-ai-java",
+      "sourceType": "github",
+      "skillPath": ".opencode/skill/concurrency-review/SKILL.md",
+      "computedHash": "80f2c0675ef197625809249aa4a70be8b70633971ee8091e39dc38e9fa75cdee"
+    },
+    "design-patterns": {
+      "source": "shcherbi/open-code-ai-java",
+      "sourceType": "github",
+      "skillPath": ".opencode/skill/design-patterns/SKILL.md",
+      "computedHash": "e522d313bd8b0dc5f45226bb73a949c54ee1e5ba716af9ab8d24aa70e3288df6"
+    },
+    "frontend-design": {
+      "source": "titonio/opencode-jb",
+      "sourceType": "github",
+      "skillPath": ".opencode/skill/frontend-design/SKILL.md",
+      "computedHash": "516bd2154eb843a8240e43d5b285229129853114ad7075a5e141e1c08e408c84"
+    },
+    "java-code-review": {
+      "source": "shcherbi/open-code-ai-java",
+      "sourceType": "github",
+      "skillPath": ".opencode/skill/java-code-review/SKILL.md",
+      "computedHash": "efc6d23428edbf3f3c8435475bd7a38c8acc72170e1c61fcd5d80c4c0585282e"
+    },
+    "maven-dependency-audit": {
+      "source": "shcherbi/open-code-ai-java",
+      "sourceType": "github",
+      "skillPath": ".opencode/skill/maven-dependency-audit/SKILL.md",
+      "computedHash": "c58d95a9a9256970e23827f8d9b7564062f57105c113c9fbd07aa497891c6002"
+    },
+    "minecraft-ci-release": {
+      "source": "jahrome907/minecraft-agent-skills",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/minecraft-ci-release/SKILL.md",
+      "computedHash": "71590b3d521c798ba706e38a34f8d2e6c0dd2ad5000c7d625a08364a16731ac5"
+    },
+    "minecraft-imagegen": {
+      "source": "jahrome907/minecraft-agent-skills",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/minecraft-imagegen/SKILL.md",
+      "computedHash": "20e76095cb592054dc612db25ee8b25f85664549498bef11f80cbbedc05b3d87"
+    },
+    "minecraft-modding": {
+      "source": "jahrome907/minecraft-agent-skills",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/minecraft-modding/SKILL.md",
+      "computedHash": "82610c2b52302b251cd9b5931421065c43fbf84c8ff8a0d1090ac7a109da35c4"
+    },
+    "minecraft-multiloader": {
+      "source": "jahrome907/minecraft-agent-skills",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/minecraft-multiloader/SKILL.md",
+      "computedHash": "8b90a3661eb8f1f7b80f06d2bb38046ec0633cb22002d25de690e84e3f552c71"
+    },
+    "minecraft-resource-pack": {
+      "source": "jahrome907/minecraft-agent-skills",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/minecraft-resource-pack/SKILL.md",
+      "computedHash": "787680154820a9bef12f4942244b64e043a6cc5cfe85bf0a6dc3b164fb0838b2"
+    },
+    "minecraft-testing": {
+      "source": "jahrome907/minecraft-agent-skills",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/minecraft-testing/SKILL.md",
+      "computedHash": "c4f5ddc59b6b6d730d8723304b4410964a5a8421cdec477928f4e936f1785643"
+    },
+    "minecraft-world-generation": {
+      "source": "jahrome907/minecraft-agent-skills",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/minecraft-world-generation/SKILL.md",
+      "computedHash": "e6c16ba4d3d012ceda9b5a49e609206e1cf22d08edd5c7e98ec1d03bc2fdefc9"
+    },
+    "performance-smell-detection": {
+      "source": "shcherbi/open-code-ai-java",
+      "sourceType": "github",
+      "skillPath": ".opencode/skill/performance-smell-detection/SKILL.md",
+      "computedHash": "87c60833715e4f0e24b1b8ae17ffa3227167db754ff6666438e9f68d90268f61"
+    },
+    "saas-ui-ux-designer-with-flex": {
+      "source": "dhananjaym182/ai-ui-design-skills",
+      "sourceType": "github",
+      "skillPath": "skills/saas-ui-ux-designer-with-flex/SKILL.md",
+      "computedHash": "a2708ff143dee9de6de020bfc8ad1419b5f44783a5378137d057d9b128f2632f"
+    },
+    "security-audit": {
+      "source": "shcherbi/open-code-ai-java",
+      "sourceType": "github",
+      "skillPath": ".opencode/skill/security-audit/SKILL.md",
+      "computedHash": "9e6d68af8e7f9b1cb275f71dc515313432d3a2088b1caeca891058d7c44b59d7"
+    },
+    "solid-principles": {
+      "source": "shcherbi/open-code-ai-java",
+      "sourceType": "github",
+      "skillPath": ".opencode/skill/solid-principles/SKILL.md",
+      "computedHash": "f4ca9b5279722e1c321b8f1dd27db87733134f849bd021d1162044425627bf81"
+    },
+    "test-quality": {
+      "source": "shcherbi/open-code-ai-java",
+      "sourceType": "github",
+      "skillPath": ".opencode/skill/test-quality/SKILL.md",
+      "computedHash": "dfa0902ba9a06f3ca93a3bbbc01eeb40f1271f327c7c5fc755f93bb3aa17fb8d"
+    },
+    "ui-ux-pro-max": {
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "computedHash": "d1de8ff8d228cd4204bf06eb959ef4317d5b927908d9f42765971e33e80c8a7e"
+    }
+  }
+}

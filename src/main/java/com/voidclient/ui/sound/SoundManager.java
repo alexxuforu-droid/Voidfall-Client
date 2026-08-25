@@ -74,6 +74,21 @@ public class SoundManager {
         if (!enabled) return;
         playEvent(SoundEvents.BLOCK_ENDER_CHEST_CLOSE, 0.3f, 0.8f);
     }
+
+    public void playDrip() {
+        if (!enabled) return;
+        playEvent(SoundEvents.BLOCK_POINTED_DRIPSTONE_DRIP_WATER_INTO_CAULDRON, 0.25f, 1.4f);
+    }
+
+    public void playModalLand() {
+        if (!enabled) return;
+        playHolder(SoundEvents.BLOCK_NOTE_BLOCK_BASEDRUM, 0.35f, 0.7f);
+    }
+
+    public void playPaletteOpen() {
+        if (!enabled) return;
+        playEvent(SoundEvents.BLOCK_BEACON_ACTIVATE, 0.3f, 1.6f);
+    }
     
     // For Holder.Reference fields
     @SuppressWarnings("unchecked")
