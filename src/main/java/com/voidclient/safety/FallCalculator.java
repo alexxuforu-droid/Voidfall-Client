@@ -109,6 +109,7 @@ public final class FallCalculator {
      */
     public static boolean isFallSafe(BlockPos pos) {
         MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null) return false;
         World world = client.world;
         if (world == null || client.player == null) return false;
 
@@ -126,6 +127,7 @@ public final class FallCalculator {
      */
     public static boolean leadsToVoid(BlockPos pos) {
         MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null) return false;
         World world = client.world;
         if (world == null) return false;
 
