@@ -28,7 +28,7 @@ public final class PacketDisabler {
 
     private PacketDisabler() {}
 
-    public void setEnabled(boolean e) { enabled = e; if (!e) flush(); }
+    public void setEnabled(boolean e) { enabled = e; if (!e) try { flush(); } catch (Exception ignored) {} }
     public boolean isEnabled() { return enabled; }
     public long suppressed() { return packetsSuppressed; }
     public long flushed() { return packetsFlushed; }
@@ -81,8 +81,9 @@ public final class PacketDisabler {
     }
 
     public void flush() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.getNetworkHandler() == null) { keepAliveQueue.clear(); moveQueue.clear(); return; }
+        MinecraftClient mc = null;
+        try { mc = MinecraftClient.getInstance(); } catch (Exception ignored) {}
+        if (mc == null || mc.getNetworkHandler() == null) { keepAliveQueue.clear(); moveQueue.clear(); return; }
         while (!keepAliveQueue.isEmpty()) {
             var pkt = keepAliveQueue.poll();
             try { mc.getNetworkHandler().sendPacket(pkt); packetsFlushed++; } catch (Exception ignored) {}
@@ -91,8 +92,9 @@ public final class PacketDisabler {
     }
 
     private void flushMoves() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.getNetworkHandler() == null) { moveQueue.clear(); return; }
+        MinecraftClient mc = null;
+        try { mc = MinecraftClient.getInstance(); } catch (Exception ignored) {}
+        if (mc == null || mc.getNetworkHandler() == null) { moveQueue.clear(); return; }
         while (!moveQueue.isEmpty()) {
             var pkt = moveQueue.poll();
             try { mc.getNetworkHandler().sendPacket(pkt); packetsFlushed++; } catch (Exception ignored) {}
@@ -106,7 +108,12 @@ public final class PacketDisabler {
         if (!keepAliveQueue.isEmpty() && now - lastKeepAlive > 120) {
             var pkt = keepAliveQueue.poll();
             if (pkt != null) {
-                try { MinecraftClient.getInstance().getNetworkHandler().sendPacket(pkt); packetsFlushed++; } catch (Exception ignored) {}
+                try {
+                    MinecraftClient mc = MinecraftClient.getInstance();
+                    if (mc != null && mc.getNetworkHandler() != null) mc.getNetworkHandler().sendPacket(pkt);
+                    else keepAliveQueue.clear();
+                    packetsFlushed++;
+                } catch (Exception ignored) {}
                 lastKeepAlive = now;
             }
         }

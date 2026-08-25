@@ -60,7 +60,7 @@
 | E5 | Protocol & Handshake Spoofer (brand/signature) | DONE b42 — vanilla brand spoof, block fabric/voidclient channels, zero overhead handshake | bypass/ProtocolSpoofer.java | brand vanilla |
 
 ## Global
-- **Build:** b42 (4.0.0-b42.jar, 77/77, VALIDATION-PASS, contrast PASS, black-lock PASS; Phase 2 5/5 engines shipped) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512 + gate_clips 6/6
-- **QA:** 77/77, VALIDATION-PASS; contrast_audit.py PASS; black-lock PASS; RenderBudget HUD 1.5ms/BACKDROP 0.8ms instrumented (needs game run for live ms, L12 harness proven)
-- **Git:** 17 commits, **Phase 1 100%** (P0-P8 DONE) + **Phase 2 100%** (E1-E5 DONE b42)
-- **Next:** Polish + GameTest expansion + Xvfb Spark live measurement (needs game/Xvfb run), Mineflayer L4, screenshot L5 full gate
+- **Build:** b43 (4.0.0-b43.jar, 77/77, VALIDATION-PASS, contrast PASS, black-lock PASS; Phase 2 5/5 engines shipped + L2 25/25 unit tests PASS) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512 + gate_clips 6/6
+- **QA:** 77/77, VALIDATION-PASS; contrast_audit.py PASS; black-lock PASS; RenderBudget HUD 1.5ms/BACKDROP 0.8ms instrumented + null-safe PacketDisabler/TickPerfectMotion (needs game run for live Spark ms, L12 harness proven)
+- **Git:** 18 commits, **Phase 1 100%** (P0-P8 DONE) + **Phase 2 100%** (E1-E5 DONE b42, hardened b43 with GameTest 25/25 + Xvfb/Mineflayer/L5 scaffolds)
+- **Next:** Live Xvfb Spark p95 measurement (HUD 1.5ms / backdrop 0.8ms / menu 3ms), 10min Mineflayer bypass soak on Paper+Vulcan, 30fps clip capture 6 surfaces + /voidfall fx PLAY ALL — harnesses scaffolded b43 (qa/Xvfb_Spark_Gate.md + qa/Mineflayer_L4_BypassSoak.md + qa/Screenshot_L5_Gate.md + qa/mineflayer_bot.js)

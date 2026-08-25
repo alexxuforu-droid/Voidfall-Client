@@ -30,12 +30,14 @@ public final class TickPerfectMotion {
     public void setEnabled(boolean e) {
         enabled = e;
         if (e) {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            if (mc.player != null) {
-                lastServerPos = mc.player.getPos();
-                lastClientPos = mc.player.getPos();
-                lastSyncMs = System.currentTimeMillis();
-            }
+            try {
+                MinecraftClient mc = MinecraftClient.getInstance();
+                if (mc != null && mc.player != null) {
+                    lastServerPos = mc.player.getPos();
+                    lastClientPos = mc.player.getPos();
+                    lastSyncMs = System.currentTimeMillis();
+                }
+            } catch (Exception ignored) {}
         }
     }
     public boolean isEnabled() { return enabled; }
@@ -43,7 +45,7 @@ public final class TickPerfectMotion {
 
     /** Call every client tick from VoidClientMod. Respects vanilla physics 1:1. */
     public void tick(MinecraftClient mc) {
-        if (!enabled || mc.player == null || mc.world == null) return;
+        if (!enabled || mc == null || mc.player == null || mc.world == null) return;
         ClientPlayerEntity p = mc.player;
         ticks++;
         Vec3d pos = p.getPos();
