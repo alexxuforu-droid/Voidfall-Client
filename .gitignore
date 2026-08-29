@@ -79,3 +79,10 @@ pollinations-ref/
 
 # Versions directory
 versions/
+
+# Dev tooling (agent loops and Python utilities live outside the mod source)
+tools/__pycache__/
+tools/*.pyc
+tools/*.log
+scripts/__pycache__/
+scripts/*.pyc
