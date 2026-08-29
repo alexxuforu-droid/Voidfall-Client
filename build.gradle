@@ -56,18 +56,4 @@ jar {
     }
 }
 
-// Auto-increment build number after successful build
-task incrementBuild {
-    doLast {
-        def propsFile = file("gradle.properties")
-        def props = new Properties()
-        propsFile.withInputStream { props.load(it) }
-        def buildNum = props.getProperty("mod_build").toInteger() + 1
-        props.setProperty("mod_build", buildNum.toString())
-        propsFile.withOutputStream { props.store(it, "Auto-updated by incrementBuild task") }
-        println "Auto-incremented build number to: ${buildNum}"
-        println "Full version: ${project.mod_version}-b${buildNum}"
-    }
-}
 
-tasks.build.finalizedBy(incrementBuild)

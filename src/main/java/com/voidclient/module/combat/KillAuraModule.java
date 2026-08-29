@@ -426,38 +426,6 @@ public class KillAuraModule extends Module {
         return target.getPos().add(0, target.getStandingEyeHeight() * 0.85, 0);
     }
 
-    private void switchToBestWeapon() {
-        var inv = player.getInventory();
-        int bestSlot = -1;
-        double bestDamage = 0;
-        for (int i = 0; i < 9; i++) {
-            var stack = inv.getStack(i);
-            if (stack.isEmpty()) continue;
-            var item = stack.getItem();
-            String name = item.toString().toLowerCase();
-            double dmg = 0;
-            if (name.contains("netherite_sword")) dmg = 8;
-            else if (name.contains("diamond_sword")) dmg = 7;
-            else if (name.contains("iron_sword")) dmg = 6;
-            else if (name.contains("stone_sword")) dmg = 5;
-            else if (name.contains("wooden_sword")) dmg = 4;
-            else if (name.contains("netherite_axe")) dmg = 10;
-            else if (name.contains("diamond_axe")) dmg = 9;
-            else if (name.contains("iron_axe")) dmg = 8;
-            else if (name.contains("stone_axe")) dmg = 7;
-            else if (name.contains("wooden_axe")) dmg = 6;
-            else if (name.contains("trident")) dmg = 8;
-            else if (name.contains("mace")) dmg = 12;
-            if (dmg > bestDamage) {
-                bestDamage = dmg;
-                bestSlot = i;
-            }
-        }
-        if (bestSlot != -1 && bestSlot != player.getInventory().selectedSlot) {
-            player.getInventory().selectedSlot = bestSlot;
-        }
-    }
-
     public int getAttackCooldown() { return attackCooldown; }
     public void setAttackCooldown(int ticks) { this.attackCooldown = ticks; }
     public List<LivingEntity> getTargets() { return new ArrayList<>(targets); }

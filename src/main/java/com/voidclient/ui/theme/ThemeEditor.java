@@ -1,6 +1,6 @@
 package com.voidclient.ui.theme;
 
-import com.voidclient.visual.render.VoidRender;
+import com.voidclient.ui.render.VoidRender;
 import com.voidclient.module.ModuleSetting;
 import com.voidclient.module.ModuleCategory;
 import com.voidclient.config.VoidConfig;
@@ -77,7 +77,6 @@ public class ThemeEditor extends Screen {
             if (hex.length() == 6) {
                 int color = Integer.parseInt(hex, 16);
                 int accentColor = 0xFF000000 | color;
-                VoidRender.setAccentColor(accentColor);
                 VoidConfig config = VoidConfig.getInstance();
                 config.theme.accentColor = accentColor;
                 config.save();

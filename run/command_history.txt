@@ -1,4 +1,0 @@
-/voidfall list
-/voidfall selftest
-/voidfall stop
-/voidfall moduletest 20
