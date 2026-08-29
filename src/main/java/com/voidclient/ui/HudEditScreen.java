@@ -38,7 +38,8 @@ public class HudEditScreen extends VoidScreen {
             boolean hovered = mouseX >= b.x && mouseX <= b.x + b.width && mouseY >= b.y && mouseY <= b.y + b.height;
             boolean active = id.equals(dragging);
             int color = active ? VoidRender.ACCENT : hovered ? VoidRender.ACCENT_DIM : VoidRender.LINE;
-            VoidRender.brackets(context, b.x - 2, b.y - 2, b.width + 4, b.height + 4, 6, color, active ? 1f : hovered ? 0.7f : 0.35f);
+            VoidRender.softFocusRing(context, b.x - 2, b.y - 2, b.width + 4, b.height + 4, 6,
+                color, active ? 1f : hovered ? 0.7f : 0.35f);
             int cx = b.x + b.width / 2, cy = b.y + b.height / 2;
             boolean guideV = Math.abs(cx - this.width / 2) <= GRID / 2;
             boolean guideH = Math.abs(cy - this.height / 2) <= GRID / 2;
@@ -56,7 +57,7 @@ public class HudEditScreen extends VoidScreen {
             int dy = VoidMotion.fallOffsetY("hudedit:savedc", 0L, 250L, 8);
             String msg = "SAVED";
             int w = textRenderer.getWidth(msg) + 10;
-            VoidRender.chamferFill(context, this.width / 2 - w / 2, this.height - 56 + dy, w, 14, 3, VoidRender.withAlpha(VoidRender.SURFACE, (int) (255 * (1f - chip))));
+            VoidRender.softFill(context, this.width / 2 - w / 2, this.height - 56 + dy, w, 14, 7, VoidRender.withAlpha(VoidRender.SURFACE, (int) (255 * (1f - chip))));
             context.drawCenteredTextWithShadow(textRenderer, msg, this.width / 2, this.height - 53 + dy, VoidRender.withAlpha(VoidRender.ACCENT, (int) (255 * (1f - chip))));
         }
         context.drawCenteredTextWithShadow(textRenderer, Text.of("drag panels - 8px snap - ESC to save & exit"), this.width / 2, this.height - 16, VoidRender.TEXT_3);

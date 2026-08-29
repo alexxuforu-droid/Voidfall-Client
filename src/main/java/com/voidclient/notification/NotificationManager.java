@@ -82,11 +82,11 @@ public class NotificationManager {
             int bgColor = VoidRender.withAlpha(VoidRender.SURFACE, (int) (230 * alpha));
             int borderColor = VoidRender.withAlpha(n.type.color, a);
 
-            VoidRender.chamferPanel(context, x, ny, notifWidth, notifHeight, 5, bgColor, borderColor);
-            if (alpha > 0.6f) {
-                VoidRender.brackets(context, x - 1, ny - 1, notifWidth + 2, notifHeight + 2, 7,
-                    n.type.color, VoidMotion.fallIn("toastb:" + n.id, 40L, 200L));
-            }
+        VoidRender.softPanel(context, x, ny, notifWidth, notifHeight, 8, bgColor, borderColor);
+        if (alpha > 0.6f) {
+            VoidRender.softFocusRing(context, x - 1, ny - 1, notifWidth + 2, notifHeight + 2, 9,
+                n.type.color, VoidMotion.fallIn("toastb:" + n.id, 40L, 200L));
+        }
 
             context.drawTextWithShadow(mc.textRenderer,
                 Text.of(n.type.icon), x + 10, ny + 10, VoidRender.withAlpha(n.type.color, a));

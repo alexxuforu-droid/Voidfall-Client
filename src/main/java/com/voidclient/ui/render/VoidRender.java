@@ -175,9 +175,192 @@ public final class VoidRender {
         ctx.fill(x + c, y + 1, x + w - c, y + 2, withAlpha(TEXT, 10));
     }
 
+    // ================= SOFT (ROUNDED) GEOMETRY =================
+    // THE VOID IS NOT A KNIFE. Soft primitives replace chamfered ones throughout
+    // the HUD. They are drop-in for the legacy chamfer primitives — same signature,
+    // rounded corners instead of diagonal cuts.
+
     /**
-     * Signature corner brackets. Arms scale with progress p (0..1) — the
-     * hero "draw-in" affordance on focus/open.
+     * Soft-fill rounded rect. All four corners rounded with radius r (px).
+     * Uses a band-fill approach: r horizontal bands, each inset by the circle
+     * equation for that y-offset from the corner center.
+     */
+    public static void softFill(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
+        r = Math.min(r, Math.min(w, h) / 2);
+        if (r <= 0) { ctx.fill(x, y, x + w, y + h, color); return; }
+        // straight middle
+        ctx.fill(x, y + r, x + w, y + h - r, color);
+        // top + bottom bands
+        for (int i = 0; i < r; i++) {
+            int inset = (int) Math.floor(r - Math.sqrt((float)(r * r - (r - 1 - i) * (r - 1 - i))));
+            if (inset < 0) inset = 0;
+            // top
+            ctx.fill(x + inset, y + i,     x + w - inset, y + i + 1, color);
+            // bottom
+            ctx.fill(x + inset, y + h - 1 - i, x + w - inset, y + h - i, color);
+        }
+    }
+
+    /**
+     * Soft panel: hairline border + fill, both rounded. Border is 1px inside the
+     * radius. Optional inner highlight row at y+1 for layered depth.
+     */
+    public static void softPanel(DrawContext ctx, int x, int y, int w, int h, int r,
+                                 int fill, int border) {
+        softFill(ctx, x, y, w, h, r, border);
+        softFill(ctx, x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1), fill);
+        // inner top highlight
+        ctx.fill(x + r, y + 1, x + w - r, y + 2, withAlpha(TEXT, 8));
+    }
+
+    /**
+     * Soft hairline border. Rounded rect outline, no fill.
+     */
+    public static void softBorder(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
+        softFill(ctx, x, y, w, h, r, color);
+    }
+
+    /**
+     * Signature soft focus ring. Replaces sharp `brackets`. Drawn as a 1-px rounded
+     * outline whose alpha pulses with progress p (0..1). Use for hover/focus/open
+     * affordance.
+     */
+    public static void softFocusRing(DrawContext ctx, int x, int y, int w, int h, int r,
+                                     int color, float p) {
+        p = Math.max(0f, Math.min(1f, p));
+        if (p <= 0f) return;
+        int a = (int) (255 * (0.45f + 0.55f * p));
+        int c = withAlpha(color, a);
+        softBorder(ctx, x, y, w, h, r, c);
+    }
+
+    /**
+     * Soft stat bar: rounded-rect track + rounded fill + brighter tip pixel.
+     * Drops the sharp pixel-tip of {@link #statBar}.
+     */
+    public static void softBar(DrawContext ctx, int x, int y, int w, int h,
+                               float ratio, int color) {
+        ratio = Math.max(0f, Math.min(1f, ratio));
+        int r = Math.max(1, h / 2);
+        softFill(ctx, x, y, w, h, r, LINE);
+        int fw = Math.round(w * ratio);
+        if (fw > 0) {
+            softFill(ctx, x, y, fw, h, r, color);
+            // brighter tip
+            ctx.fill(x + fw - 1, y + 1, x + fw, y + h - 1, withAlpha(TEXT, 80));
+        }
+    }
+
+    /**
+     * Soft-toggle: rounded-rect track + rounded knob with WOBBLE spring.
+     * Eased with VoidMotion.spring for interruptible mid-slide.
+     */
+    public static float softToggle(String id, DrawContext ctx, int x, int y, boolean on) {
+        float p = VoidMotion.spring("t:" + id, on ? 1f : 0f, VoidMotion.Preset.WOBBLE);
+        int w = 36, hgt = 18, knob = 14;
+        int track = mix(LINE, withAlpha(ACCENT, 60), p);
+        int edge  = mix(LINE, ACCENT, p);
+        softFill(ctx, x, y, w, hgt, 9, track);
+        if (p > 0.05f) {
+            int ea = (int) (200 * p);
+            ctx.fill(x + 2, y, x + w - 2, y + 1, withAlpha(ACCENT, ea));
+        }
+        int kx = x + 2 + Math.round((w - knob - 4) * p);
+        int kc = mix(TEXT_3, ACCENT, p);
+        // knob trail (2 ghosts) — only when moving
+        float vel = VoidMotion.springVel("t:" + id);
+        if (Math.abs(vel) > 0.02f && !reducedMotion) {
+            for (int gi = 1; gi <= 2; gi++) {
+                float gp = p - vel * 0.06f * gi;
+                if (gp < 0f || gp > 1f) continue;
+                int gx = x + 2 + Math.round((w - knob - 4) * gp);
+                softFill(ctx, gx, y + 2, knob, hgt - 4, 7,
+                    withAlpha(mix(TEXT_3, ACCENT, gp), (int) (90 / gi)));
+            }
+        }
+        softFill(ctx, kx, y + 2, knob, hgt - 4, 7, kc);
+        // under-glow when on
+        if (p > 0.6f) {
+            int ga = (int) (80 * (p - 0.6f) / 0.4f);
+            ctx.fill(kx - 1, y + hgt, kx + knob + 1, y + hgt + 2, withAlpha(ACCENT, ga));
+        }
+        return p;
+    }
+
+    /**
+     * Soft button: rounded fill + border, spring-eased hover, press-shift.
+     * Returns eased hover 0..1.
+     */
+    public static float softButton(String id, DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
+                                   String label, boolean hovered, boolean enabled) {
+        float hv = VoidMotion.spring("b:" + id, enabled && hovered ? 1f : 0f);
+        int r = Math.min(h / 2, 6);
+        int fill = enabled ? mix(SURFACE, SURFACE_2, hv) : SURFACE;
+        int line = enabled ? mix(LINE, ACCENT, hv) : LINE;
+        softPanel(ctx, x, y, w, h, r, fill, line);
+        if (hv > 0.02f) softFocusRing(ctx, x - 1, y - 1, w + 2, h + 2, r + 1, ACCENT, hv * 0.7f);
+        int tc = enabled ? mix(TEXT_2, TEXT, hv) : TEXT_3;
+        ctx.drawCenteredTextWithShadow(tr, label, x + w / 2, y + (h - 8) / 2, tc);
+        return hv;
+    }
+
+    /**
+     * Soft slider: hairline track + rounded fill + soft circular handle.
+     */
+    public static void softSlider(DrawContext ctx, int x, int y, int w, int h,
+                                  float value, int bgColor, int fillColor) {
+        value = Math.max(0f, Math.min(1f, value));
+        int trackY = y + h / 2;
+        hairlineH(ctx, x, trackY, w, LINE);
+        int fw = Math.round(w * value);
+        if (fw > 0) hairlineH(ctx, x, trackY, fw, fillColor);
+        // soft handle (5x10 rounded rect)
+        int kx = x + fw - 5;
+        softFill(ctx, Math.max(x, kx), trackY - 5, 10, 10, 4, TEXT);
+    }
+
+    /**
+     * Soft checkbox: rounded-rect track with rounded inner check.
+     */
+    public static void softCheckbox(DrawContext ctx, int x, int y, boolean checked) {
+        int r = 3;
+        int fillC = checked ? withAlpha(ACCENT, 40) : SURFACE;
+        int borderC = checked ? ACCENT : LINE;
+        softPanel(ctx, x, y, 14, 14, r, fillC, borderC);
+        if (checked) VoidGlyphs.draw(ctx, VoidGlyphs.G.CHECK, x + 3, y + 3, 1, ACCENT);
+    }
+
+    /**
+     * Soft chip tag: rounded-rect backdrop + accent top/bottom rule + label.
+     * Replaces {@link #chip}.
+     */
+    public static void softChip(DrawContext ctx, TextRenderer tr, int x, int y, String text, int color) {
+        int tw = tr.getWidth(text);
+        int r = 6;
+        softFill(ctx, x, y, tw + 8, 12, r, withAlpha(color, 32));
+        ctx.fill(x + 2, y, x + tw + 6, y + 1, withAlpha(color, 110));
+        ctx.fill(x + 2, y + 11, x + tw + 6, y + 12, withAlpha(color, 110));
+        ctx.drawTextWithShadow(tr, text, x + 4, y + 2, color);
+    }
+
+    /**
+     * Soft panel — hover-soft. Panel whose border + bg pulse on hover via the
+     * micro-interaction engine. Returns eased hover 0..1.
+     */
+    public static float softPanelHover(String id, DrawContext ctx, int x, int y, int w, int h,
+                                       boolean hovered, boolean accentWhenActive) {
+        float hv = ease("p:" + id, hovered ? 1f : 0f);
+        int fill = mix(SURFACE, SURFACE_2, hv);
+        int line = mix(LINE, ACCENT_DIM, hv);
+        if (accentWhenActive) line = mix(line, ACCENT, 0.55f);
+        softPanel(ctx, x, y, w, h, 6, fill, line);
+        if (hv > 0.02f) softFocusRing(ctx, x - 1, y - 1, w + 2, h + 2, 7, ACCENT, hv * 0.6f);
+        return hv;
+    }
+
+    /**
+     * Signature soft corner brackets. Arms scale with progress p (0..1).
+     * Replaces sharp `brackets` for migration use; softly rounded ends.
      */
     public static void brackets(DrawContext ctx, int x, int y, int w, int h,
                                 int len, int color, float p) {

@@ -219,12 +219,10 @@ public class HudOverlay {
             if (hp > 0f && hp < 1f) {
                 int sx2 = sw / 2 - 91 + slot * 20;
                 int sy3 = sh - 22;
-                // 2-px accent ring, fading
-                int a = (int) (180 * (1f - hp));
-                ctx.fill(sx2, sy3, sx2 + 24, sy3 + 1, VoidRender.withAlpha(VoidRender.ACCENT, a));
-                ctx.fill(sx2, sy3 + 23, sx2 + 24, sy3 + 24, VoidRender.withAlpha(VoidRender.ACCENT, a));
-                ctx.fill(sx2, sy3, sx2 + 1, sy3 + 24, VoidRender.withAlpha(VoidRender.ACCENT, a));
-                ctx.fill(sx2 + 23, sy3, sx2 + 24, sy3 + 24, VoidRender.withAlpha(VoidRender.ACCENT, a));
+                // Soft rounded accent ring, fading
+                int a = (int) (200 * (1f - hp));
+                int col = VoidRender.withAlpha(VoidRender.ACCENT, a);
+                VoidRender.softFill(ctx, sx2 - 1, sy3 - 1, 26, 26, 6, col);
             }
         }
     }
@@ -238,9 +236,9 @@ public class HudOverlay {
             int W = 158, H = 20;
             // Soft, very low-contrast idle bar — just a hint that the HUD is alive
             int a = (int) (140 * VoidMotion.fallIn("hud:open"));
-            VoidRender.chamferFill(ctx, x, y, W, H, 4, VoidRender.withAlpha(VoidRender.SURFACE, a));
-            ctx.drawTextWithShadow(tr, "VOIDFALL", x + 8, y + 6, VoidRender.withAlpha(VoidRender.TEXT_3, a));
-            ctx.drawTextWithShadow(tr, "V \u00b7 open", x + W - 38, y + 6, VoidRender.withAlpha(VoidRender.TEXT_3, a));
+            VoidRender.softFill(ctx, x, y, W, H, 10, VoidRender.withAlpha(VoidRender.SURFACE, a));
+            ctx.drawTextWithShadow(tr, "VOIDFALL", x + 12, y + 6, VoidRender.withAlpha(VoidRender.TEXT_3, a));
+            ctx.drawTextWithShadow(tr, "V \u00b7 open", x + W - 42, y + 6, VoidRender.withAlpha(VoidRender.TEXT_3, a));
             return;
         }
 
@@ -250,7 +248,7 @@ public class HudOverlay {
         // Panel materializes softly
         float open = VoidMotion.fallIn("hud:open", 0L, 220L);
         int panelA = (int) (235 * open);
-        VoidRender.chamferPanel(ctx, x, y, W, H, 5,
+        VoidRender.softPanel(ctx, x, y, W, H, 8,
             VoidRender.withAlpha(VoidRender.SURFACE, panelA),
             VoidRender.mix(VoidRender.LINE, VoidRender.ACCENT, 0.30f));
 
@@ -274,7 +272,8 @@ public class HudOverlay {
 
             boolean paused = m.paused();
             int rowColor = paused ? VoidRender.WARN : VoidRender.OK;
-            ctx.fill(x + 8, ry + 5, x + 12, ry + 9, VoidRender.withAlpha(rowColor, a));
+            // small rounded status pip
+            VoidRender.softFill(ctx, x + 7, ry + 4, 5, 5, 2, VoidRender.withAlpha(rowColor, a));
             ctx.drawTextWithShadow(tr, m.name(), x + 19, ry + 3,
                 VoidRender.withAlpha(VoidRender.TEXT, a));
 
@@ -303,7 +302,8 @@ public class HudOverlay {
         float breathe = threat
             ? 0.55f + 0.45f * VoidRender.pulse(hz == SafetySystem.HazardLevel.CRITICAL ? 4f : 2f)
             : 1f;
-        ctx.fill(x + 7, fy + 9, x + 11, fy + 13,
+        // rounded status pip
+        VoidRender.softFill(ctx, x + 7, fy + 8, 6, 6, 3,
             VoidRender.withAlpha(sc, Math.min(255, (int) (210 * breathe))));
         String label = threat ? hz.name() : "SECURE";
         ctx.drawTextWithShadow(tr, label, x + 18, fy + 6,
@@ -319,21 +319,18 @@ public class HudOverlay {
         // Hover detection via GLFW (cursor position is window-level, not screen)
         MinecraftClient mc = MinecraftClient.getInstance();
         try {
-            long win = mc.getWindow().getHandle();
-            org.lwjgl.glfw.GLFWCursorPosCallback cb = null;
-            // Read current cursor pos via GLFW directly
             double[] mx = new double[1], my = new double[1];
-            org.lwjgl.glfw.GLFW.glfwGetCursorPos(win, mx, my);
+            org.lwjgl.glfw.GLFW.glfwGetCursorPos(mc.getWindow().getHandle(), mx, my);
             double sx = mx[0] * mc.getWindow().getScaledWidth()  / (double) Math.max(1, mc.getWindow().getWidth());
             double sy = my[0] * mc.getWindow().getScaledHeight() / (double) Math.max(1, mc.getWindow().getHeight());
             stopHover = sx >= x && sx < x + W && sy >= y && sy < y + H;
         } catch (Exception ignored) {}
-        // Soft hover ease
+        // Soft hover spring + press-shift
         float hv = VoidMotion.spring("hud:stop", stopHover ? 1f : 0f);
-        int fillA = (int) (180 + 60 * hv);
+        int fillA = (int) (200 + 55 * hv);
         int borderC = VoidRender.mix(VoidRender.LINE, VoidRender.WARN, 0.45f + 0.45f * hv);
-        VoidRender.chamferFill(ctx, x, y, W, H, 4, VoidRender.withAlpha(VoidRender.SURFACE_2, fillA));
-        VoidRender.chamferPanel(ctx, x, y, W, H, 4, 0x00000000, borderC);
+        VoidRender.softPanel(ctx, x, y, W, H, 8,
+            VoidRender.withAlpha(VoidRender.SURFACE_2, fillA), borderC);
         int labelA = (int) (200 + 55 * hv);
         int lblW = tr.getWidth("STOP ALL");
         ctx.drawTextWithShadow(tr, "STOP ALL", x + (W - lblW) / 2, y + 4,
@@ -347,7 +344,7 @@ public class HudOverlay {
         int W = 114, H = 80; // 4 stat rows only — no FPS/TPS/ping/coords/biome wall
         int barW = W - 14;
 
-        VoidRender.chamferPanel(ctx, x, y, W, H, 5,
+        VoidRender.softPanel(ctx, x, y, W, H, 8,
             VoidRender.withAlpha(VoidRender.SURFACE, 235), VoidRender.LINE);
 
         // HP
@@ -363,7 +360,7 @@ public class HudOverlay {
             hpLine = String.format("%.0f/%.0f", hp, maxHp);
         }
         ctx.drawTextWithShadow(tr, hpLine, x + 7, y + 4 + hpBlock, VoidRender.TEXT);
-        VoidRender.statBar(ctx, x + 7, y + 14 + hpBlock, barW, 4, hpR, hColor);
+        VoidRender.softBar(ctx, x + 7, y + 14 + hpBlock, barW, 4, hpR, hColor);
 
         // Hunger
         int food = mc.player.getHungerManager().getFoodLevel();
@@ -375,7 +372,7 @@ public class HudOverlay {
             fdLine = food + "/20";
         }
         ctx.drawTextWithShadow(tr, fdLine, x + 7, y + 24 + fBlock, VoidRender.TEXT);
-        VoidRender.statBar(ctx, x + 7, y + 34 + fBlock, barW, 4, fdR, fColor);
+        VoidRender.softBar(ctx, x + 7, y + 34 + fBlock, barW, 4, fdR, fColor);
 
         // XP + armor pips
         int xpBlock = (int) (4 * VoidMotion.fallIn("hud:s:xp", 140L, 160L));
@@ -387,7 +384,7 @@ public class HudOverlay {
         int pips = Math.min(4, Math.round(armor / 5f));
         for (int i = 0; i < 4; i++) {
             boolean lit = i < pips;
-            ctx.fill(px + i * 10, y + 51 + xpBlock, px + i * 10 + 6, y + 52 + xpBlock,
+            VoidRender.softFill(ctx, px + i * 10, y + 50 + xpBlock, 6, 4, 2,
                 lit ? VoidRender.ACCENT : VoidRender.LINE);
         }
         if (armor > 0) {
@@ -413,8 +410,8 @@ public class HudOverlay {
         int lineW = tr.getWidth(sessLine) + 18;
         int sOff = (int) (4 * VoidMotion.fallIn("hud:s:sess", 140L, 160L));
 
-        int sessA = (int) (200 * VoidMotion.fallIn("hud:open"));
-        VoidRender.chamferFill(ctx, x, y + sOff, lineW, 18, 4, VoidRender.withAlpha(VoidRender.BG, sessA));
+        int sessA = (int) (210 * VoidMotion.fallIn("hud:open"));
+        VoidRender.softFill(ctx, x, y + sOff, lineW, 18, 9, VoidRender.withAlpha(VoidRender.BG, sessA));
         VoidRender.hairlineH(ctx, x + 3, y + sOff, lineW - 6, VoidRender.LINE);
         ctx.drawTextWithShadow(tr, sessLine, x + 9, y + 5 + sOff, VoidRender.TEXT_2);
     }
