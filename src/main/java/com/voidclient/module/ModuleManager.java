@@ -3,7 +3,11 @@ package com.voidclient.module;
 import com.voidclient.VoidClientMod;
 import com.voidclient.module.combat.*;
 import com.voidclient.module.mining.*;
-import com.voidclient.module.movement.*;
+import com.voidclient.module.movement.FlyModule;
+import com.voidclient.module.movement.NoSlowModule;
+import com.voidclient.module.movement.PhaseModule;
+import com.voidclient.module.movement.ScaffoldModule;
+import com.voidclient.module.movement.TimerModule;
 import com.voidclient.module.travel.*;
 import com.voidclient.module.utility.*;
 import com.voidclient.module.storage.*;
@@ -37,7 +41,7 @@ public class ModuleManager {
     }
 
     private void registerModules() {
-        // Combat (8)
+        // Combat (9)
         register(new KillAuraModule());
         register(new AutoCrystalModule());
         register(new VelocityModule());
@@ -46,6 +50,7 @@ public class ModuleManager {
         register(new HitBoxModule());
         register(new CriticalHitsModule());
         register(new NoKnockbackModule());
+        register(new AutoBlockModule());
 
         // Mining (5)
         register(new AutoMinerModule());

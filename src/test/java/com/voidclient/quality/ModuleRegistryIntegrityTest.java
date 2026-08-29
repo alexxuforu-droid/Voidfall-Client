@@ -38,10 +38,10 @@ public class ModuleRegistryIntegrityTest {
     }
 
     @Test
-    void moduleCountIs27() throws Exception {
+    void moduleCountIs28() throws Exception {
         List<String> regs = registeredClassNames();
         int count = regs.size();
-        assertEquals(27, count, "Expected exactly 27 modules, got " + count + " — " + regs);
+        assertEquals(28, count, "Expected exactly 28 modules, got " + count + " — " + regs);
     }
 
     @Test
@@ -96,12 +96,12 @@ public class ModuleRegistryIntegrityTest {
         assertTrue(src.contains("// Safety"));
         assertTrue(src.contains("// Visual"));
         
-        // Combat block should have 8 registers
+        // Combat block should have 9 registers
         int combatStart = src.indexOf("// Combat");
         int miningStart = src.indexOf("// Mining");
         String combatBlock = src.substring(combatStart, miningStart);
         long c = Pattern.compile("register\\(new").matcher(combatBlock).results().count();
-        assertEquals(8, c, "COMBAT block expected 8 registers, got " + c);
+        assertEquals(9, c, "COMBAT block expected 9 registers, got " + c);
 
         // Mining block should have 5 registers
         int miningBlockStart = src.indexOf("// Mining");

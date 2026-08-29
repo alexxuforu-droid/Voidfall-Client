@@ -59,17 +59,6 @@ public class AutoCrystalModule extends Module {
         addSetting(ModuleSetting.number("maxSelfDamagePct", "Max Self Damage %", "Max self damage as % of health", 10, 100, 50));
     }
 
-    private int placeCooldown = 0;
-    private int breakCooldown = 0;
-    private int predictCooldown = 0;
-    private int placeDelay = 0;
-    private int breakDelay = 0;
-    private LivingEntity lastTarget = null;
-
-    public AutoCrystalModule() {
-        super("Auto Crystal", "Ultimate crystal PvP - prediction, faceplace, anti-totem, anti-suicide, anti-friend, multi-place, silent rotation", ModuleCategory.COMBAT);
-    }
-
     @Override
     public void onEnable() { 
         VoidClientMod.LOGGER.info("Auto Crystal (Ultimate) enabled"); 
@@ -340,15 +329,8 @@ public class AutoCrystalModule extends Module {
     }
 
     private boolean hasCrystal() {
-        for (int i = 0; i < player.getInventory().size(); i++) 
+        for (int i = 0; i < player.getInventory().size(); i++)
             if (player.getInventory().getStack(i).isOf(Items.END_CRYSTAL)) return true;
         return false;
-    }
-
-    private boolean isFriend(LivingEntity entity) {
-        if (!(entity instanceof net.minecraft.entity.player.PlayerEntity)) return false;
-        var team = ((net.minecraft.entity.player.PlayerEntity) entity).getScoreboardTeam();
-        var myTeam = player.getScoreboardTeam();
-        return team != null && team.equals(myTeam);
     }
 }
