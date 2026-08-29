@@ -44,13 +44,13 @@ public final class VoidWidgets {
         int kxInt = x + Math.round(kx) - 4;
         // SV03-style active state: knob grows while dragging
         int ksz = active ? 10 : 8;
-        VoidRender.chamferFill(ctx, kxInt - (ksz - 8) / 2, y + 1 - (ksz - 8) / 2, ksz, ksz, 2,
+        VoidRender.softFill(ctx, kxInt - (ksz - 8) / 2, y + 1 - (ksz - 8) / 2, ksz, ksz, 4,
             active ? VoidRender.ACCENT : VoidRender.TEXT);
         // value bubble
         if (active) {
             int bw = tr.getWidth(displayValue) + 8;
             int bx = Math.max(x, Math.min(x + w - bw, kxInt - bw / 2));
-            VoidRender.chamferFill(ctx, bx, y - 12, bw, 11, 3,
+            VoidRender.softFill(ctx, bx, y - 12, bw, 11, 5,
                 VoidRender.withAlpha(VoidRender.BG, 240));
             ctx.drawTextWithShadow(tr, displayValue, bx + 4, y - 10, VoidRender.ACCENT);
         }
@@ -66,7 +66,7 @@ public final class VoidWidgets {
     public static int dropdown(String id, DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
                                String[] options, int selected, boolean open, int mouseX, int mouseY) {
         // control
-        VoidRender.chamferPanel(ctx, x, y, w, h, 3, VoidRender.SURFACE, open ? VoidRender.ACCENT_DIM : VoidRender.LINE);
+        VoidRender.softPanel(ctx, x, y, w, h, 6, VoidRender.SURFACE, open ? VoidRender.ACCENT_DIM : VoidRender.LINE);
         ctx.drawTextWithShadow(tr, options[Math.max(0, Math.min(selected, options.length - 1))],
             x + 6, y + (h - 8) / 2, VoidRender.TEXT);
         // chevron flips when open
@@ -86,7 +86,7 @@ public final class VoidWidgets {
         float lin = VoidMotion.progress("dd:" + id, 0L, 200L);
         int rowH = 13;
         int ph = Math.round((options.length * rowH + 6) * Math.min(1f, lin));
-        VoidRender.chamferFill(ctx, x, y + h + 1, w, ph, 3, VoidRender.withAlpha(VoidRender.BG, 248));
+        VoidRender.softFill(ctx, x, y + h + 1, w, ph, 5, VoidRender.withAlpha(VoidRender.BG, 248));
         int hovered = -1;
         int oy = y + h + 4;
         for (int i = 0; i < options.length; i++) {
@@ -120,7 +120,7 @@ public final class VoidWidgets {
             VoidRender.withAlpha(0x000000, (int) (185 * f)));
         int dy = Math.round((1f - f) * -24f);
         int alpha = (int) (255 * Math.min(1f, f * 1.4f));
-        VoidRender.chamferPanel(ctx, cx - w / 2, cy - h / 2 + dy, w, h, 5,
+        VoidRender.softPanel(ctx, cx - w / 2, cy - h / 2 + dy, w, h, 10,
             VoidRender.withAlpha(VoidRender.SURFACE, alpha),
             VoidRender.withAlpha(VoidRender.ACCENT_DIM, alpha));
         // KV06 modal focus trap — first control bracket echo + TAB cycle containment (P3.5)

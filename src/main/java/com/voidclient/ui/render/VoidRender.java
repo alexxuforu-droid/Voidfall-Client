@@ -540,7 +540,7 @@ public final class VoidRender {
     // ================= COMPONENTS =================
 
     /**
-     * Panel with hover micro-interactions baked in.
+     * Panel with hover micro-interactions baked in. Soft rounded variant.
      * id must be unique per instance. Returns eased hover 0..1.
      */
     public static float panel(String id, DrawContext ctx, int x, int y, int w, int h,
@@ -549,9 +549,9 @@ public final class VoidRender {
         int fill  = mix(SURFACE, SURFACE_2, hv);
         int line  = mix(LINE, ACCENT_DIM, hv);
         if (accentWhenActive) line = mix(line, ACCENT, 0.55f);
-        chamferPanel(ctx, x, y, w, h, 5, fill, line);
-        // focus/hover brackets draw-in
-        brackets(ctx, x - 1, y - 1, w + 2, h + 2, 8, ACCENT, hovered ? 1f : hv);
+        softPanel(ctx, x, y, w, h, 6, fill, line);
+        // focus/hover soft ring
+        if (hovered || hv > 0.02f) softFocusRing(ctx, x - 1, y - 1, w + 2, h + 2, 7, ACCENT, hovered ? 1f : hv * 0.6f);
         return hv;
     }
 
@@ -563,8 +563,8 @@ public final class VoidRender {
         float hv = ease("b:" + id, enabled && hovered ? 1f : 0f);
         int fill = enabled ? mix(SURFACE, SURFACE_2, hv) : SURFACE;
         int line = enabled ? mix(LINE, ACCENT, hv) : LINE;
-        chamferPanel(ctx, x, y, w, h, 5, fill, line);
-        if (hv > 0.02f) brackets(ctx, x - 1, y - 1, w + 2, h + 2, 8, ACCENT, hv);
+        softPanel(ctx, x, y, w, h, 8, fill, line);
+        if (hv > 0.02f) softFocusRing(ctx, x - 1, y - 1, w + 2, h + 2, 10, ACCENT, hv);
         int tc = enabled ? mix(TEXT_2, TEXT, hv) : TEXT_3;
         ctx.drawCenteredTextWithShadow(tr, label, x + w / 2, y + (h - 8) / 2, tc);
     }
@@ -663,13 +663,13 @@ public final class VoidRender {
 
     /** Legacy. Now renders CHAMFERED — global visual upgrade for unmigrated screens. */
     public static void drawRoundedRect(DrawContext ctx, int x, int y, int w, int h, int radius, int color) {
-        chamferFill(ctx, x, y, w, h, Math.min(radius, 5), color);
+        softFill(ctx, x, y, w, h, Math.min(radius, 5), color);
     }
 
-    /** Legacy. Chamfered border+fill. */
+    /** Soft rounded border+fill. */
     public static void drawRoundedRectWithBorder(DrawContext ctx, int x, int y, int w, int h,
                                                  int radius, int fill, int border) {
-        chamferPanel(ctx, x, y, w, h, Math.min(radius, 5), fill, border);
+        softPanel(ctx, x, y, w, h, Math.min(radius, 5), fill, border);
     }
 
     /** Legacy name. Now: soft outer glow ring via layered translucent borders. */

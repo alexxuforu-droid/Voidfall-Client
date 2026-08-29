@@ -171,7 +171,7 @@ public class VoidUI extends VoidScreen {
         // ===== S02 title bracket draw — starts at 150ms, 350ms draw =====
         float bp = VoidMotion.progress("menu:tbr", 150L, 350L);
         if (bp > 0f) {
-            VoidRender.brackets(ctx, cx - wordW / 2 - 14, ty - 8, wordW + 28, 52, 10,
+            VoidRender.softFocusRing(ctx, cx - wordW / 2 - 14, ty - 8, wordW + 28, 52, 14,
                 VoidRender.ACCENT, bp);
         }
 
@@ -245,7 +245,7 @@ public class VoidUI extends VoidScreen {
                 "\u00a7b/voidfall fx\u00a77 specimen gallery   \u00a7b/voidfall quality\u00a77 quality gates"
             };
             int oy = this.height / 2 - 30;
-            VoidRender.chamferPanel(ctx, cx - 240, oy - 14, 480, 76, 5,
+            VoidRender.softPanel(ctx, cx - 240, oy - 14, 480, 76, 10,
                 VoidRender.withAlpha(VoidRender.BG, 245), VoidRender.ACCENT_DIM);
             for (String l : lines) {
                 ctx.drawCenteredTextWithShadow(tr, l, cx, oy, VoidRender.TEXT_2);
@@ -306,10 +306,10 @@ public class VoidUI extends VoidScreen {
         int lift = Math.round(hv * 2f);
         int fill = VoidRender.mix(VoidRender.SURFACE, VoidRender.SURFACE_2, hv);
         int line = VoidRender.mix(VoidRender.LINE, VoidRender.ACCENT_DIM, hv);
-        VoidRender.chamferPanel(ctx, x, y - lift, PRIMARY_W, PRIMARY_H, 6,
+        VoidRender.softPanel(ctx, x, y - lift, PRIMARY_W, PRIMARY_H, 10,
             VoidRender.withAlpha(fill, 240), VoidRender.withAlpha(line, 245));
         if (focused || hovered) {
-            VoidRender.brackets(ctx, x - 2, y - lift - 2, PRIMARY_W + 4, PRIMARY_H + 4, 8,
+            VoidRender.softFocusRing(ctx, x - 2, y - lift - 2, PRIMARY_W + 4, PRIMARY_H + 4, 12,
                 focused ? VoidRender.ACCENT_HI : VoidRender.ACCENT, focused ? 1f : hv);
         }
         if (hovered) {
@@ -359,10 +359,10 @@ public class VoidUI extends VoidScreen {
             hv = 0f;
         }
 
-        VoidRender.chamferPanel(ctx, x, ry, tw, th, 5,
+        VoidRender.softPanel(ctx, x, ry, tw, th, 8,
             VoidRender.withAlpha(fill, a), VoidRender.withAlpha(line, a));
 
-        // P03/P04 — scanline sweep + bracket flash for 90ms under the press
+        // P03/P04 — scanline sweep + soft ring flash for 90ms under the press
         if (pressed) {
             long age = now - pressedAt;
             float sp2 = Math.min(1f, age / 90f);
@@ -370,16 +370,16 @@ public class VoidUI extends VoidScreen {
             ctx.fill(x + 1, sy2, x + tw - 1, sy2 + 1,
                 VoidRender.withAlpha(VoidRender.ACCENT, (int) (230 * (1f - sp2 * 0.5f))));
             if (age < 60) {
-                VoidRender.brackets(ctx, x - 1, ry - 1, tw + 2, th + 2, 8, VoidRender.ACCENT_HI, 1f);
+                VoidRender.softFocusRing(ctx, x - 1, ry - 1, tw + 2, th + 2, 10, VoidRender.ACCENT_HI, 1f);
             }
         }
         if (hv > 0.02f && lin > 0.5f) {
-            VoidRender.brackets(ctx, x - 1, ry - 1, tw + 2, th + 2, 8,
+            VoidRender.softFocusRing(ctx, x - 1, ry - 1, tw + 2, th + 2, 10,
                 VoidRender.ACCENT, hv);
         }
-        // KV01 — persistent keyboard-focus brackets, 2px offset, always visible
+        // KV01 — persistent keyboard-focus soft ring, 3px offset, always visible
         if (index == uiState.state().focusIndex()) {
-            VoidRender.brackets(ctx, x - 3, ry - 3, tw + 6, th + 6, 8, VoidRender.ACCENT_HI, 1f);
+            VoidRender.softFocusRing(ctx, x - 3, ry - 3, tw + 6, th + 6, 12, VoidRender.ACCENT_HI, 1f);
         }
         // H08 glow halo — soft 2px outer accent ring fades in on hover
         if (hv > 0.05f) {
@@ -424,9 +424,9 @@ public class VoidUI extends VoidScreen {
 
         int fill = VoidRender.mix(VoidRender.BG, VoidRender.SURFACE_2, hv);
         int line = VoidRender.mix(VoidRender.LINE, VoidRender.ACCENT, hv);
-        VoidRender.chamferPanel(ctx, x, ry, pw, ph, 4,
+        VoidRender.softPanel(ctx, x, ry, pw, ph, 7,
             VoidRender.withAlpha(fill, a), VoidRender.withAlpha(line, a));
-        if (hv > 0.02f) VoidRender.brackets(ctx, x - 1, ry - 1, pw + 2, ph + 2, 7, VoidRender.ACCENT, hv);
+        if (hv > 0.02f) VoidRender.softFocusRing(ctx, x - 1, ry - 1, pw + 2, ph + 2, 9, VoidRender.ACCENT, hv);
 
         // P01/P02 press state for presets
         boolean pressed = pressedPreset >= 0 && TAB_ORDER[index] == pressedPreset;

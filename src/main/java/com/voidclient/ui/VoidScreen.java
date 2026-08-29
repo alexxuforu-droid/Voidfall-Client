@@ -61,7 +61,7 @@ public abstract class VoidScreen extends Screen {
             this.width / 2, this.height / 2 - 12, 0xFFFF3B5C);
         ctx.drawCenteredTextWithShadow(tr, "\u00a77logged to latest.log \u00b7 ESC to close",
             this.width / 2, this.height / 2 + 2, 0xFF9A9AA2);
-        VoidRender.brackets(ctx, this.width / 2 - 90, this.height / 2 - 22, 180, 36, 6,
+        VoidRender.softFocusRing(ctx, this.width / 2 - 90, this.height / 2 - 22, 180, 36, 8,
             0xFFFF3B5C, 1f);
     }
 }

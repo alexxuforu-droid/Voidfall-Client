@@ -63,7 +63,7 @@ public class SettingsUI extends VoidScreen {
         int searchY = 32;
         boolean searchHover = mouseX >= searchX && mouseX <= searchX+searchW && mouseY >= searchY && mouseY <= searchY+searchH;
         int searchBg = searchFocused ? VoidRender.withAlpha(VoidRender.COLOR_ACCENT, 40) : (searchHover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE);
-        VoidRender.drawRoundedRectWithBorder(context, searchX, searchY, searchW, searchH, 6, searchBg, searchFocused ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_BORDER);
+        VoidRender.softPanel(context, searchX, searchY, searchW, searchH, 9, searchBg, searchFocused ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_BORDER);
         String searchDisplay = searchQuery.isEmpty() ? "§7Search settings..." : searchQuery + (searchFocused && (System.currentTimeMillis()/500)%2==0 ? "§f_" : "");
         context.drawTextWithShadow(this.textRenderer, searchDisplay, searchX+8, searchY+6, 0xFFFFFFFF);
         // Clear button
@@ -88,7 +88,7 @@ public class SettingsUI extends VoidScreen {
         int contentWidth = this.width - 60;
         int contentX = 30;
         
-        VoidRender.drawRoundedRectWithBorder(context, contentX, contentY, contentWidth, this.height - 140, 8,
+        VoidRender.softPanel(context, contentX, contentY, contentWidth, this.height - 140, 10,
             VoidRender.COLOR_SURFACE, VoidRender.COLOR_BORDER);
         drawSearchHighlights(context, contentX + 15, selectedTab);
         
@@ -116,10 +116,10 @@ public class SettingsUI extends VoidScreen {
                 context.drawTextWithShadow(this.textRenderer, Text.of("§lTheme Colors"), cx, y, VoidRender.COLOR_TEXT);
                 y += 20;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§fPrimary Color"), cx, y, VoidRender.COLOR_TEXT);
-                VoidRender.drawRoundedRect(context, cx + 250, y, 20, 20, 4, VoidRender.COLOR_PRIMARY);
+                VoidRender.softFill(context, cx + 250, y, 20, 20, 4, VoidRender.COLOR_PRIMARY);
                 y += 30;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§fAccent Color"), cx, y, VoidRender.COLOR_TEXT);
-                VoidRender.drawRoundedRect(context, cx + 250, y, 20, 20, 4, VoidRender.COLOR_ACCENT);
+                VoidRender.softFill(context, cx + 250, y, 20, 20, 4, VoidRender.COLOR_ACCENT);
             }
             case 1 -> {
                 context.drawTextWithShadow(this.textRenderer, Text.of("§lKeybinds"), cx, y, VoidRender.COLOR_TEXT);
@@ -127,7 +127,7 @@ public class SettingsUI extends VoidScreen {
                 String[][] keybinds = {{"Open Client", "ESC menu"}, {"Quick Start/Stop", "J"}, {"Emergency Stop", "K"}, {"Pause/Resume", "P"}, {"Toggle HUD", "H"}};
                 for (String[] kb : keybinds) {
                     context.drawTextWithShadow(this.textRenderer, Text.of("§f" + kb[0]), cx, y + 5, VoidRender.COLOR_TEXT);
-                    VoidRender.drawRoundedRectWithBorder(context, cx + 250, y, 40, 20, 4, VoidRender.COLOR_HOVER, VoidRender.COLOR_ACCENT);
+                    VoidRender.softPanel(context, cx + 250, y, 40, 20, 6, VoidRender.COLOR_HOVER, VoidRender.COLOR_ACCENT);
                     context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§f" + kb[1]), cx + 270, y + 5, VoidRender.COLOR_TEXT);
                     y += 30;
                 }
@@ -183,16 +183,12 @@ public class SettingsUI extends VoidScreen {
     
     private void renderBackButton(net.minecraft.client.gui.DrawContext context, int x, int y) {
         boolean hover = savedMouseX >= x && savedMouseX <= x + 60 && savedMouseY >= y && savedMouseY <= y + 25;
-        int bgColor = hover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE;
-        VoidRender.drawRoundedRectWithBorder(context, x, y, 60, 25, 6, bgColor, VoidRender.COLOR_BORDER);
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§c← Back"), x + 30, y + 8, VoidRender.COLOR_TEXT);
+        VoidRender.softButton("settings:back", context, this.textRenderer, x, y, 60, 25, "\u2190 BACK", hover, true);
     }
-    
+
     private void renderResetButton(net.minecraft.client.gui.DrawContext context, int x, int y) {
         boolean hover = savedMouseX >= x && savedMouseX <= x + 80 && savedMouseY >= y && savedMouseY <= y + 25;
-        int bgColor = hover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE;
-        VoidRender.drawRoundedRectWithBorder(context, x, y, 80, 25, 6, bgColor, VoidRender.COLOR_ERROR);
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§cReset"), x + 40, y + 8, VoidRender.COLOR_TEXT);
+        VoidRender.softButton("settings:reset", context, this.textRenderer, x, y, 80, 25, "RESET", hover, true);
     }
     
     @Override

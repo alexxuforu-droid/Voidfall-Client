@@ -288,7 +288,7 @@ public class ModuleListUI extends VoidScreen {
         // ===== search box =====
         int sbw = 240, sbh = 18;
         int sbx = centerX - sbw / 2, sby = 48;
-        VoidRender.chamferPanel(context, sbx, sby, sbw, sbh, 4,
+        VoidRender.softPanel(context, sbx, sby, sbw, sbh, 9,
             VoidRender.SURFACE, search.isEmpty() ? VoidRender.LINE : VoidRender.ACCENT_DIM);
         drawSearchIcon(context, sbx + 7, sby + 5);
         if (search.isEmpty()) {
@@ -455,7 +455,7 @@ public class ModuleListUI extends VoidScreen {
         if (a < 8) return;
         // apply HV01 magnetic + HV05 neighbor parallax
         int mx = Math.round(magX + neighborParallax), my = Math.round(magY);
-        VoidRender.chamferPanel(ctx, 30 + mx, y + my, cardWidth, cardH, 5,
+        VoidRender.softPanel(ctx, 30 + mx, y + my, cardWidth, cardH, 8,
             VoidRender.withAlpha(bg, a),
             VoidRender.withAlpha(border, expanded || enabled ? Math.min(255, a + 40) : a));
         // HV03 bracket orbit — draw order TL→TR→BR→BL rotated by bracketOrbit (anchor: HV03)

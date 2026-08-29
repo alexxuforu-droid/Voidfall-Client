@@ -18,10 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * COMMAND PALETTE — VISUAL_ROADMAP §6 (P4, flagship).
- * Ctrl+K (menus) or the palette keybind (world). Fuzzy subsequence search over
- * modules, screens, presets and commands. Recents first, results cascade,
- * Enter runs, arrows move, ESC sinks. Open-to-interactive <= 420ms.
+ * Command palette — Ctrl+K. Fuzzy subsequence search over modules, screens,
+ * presets. Recents first, results cascade, Enter runs, arrows move, ESC sinks.
  */
 public class PaletteScreen extends VoidScreen {
 
@@ -74,22 +72,13 @@ public class PaletteScreen extends VoidScreen {
         }
     }
 
-    private void chat(String cmd) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player != null) mc.player.networkHandler.sendChatCommand(cmd);
-    }
-
-    // ==================== fuzzy match (§6) ====================
-
     private static int score(String q, String target) {
         String ql = q.toLowerCase(), tl = target.toLowerCase();
         if (tl.equals(ql)) return 200;
         if (tl.startsWith(ql)) return 100 - tl.length() / 4;
         int wordIdx = -1;
         for (String w : tl.split(" ")) {
-            int at = 0;
             if (w.startsWith(ql)) { wordIdx = tl.indexOf(w); break; }
-            at += w.length() + 1;
         }
         if (wordIdx >= 0) return 70 - wordIdx / 2;
         int qi = 0, s = 0, last = -2;
@@ -150,8 +139,6 @@ public class PaletteScreen extends VoidScreen {
         e.action().run();
     }
 
-    // ==================== render ====================
-
     @Override
     protected void renderContent(DrawContext ctx, int mouseX, int mouseY, float delta) {
         TextRenderer tr = this.textRenderer;
@@ -167,9 +154,10 @@ public class PaletteScreen extends VoidScreen {
         boolean caret = (now / 530L) % 2 == 0;
         ctx.drawTextWithShadow(tr, "\u00a7b> " + query + (caret ? "_" : " "), px + 10, py + 8, VoidRender.TEXT);
         VoidRender.hairlineH(ctx, px + 8, py + 22, 360 - 16, VoidRender.LINE);
-        ctx.drawTextWithShadow(tr, "\u00a77" + results.size() + " matches \u00b7 \u2191\u2193 select \u00b7 enter run \u00b7 esc sink",
-            px + 360 - 10 - tr.getWidth(results.size() + " matches \u00b7 \u2191\u2193 select \u00b7 enter run \u00b7 esc sink"),
-            py + 8, VoidRender.TEXT_3);
+
+        String hint = results.size() + " matches \u00b7 \u2191\u2193 select \u00b7 enter run \u00b7 esc sink";
+        ctx.drawTextWithShadow(tr, "\u00a77" + hint,
+            px + 360 - 10 - tr.getWidth(hint), py + 8, VoidRender.TEXT_3);
 
         // results — cascade on query change
         int ry = py + 30;
@@ -180,11 +168,17 @@ public class PaletteScreen extends VoidScreen {
             if (op <= 0f) { ry += 20; continue; }
             boolean sel = i == selected;
             int a = (int) (255 * op);
+
             if (sel) {
-                ctx.fill(px + 6, ry, px + 360 - 6, ry + 18, VoidRender.withAlpha(VoidRender.ACCENT, (int) (36 * op)));
-                ctx.fill(px + 4, ry, px + 6, ry + 18, VoidRender.withAlpha(VoidRender.ACCENT, (int) (255 * op)));
+                // soft selected pill
+                int aBg = (int) (50 * op);
+                int aEdge = (int) (220 * op);
+                VoidRender.softFill(ctx, px + 4, ry - 1, 360 - 8, 20, 6,
+                    VoidRender.withAlpha(VoidRender.ACCENT, aBg));
+                // left accent rule (soft)
+                ctx.fill(px + 4, ry, px + 7, ry + 18, VoidRender.withAlpha(VoidRender.ACCENT, aEdge));
             }
-            // name with match highlight (M07 rules)
+
             String name = e.name();
             int nx = px + 14;
             int at = matchStart.get(i);
@@ -201,24 +195,25 @@ public class PaletteScreen extends VoidScreen {
             } else {
                 ctx.drawTextWithShadow(tr, name, nx, ry + 5, VoidRender.withAlpha(VoidRender.TEXT, a));
             }
-            // kind chip
-            String chip = "[" + e.kind() + "]";
+
+            // kind chip — soft rounded backdrop
+            String chip = e.kind();
+            int cw = tr.getWidth(chip) + 8;
             int cc = switch (e.kind()) {
                 case "MODULE" -> VoidRender.OK;
-                case "GO" -> VoidRender.INFO;
+                case "GO"     -> VoidRender.INFO;
                 case "PRESET" -> VoidRender.ACCENT;
-                default -> VoidRender.TEXT_3;
+                default       -> VoidRender.TEXT_3;
             };
-            ctx.drawTextWithShadow(tr, chip, px + 360 - 10 - tr.getWidth(chip), ry + 5,
-                VoidRender.withAlpha(cc, a));
+            int chipX = px + 360 - 10 - cw;
+            VoidRender.softFill(ctx, chipX, ry + 2, cw, 13, 4, VoidRender.withAlpha(cc, 32));
+            ctx.drawTextWithShadow(tr, chip, chipX + 4, ry + 5, VoidRender.withAlpha(cc, a));
             ry += 20;
         }
         if (results.isEmpty()) {
             ctx.drawCenteredTextWithShadow(tr, "\u00a77no signal", px + 180, py + 36, VoidRender.TEXT_3);
         }
     }
-
-    // ==================== input ====================
 
     @Override
     public boolean charTyped(char chr, int modifiers) {
@@ -244,7 +239,7 @@ public class PaletteScreen extends VoidScreen {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_K && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
-            client.setScreen(null);   // Ctrl+K toggles the palette closed
+            client.setScreen(null);
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
