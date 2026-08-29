@@ -196,17 +196,14 @@ public class VoidUI extends VoidScreen {
         drawPrimaryAction(ctx, tr, now, cx - PRIMARY_W / 2, primaryY, mouseX, mouseY);
 
         // ===== MENU TILES ===== S01 cascade fall-in, staggered, overshoot settle
+        // 4 tiles: modules(1), status(2), settings(3). Index 0 is the primary action above.
         int y1 = startY;
-        int y2 = y1 + th + gapY;
-        drawTile(ctx, tr, now, "modules", startX,                 y1, G.MODULES,  "MODULES",  activeCount() + " active", mouseX, mouseY, 1);
-        drawTile(ctx, tr, now, "build",   startX + tw + gapX,     y1, G.BUILD,    "BUILD",    "wand \u00b7 preview",     mouseX, mouseY, 2);
-        drawTile(ctx, tr, now, "presets", startX + (tw+gapX)*2,   y1, G.PRESETS,  "PRESETS",  "saved configs",           mouseX, mouseY, 3);
-        drawTile(ctx, tr, now, "status",  startX,                 y2, G.STATUS,   "STATUS",   safetyShort(),             mouseX, mouseY, 4);
-        drawTile(ctx, tr, now, "settings",startX + tw + gapX,     y2, G.SETTINGS, "SETTINGS", "configure",               mouseX, mouseY, 5);
-        drawTile(ctx, tr, now, "help",    startX + (tw+gapX)*2,   y2, G.HELP,     "HELP",     "commands",                mouseX, mouseY, 6);
+        drawTile(ctx, tr, now, "modules",  startX,                 y1, G.MODULES,  "MODULES",  activeCount() + " active", mouseX, mouseY, 1);
+        drawTile(ctx, tr, now, "status",   startX + tw + gapX,     y1, G.STATUS,   "STATUS",   safetyShort(),             mouseX, mouseY, 2);
+        drawTile(ctx, tr, now, "settings", startX + (tw+gapX)*2,   y1, G.SETTINGS, "SETTINGS", "configure",               mouseX, mouseY, 3);
 
         // ===== PRESET ROW ===== continues the same cascade
-        int py = y2 + th + gapY + 20;
+        int py = y1 + th + gapY + 20;
         if (VoidMotion.progress("menu:pre", 110L + VoidMotion.staggerDelay(6), 200L) > 0f) {
             VoidRender.sectionHeader(ctx, tr, cx, py - 16, "QUICK");
         }
@@ -495,11 +492,8 @@ public class VoidUI extends VoidScreen {
             SoundManager sm = SoundManager.getInstance();
             switch (uiState.state().focusIndex()) {
                 case 0, 1 -> { sm.playClick(); return nav(new ModulesUI()); }
-                case 2 -> { sm.playClick(); return nav(new BuildUI()); }
-                case 3 -> { sm.playClick(); return nav(new PresetsUI()); }
-                case 4 -> { sm.playClick(); return nav(new StatusUI()); }
-                case 5 -> { sm.playClick(); return nav(new SettingsUI()); }
-                case 6 -> { sm.playClick(); return nav(new HelpUI()); }
+                case 2 -> { sm.playClick(); return nav(new StatusUI()); }
+                case 3 -> { sm.playClick(); return nav(new SettingsUI()); }
             }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
@@ -569,11 +563,8 @@ public class VoidUI extends VoidScreen {
             SoundManager sm = SoundManager.getInstance();
             switch (pressedTile) {
                 case 0, 1 -> { sm.playClick(); pressedTile = -1; return nav(new ModulesUI()); }
-                case 2 -> { sm.playClick(); pressedTile = -1; return nav(new BuildUI()); }
-                case 3 -> { sm.playClick(); pressedTile = -1; return nav(new PresetsUI()); }
-                case 4 -> { sm.playClick(); pressedTile = -1; return nav(new StatusUI()); }
-                case 5 -> { sm.playClick(); pressedTile = -1; return nav(new SettingsUI()); }
-                case 6 -> { sm.playClick(); pressedTile = -1; return nav(new HelpUI()); }
+                case 2 -> { sm.playClick(); pressedTile = -1; return nav(new StatusUI()); }
+                case 3 -> { sm.playClick(); pressedTile = -1; return nav(new SettingsUI()); }
             }
         }
         if (button == 0 && pressedPreset >= 0) {

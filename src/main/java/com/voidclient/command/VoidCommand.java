@@ -88,14 +88,6 @@ public class VoidCommand {
                             })
                         )
                     )
-                    .then(ClientCommandManager.literal("blueprint")
-                        .executes(ctx -> {
-                            MinecraftClient.getInstance().send(() ->
-                                MinecraftClient.getInstance().setScreen(new com.voidclient.ui.BlueprintScreen()));
-                            sendMessage("Blueprint Builder opened - select a blueprint, preview, then build!");
-                            return 1;
-                        })
-                    )
                     .then(ClientCommandManager.literal("preset")
                         .then(ClientCommandManager.argument("name", StringArgumentType.word())
                             .executes(ctx -> {
@@ -223,15 +215,6 @@ public class VoidCommand {
                                 return 1;
                             })
                         )
-                    )
-                    .then(ClientCommandManager.literal("fx")
-                        .executes(ctx -> {
-                            // Specimen Gallery (VISUAL_ROADMAP §4.9) — must open on the render thread
-                            net.minecraft.client.MinecraftClient.getInstance().send(() ->
-                                net.minecraft.client.MinecraftClient.getInstance()
-                                    .setScreen(new com.voidclient.ui.FxGalleryScreen()));
-                            return 1;
-                        })
                     )
                     .then(ClientCommandManager.literal("selftest")
                         .executes(ctx -> {

@@ -60,28 +60,17 @@ public class PaletteScreen extends VoidScreen {
         index.add(new Entry("GO", "Modules", () -> client.setScreen(new ModulesUI())));
         index.add(new Entry("GO", "Settings", () -> client.setScreen(new SettingsUI())));
         index.add(new Entry("GO", "Status", () -> client.setScreen(new StatusUI())));
-        index.add(new Entry("GO", "Presets", () -> client.setScreen(new PresetsUI())));
-        index.add(new Entry("GO", "Help", () -> client.setScreen(new HelpUI())));
-        index.add(new Entry("GO", "Build", () -> client.setScreen(new BuildUI())));
-        index.add(new Entry("GO", "Specimen Gallery", () -> client.setScreen(new FxGalleryScreen())));
         index.add(new Entry("PRESET", "PvP Loadout", () -> apply("pvp")));
         index.add(new Entry("PRESET", "Mining Loadout", () -> apply("mine")));
-        index.add(new Entry("PRESET", "Farm AFK Loadout", () -> apply("farm")));
         index.add(new Entry("PRESET", "Stop All Modules", () -> mm.stopAll()));
-        index.add(new Entry("CMD", "/voidfall wand", () -> chat("voidfall wand")));
-        index.add(new Entry("CMD", "/voidfall quality", () -> chat("voidfall quality")));
-        index.add(new Entry("CMD", "/voidfall fx", () ->
-            client.setScreen(new FxGalleryScreen())));
     }
 
     private void apply(String p) {
         ModuleManager mm = ModuleManager.getInstance();
         switch (p) {
-            case "pvp" -> { mm.enableModule("Auto Totem"); mm.enableModule("Auto Eat");
-                mm.enableModule("Auto Shield"); mm.enableModule("Reach"); }
-            case "mine" -> { mm.enableModule("Auto Miner"); mm.enableModule("Vein Miner");
-                mm.enableModule("Auto Smelt"); mm.enableModule("Deposit"); }
-            case "farm" -> { mm.enableModule("Auto Fish"); mm.enableModule("Auto Eat"); }
+            case "pvp"  -> { mm.enableModule("Auto Totem"); mm.enableModule("Auto Block");
+                             mm.enableModule("Reach"); }
+            case "mine" -> { mm.enableModule("Auto Miner"); mm.enableModule("Vein Miner"); }
         }
     }
 
