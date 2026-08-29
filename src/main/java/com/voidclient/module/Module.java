@@ -175,6 +175,12 @@ public abstract class Module {
         return s != null ? s.getDropdownValue() : "";
     }
     
+    /** Convenience: get a text setting value */
+    public String getString(String id) {
+        ModuleSetting s = getSetting(id);
+        return s != null ? s.getTextValue() : "";
+    }
+    
     // Lifecycle methods
     public abstract void onEnable();
     public abstract void onDisable();

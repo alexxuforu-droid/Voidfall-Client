@@ -10,7 +10,7 @@ import com.google.gson.JsonPrimitive;
  */
 public class ModuleSetting {
 
-    public enum Type { TOGGLE, SLIDER, DROPDOWN, NUMBER }
+    public enum Type { TOGGLE, SLIDER, DROPDOWN, NUMBER, TEXT }
 
     private final String id;
     private final String label;
@@ -34,6 +34,9 @@ public class ModuleSetting {
     // Dropdown
     private String[] dropdownOptions;
     private int dropdownIndex;
+
+    // Text
+    private String textValue;
 
     // --- Factory methods ---
 
@@ -62,11 +65,17 @@ public class ModuleSetting {
         return s;
     }
 
-    public static ModuleSetting dropdown(String id, String label, String description,
-                                          String[] options, int defaultIndex) {
+public static ModuleSetting dropdown(String id, String label, String description,
+                                           String[] options, int defaultIndex) {
         ModuleSetting s = new ModuleSetting(id, label, description, Type.DROPDOWN);
         s.dropdownOptions = options;
         s.dropdownIndex = defaultIndex;
+        return s;
+    }
+
+    public static ModuleSetting text(String id, String label, String description, String defaultValue) {
+        ModuleSetting s = new ModuleSetting(id, label, description, Type.TEXT);
+        s.textValue = defaultValue;
         return s;
     }
 
@@ -112,6 +121,9 @@ public class ModuleSetting {
         return "";
     }
 
+    public String getTextValue() { return textValue; }
+    public void setTextValue(String v) { this.textValue = v; }
+
     // --- Convenience ---
 
     public int getAsInt() {
@@ -120,6 +132,7 @@ public class ModuleSetting {
             case SLIDER -> (int) sliderValue;
             case NUMBER -> numberValue;
             case DROPDOWN -> dropdownIndex;
+            case TEXT -> 0;
         };
     }
 
@@ -129,25 +142,36 @@ public class ModuleSetting {
             case SLIDER -> sliderValue;
             case NUMBER -> numberValue;
             case DROPDOWN -> dropdownIndex;
+            case TEXT -> 0f;
         };
     }
 
-    public boolean getAsBoolean() {
+public boolean getAsBoolean() {
         return switch (type) {
             case TOGGLE -> toggleValue;
             case SLIDER -> sliderValue > 0;
             case NUMBER -> numberValue > 0;
             case DROPDOWN -> dropdownIndex > 0;
+            case TEXT -> textValue != null && !textValue.isEmpty();
         };
     }
 
-    public String getDisplayValue() {
+public String getDisplayValue() {
         return switch (type) {
             case TOGGLE -> toggleValue ? "ON" : "OFF";
             case SLIDER -> String.format("%.1f", sliderValue);
             case NUMBER -> String.valueOf(numberValue);
             case DROPDOWN -> getDropdownValue();
+            case TEXT -> textValue;
         };
+    }
+
+    public String getStringValue() {
+        return textValue;
+    }
+    
+    public void setStringValue(String value) {
+        this.textValue = value;
     }
 
     // --- Increment / Decrement (for UI interaction) ---
@@ -162,6 +186,7 @@ public class ModuleSetting {
                     setDropdownIndex((dropdownIndex + 1) % dropdownOptions.length);
                 }
             }
+            case TEXT -> { }
         }
     }
 
@@ -175,6 +200,7 @@ public class ModuleSetting {
                     setDropdownIndex((dropdownIndex - 1 + dropdownOptions.length) % dropdownOptions.length);
                 }
             }
+            case TEXT -> { }
         }
     }
 
@@ -188,6 +214,7 @@ public class ModuleSetting {
             case SLIDER -> obj.addProperty("value", sliderValue);
             case NUMBER -> obj.addProperty("value", numberValue);
             case DROPDOWN -> obj.addProperty("value", dropdownIndex);
+            case TEXT -> obj.addProperty("value", textValue);
         }
         return obj;
     }
@@ -199,7 +226,15 @@ public class ModuleSetting {
             case TOGGLE -> toggleValue = val.getAsBoolean();
             case SLIDER -> sliderValue = val.getAsFloat();
             case NUMBER -> numberValue = val.getAsInt();
-            case DROPDOWN -> dropdownIndex = val.getAsInt();
+            case DROPDOWN -> {
+                int idx = val.getAsInt();
+                if (dropdownOptions != null && idx >= 0 && idx < dropdownOptions.length) {
+                    dropdownIndex = idx;
+                } else {
+                    dropdownIndex = -1;
+                }
+            }
+            case TEXT -> textValue = val.getAsString();
         }
     }
 }

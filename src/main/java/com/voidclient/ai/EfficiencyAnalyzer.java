@@ -53,25 +53,19 @@ public class EfficiencyAnalyzer {
         // Get module-specific stats — direct getters (handoff B4 fixed: getters now exist on all target modules)
         try {
             switch (module.getName()) {
-                case "Mob Grinder" -> {
-                    var m = (com.voidclient.module.combat.MobGrinderModule) module;
-                    metrics.itemsPerHour = m.getKillCount() * 60.0;
+                case "Kill Aura" -> {
+                    metrics.itemsPerHour = 0; // Combat module, no item metric
                 }
-                case "Auto Brew", "Auto Brewer" -> {
-                    var m = (com.voidclient.module.crafting.AutoBrewerModule) module;
-                    metrics.itemsPerHour = m.getPotionsBrewed() * 60.0;
+                case "Auto Crystal" -> {
+                    var m = (com.voidclient.module.combat.AutoCrystalModule) module;
+                    metrics.itemsPerHour = 0; // No getter available
                 }
-                case "Auto Smelt" -> {
-                    var m = (com.voidclient.module.mining.AutoSmeltModule) module;
-                    metrics.itemsPerHour = m.getItemsSmelted() * 60.0;
-                }
-                case "Vein Miner" -> {
-                    var m = (com.voidclient.module.mining.VeinMinerModule) module;
+                case "Auto Miner" -> {
+                    var m = (com.voidclient.module.mining.AutoMinerModule) module;
                     metrics.itemsPerHour = m.getBlocksMined() * 60.0;
                 }
-                case "TNT Quarry" -> {
-                    var m = (com.voidclient.module.mining.TNTQuarryModule) module;
-                    metrics.itemsPerHour = m.getBlocksMined() * 60.0;
+                case "Auto Tool" -> {
+                    metrics.itemsPerHour = 0; // No specific metric
                 }
                 default -> metrics.itemsPerHour = 0;
             }
@@ -183,4 +177,4 @@ public class EfficiencyAnalyzer {
         }
     }
 
-    }
+}

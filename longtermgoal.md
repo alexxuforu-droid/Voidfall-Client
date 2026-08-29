@@ -2,8 +2,8 @@
 
 > **Status:** Planning Phase — **launcher SCAFFOLDED (Aug 25): `launcher/main.go` (stdlib-only Go, manifest→libraries→assets→KnotClient launch, instance isolation, LLM toggle) + `authlib-wrapper/AuthHelper.java`. Needs Go toolchain + loader/API jars in `launcher/libs/` to build.**
 > **PALETTE CORRECTION (THE BLACK LOCK):** the navy values below (`#0a0a1e`, `#16213e`) are OBSOLETE — superseded by THEME.md v2.1. Launcher + any new surface uses: true black `#000000` bg, `#050507` panels, cyan `#00d4aa` (the only color), neutral grays, `#f2f2f2` text.
-> **Phase 4 (in-game theme overhaul) below is SHIPPED** — see VISUAL_OVERHAUL.md (v1) + VISUAL_ROADMAP.md (successor).
-> **Related:** `roadmap_v2.md` (current mod implementation roadmap)
+> **Phase 4 (in-game theme overhaul) below is SHIPPED** — see `THEME.md` and `STYLE_GUIDE.md`.
+> **Related:** `roadmap_v4.md` (current implementation roadmap)
 > **Target:** Transform from Fabric mod → Distributable standalone client
 
 ---
@@ -181,7 +181,7 @@ Launcher calls: `java -cp authlib.jar:authlib-wrapper.jar AuthHelper <email> <pa
 
 ## NAME CHANGE NOTICE
 
-> This document was created during a project rename from "Void Client" to "Voidfall Client". "Void" refers to the original Fabric mod implementation (see `roadmap_v2.md`), while "Voidfall" refers to the new standalone client conversion project.
+> This document was created during a project rename from "Void Client" to "Voidfall Client". "Void" refers to the original Fabric mod implementation, while "Voidfall" refers to the new standalone client conversion project.
 
 ---
 

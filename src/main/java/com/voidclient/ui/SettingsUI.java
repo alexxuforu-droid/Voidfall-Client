@@ -25,7 +25,7 @@ public class SettingsUI extends VoidScreen {
     private int keyboardFocus = 0; // for arrow nav
     private long lastSearchTime = 0;
     // P3 rollout: VoidWidgets v3 state
-    private final String[] themeOptions = {"Void Dark", "Neon", "Light"};
+    private final String[] themeOptions = {"Deep Void", "High Signal", "Low Glow"};
     private int themeSelected = 0;
     private boolean themeOpen = false;
     private float guiScaleValue = 0.5f;
@@ -47,8 +47,7 @@ public class SettingsUI extends VoidScreen {
         
         VoidRender.updateAnimTime(delta * 0.05f);
         
-        VoidRender.drawGradient(context, 0, 0, this.width, this.height,
-            VoidRender.COLOR_PRIMARY, VoidRender.COLOR_BACKGROUND);
+        VoidRender.voidBackdrop(context, this.width, this.height);
         
         int overlayAlpha = (int) (200 * VoidRender.getCurrent().backgroundOpacity);
         context.fill(0, 0, this.width, this.height, (overlayAlpha << 24));
@@ -58,7 +57,7 @@ public class SettingsUI extends VoidScreen {
         VoidRender.drawCenteredGlowText(context, "SETTINGS", centerX, 20,
             VoidRender.COLOR_ACCENT, VoidRender.glowPulse());
 
-        // Sprint 6: Search bar (filters settings by label/description, highlight yellow)
+        // Sprint 6: Search bar (filters settings by label/description, cyan match highlight)
         int searchW = 200, searchH = 20;
         int searchX = centerX - searchW/2;
         int searchY = 32;
@@ -72,7 +71,7 @@ public class SettingsUI extends VoidScreen {
             context.drawTextWithShadow(this.textRenderer, "§7✕", searchX+searchW-14, searchY+6, 0xFFFFFFFF);
         }
 
-        String[] tabs = {"General", "Controls", "Safety", "Automation"};
+        String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals"};
         int tabWidth = 80;
         int tabSpacing = 5;
         int tabsTotalWidth = tabs.length * tabWidth + (tabs.length - 1) * tabSpacing;
@@ -91,13 +90,14 @@ public class SettingsUI extends VoidScreen {
         
         VoidRender.drawRoundedRectWithBorder(context, contentX, contentY, contentWidth, this.height - 140, 8,
             VoidRender.COLOR_SURFACE, VoidRender.COLOR_BORDER);
+        drawSearchHighlights(context, contentX + 15, selectedTab);
         
         int y = contentY + 15;
         int cx = contentX + 15;
         
         switch (selectedTab) {
             case 0 -> {
-                context.drawTextWithShadow(this.textRenderer, Text.of("§l§5General Settings"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lGeneral Settings"), cx, y, VoidRender.COLOR_TEXT);
                 y += 25;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§fTheme"), cx, y, VoidRender.COLOR_TEXT);
                 // P3 rollout: Dropdown v3 (gravity fall, cascade 25ms, accent left-bar)
@@ -108,12 +108,12 @@ public class SettingsUI extends VoidScreen {
                 VoidWidgets.slider("settings:scale", context, this.textRenderer, cx, y + 15, 200, guiScaleValue, 0f, 1f, 0.1f, String.format("%.0f%%", guiScaleValue * 100), guiScaleActive);
                 y += 50;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§fShow Notifications"), cx, y, VoidRender.COLOR_TEXT);
-                VoidRender.drawToggle(context, cx + 250, y + 5, true, 1);
+                VoidRender.toggle("settings:notifications", context, cx + 250, y + 5, config.showNotifications);
                 y += 30;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§fShow HUD"), cx, y, VoidRender.COLOR_TEXT);
-                VoidRender.drawToggle(context, cx + 250, y + 5, true, 1);
+                VoidRender.toggle("settings:hud", context, cx + 250, y + 5, config.showHud);
                 y += 40;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§l§5Theme Colors"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lTheme Colors"), cx, y, VoidRender.COLOR_TEXT);
                 y += 20;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§fPrimary Color"), cx, y, VoidRender.COLOR_TEXT);
                 VoidRender.drawRoundedRect(context, cx + 250, y, 20, 20, 4, VoidRender.COLOR_PRIMARY);
@@ -122,7 +122,7 @@ public class SettingsUI extends VoidScreen {
                 VoidRender.drawRoundedRect(context, cx + 250, y, 20, 20, 4, VoidRender.COLOR_ACCENT);
             }
             case 1 -> {
-                context.drawTextWithShadow(this.textRenderer, Text.of("§l§5Keybinds"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lKeybinds"), cx, y, VoidRender.COLOR_TEXT);
                 y += 20;
                 String[][] keybinds = {{"Open Client", "ESC menu"}, {"Quick Start/Stop", "J"}, {"Emergency Stop", "K"}, {"Pause/Resume", "P"}, {"Toggle HUD", "H"}};
                 for (String[] kb : keybinds) {
@@ -135,26 +135,39 @@ public class SettingsUI extends VoidScreen {
                 context.drawTextWithShadow(this.textRenderer, Text.of("§7Rebind in Minecraft Controls screen"), cx, y, VoidRender.COLOR_TEXT_SECONDARY);
             }
             case 2 -> {
-                context.drawTextWithShadow(this.textRenderer, Text.of("§l§5Safety Settings"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lSafety Settings"), cx, y, VoidRender.COLOR_TEXT);
                 y += 20;
                 String[] settings = {"Safety System", "Lava Detection", "Fall Prevention", "Mob Avoidance", "Auto Eat", "Auto Totem"};
                 boolean[] values = {config.safety.enabled, config.safety.lavaDetection, config.safety.fallPrevention, config.safety.mobAvoidance, config.safety.autoEat, config.safety.autoTotem};
                 for (int i = 0; i < settings.length; i++) {
                     context.drawTextWithShadow(this.textRenderer, Text.of("§f" + settings[i]), cx, y + 5, VoidRender.COLOR_TEXT);
-                    VoidRender.drawToggle(context, cx + 250, y, values[i], values[i] ? 1 : 0);
+                    VoidRender.toggle("settings:safety:" + i, context, cx + 250, y, values[i]);
                     y += 30;
                 }
             }
             case 3 -> {
-                context.drawTextWithShadow(this.textRenderer, Text.of("§l§5Automation Settings"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lAutomation Settings"), cx, y, VoidRender.COLOR_TEXT);
                 y += 20;
                 String[] settings = {"Anti-Detection", "Human-Like Timing", "Auto-Swap Tools"};
                 boolean[] values = {config.automation.antiDetection, config.automation.humanLikeTiming, config.automation.autoSwapTools};
                 for (int i = 0; i < settings.length; i++) {
                     context.drawTextWithShadow(this.textRenderer, Text.of("§f" + settings[i]), cx, y + 5, VoidRender.COLOR_TEXT);
-                    VoidRender.drawToggle(context, cx + 250, y, values[i], values[i] ? 1 : 0);
+                    VoidRender.toggle("settings:automation:" + i, context, cx + 250, y, values[i]);
                     y += 30;
                 }
+            }
+            case 4 -> {
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lVisual Signal"), cx, y, VoidRender.COLOR_TEXT);
+                y += 20;
+                VoidConfig.VisualConfig visuals = config.visuals;
+                context.drawTextWithShadow(this.textRenderer, Text.of("Reduced motion"), cx, y + 5, VoidRender.COLOR_TEXT);
+                VoidRender.toggle("settings:reduced-motion", context, cx + 250, y, visuals.reducedMotion);
+                y += 30;
+                context.drawTextWithShadow(this.textRenderer, Text.of("Reduced glow"), cx, y + 5, VoidRender.COLOR_TEXT);
+                VoidRender.toggle("settings:reduced-glow", context, cx + 250, y, visuals.reducedGlow);
+                y += 30;
+                context.drawTextWithShadow(this.textRenderer, Text.of("Reduced particles"), cx, y + 5, VoidRender.COLOR_TEXT);
+                VoidRender.toggle("settings:reduced-particles", context, cx + 250, y, visuals.reducedParticles);
             }
         }
         
@@ -163,9 +176,8 @@ public class SettingsUI extends VoidScreen {
     }
     
     private void renderTab(net.minecraft.client.gui.DrawContext context, int x, int y, int w, String text, boolean selected, boolean hover) {
-        int bgColor = selected ? VoidRender.COLOR_ACCENT : (hover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE);
-        int textColor = selected ? VoidRender.COLOR_BACKGROUND : VoidRender.COLOR_TEXT;
-        VoidRender.drawRoundedRect(context, x, y, w, 22, 6, bgColor);
+        float hv = VoidRender.panel("settings:tab:" + text, context, x, y, w, 22, hover || selected, selected);
+        int textColor = selected ? VoidRender.COLOR_ACCENT : VoidRender.mix(VoidRender.COLOR_TEXT_SECONDARY, VoidRender.COLOR_TEXT, hv);
         context.drawCenteredTextWithShadow(this.textRenderer, Text.of(text), x + w/2, y + 7, textColor);
     }
     
@@ -253,7 +265,7 @@ public class SettingsUI extends VoidScreen {
                 }
             }
             int centerX = this.width / 2;
-            String[] tabs = {"General", "Controls", "Safety", "Automation"};
+            String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals"};
             int tabWidth = 80;
             int tabSpacing = 5;
             int tabsTotalWidth = tabs.length * tabWidth + (tabs.length - 1) * tabSpacing;
@@ -330,9 +342,9 @@ public class SettingsUI extends VoidScreen {
             // General tab: notification and HUD toggles
             if (selectedTab == 0) {
                 int notifToggleX = contentX + 250;
-                int notifToggleY = contentY + 50; // positioned after GUI Scale slider
+                int notifToggleY = contentY + 105; // positioned after GUI Scale slider
                 // Show Notifications toggle (3rd item)
-                int notifY = contentY + 60;
+                int notifY = notifToggleY;
                 if (mouseX >= notifToggleX && mouseX <= notifToggleX + 40 && mouseY >= notifY && mouseY <= notifY + 20) {
                     SoundManager.getInstance().playToggle();
                     config.showNotifications = !config.showNotifications;
@@ -344,6 +356,32 @@ public class SettingsUI extends VoidScreen {
                 if (mouseX >= notifToggleX && mouseX <= notifToggleX + 40 && mouseY >= hudY && mouseY <= hudY + 20) {
                     SoundManager.getInstance().playToggle();
                     config.showHud = !config.showHud;
+                    config.save();
+                    return true;
+                }
+            }
+
+            // Visual signal controls use their own tab so they remain reachable
+            // on compact windows and never overflow the General panel.
+            if (selectedTab == 4) {
+                int visualToggleX = contentX + 250;
+                int visualToggleY = contentY - 5;
+                if (mouseX >= visualToggleX && mouseX <= visualToggleX + 44 && mouseY >= visualToggleY && mouseY <= visualToggleY + 20) {
+                    SoundManager.getInstance().playToggle();
+                    config.visuals.reducedMotion = !config.visuals.reducedMotion;
+                    VoidRender.setReducedMotion(config.visuals.reducedMotion);
+                    config.save();
+                    return true;
+                }
+                if (mouseX >= visualToggleX && mouseX <= visualToggleX + 44 && mouseY >= visualToggleY + 30 && mouseY <= visualToggleY + 50) {
+                    SoundManager.getInstance().playToggle();
+                    config.visuals.reducedGlow = !config.visuals.reducedGlow;
+                    config.save();
+                    return true;
+                }
+                if (mouseX >= visualToggleX && mouseX <= visualToggleX + 44 && mouseY >= visualToggleY + 60 && mouseY <= visualToggleY + 80) {
+                    SoundManager.getInstance().playToggle();
+                    config.visuals.reducedParticles = !config.visuals.reducedParticles;
                     config.save();
                     return true;
                 }
@@ -377,6 +415,44 @@ public class SettingsUI extends VoidScreen {
         if (searchQuery == null || searchQuery.isBlank()) return true;
         String q = searchQuery.toLowerCase();
         return label.toLowerCase().contains(q) || (desc != null && desc.toLowerCase().contains(q));
+    }
+
+    /** Draws a subtle cyan match band behind visible setting labels. */
+    private void drawSearchHighlights(net.minecraft.client.gui.DrawContext context, int x, int tab) {
+        if (searchQuery == null || searchQuery.isBlank()) return;
+        String[] labels;
+        int[] y;
+        switch (tab) {
+            case 0 -> {
+                labels = new String[]{"Theme", "GUI Scale", "Show Notifications", "Show HUD", "Primary Color", "Accent Color"};
+                y = new int[]{125, 175, 225, 255, 315, 345};
+            }
+            case 1 -> {
+                labels = new String[]{"Open Client", "Quick Start/Stop", "Emergency Stop", "Pause/Resume", "Toggle HUD"};
+                y = new int[]{125, 155, 185, 215, 245};
+            }
+            case 2 -> {
+                labels = new String[]{"Safety System", "Lava Detection", "Fall Prevention", "Mob Avoidance", "Auto Eat", "Auto Totem"};
+                y = new int[]{125, 155, 185, 215, 245, 275};
+            }
+            case 3 -> {
+                labels = new String[]{"Anti-Detection", "Human-Like Timing", "Auto-Swap Tools"};
+                y = new int[]{125, 155, 185};
+            }
+            default -> {
+                labels = new String[]{"Reduced motion", "Reduced glow", "Reduced particles"};
+                y = new int[]{125, 155, 185};
+            }
+        }
+        String query = searchQuery.toLowerCase();
+        for (int i = 0; i < labels.length; i++) {
+            int match = labels[i].toLowerCase().indexOf(query);
+            if (match < 0) continue;
+            int prefixWidth = textRenderer.getWidth(labels[i].substring(0, match));
+            int matchWidth = Math.max(2, textRenderer.getWidth(labels[i].substring(match, match + query.length())));
+            context.fill(x + prefixWidth - 1, y[i] - 1, x + prefixWidth + matchWidth + 1, y[i] + 10,
+                VoidRender.withAlpha(VoidRender.COLOR_ACCENT, 72));
+        }
     }
 
     private void drawTooltipIfNeeded(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, String label, String desc, int x, int y) {
@@ -419,12 +495,12 @@ public class SettingsUI extends VoidScreen {
         }
         // Arrow nav: left/right to cycle tabs, up/down to move focus, enter to toggle
         if (keyCode == 263) { // left
-            selectedTab = (selectedTab - 1 + 4) % 4;
+            selectedTab = (selectedTab - 1 + 5) % 5;
             keyboardFocus = 0;
             return true;
         }
         if (keyCode == 262) { // right
-            selectedTab = (selectedTab + 1) % 4;
+            selectedTab = (selectedTab + 1) % 5;
             keyboardFocus = 0;
             return true;
         }

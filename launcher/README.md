@@ -5,6 +5,11 @@ Native launcher, **zero Go dependencies** (stdlib only). Downloads vanilla
 `KnotClient` directly — no Fabric installer UI, no Fabric branding
 (`-Dfabric.loader.brand=Voidfall`).
 
+The launcher is single-instance, opens the UI through the operating system's
+default browser, and never creates a private Chrome/Edge profile. The selected
+client jar is SHA-256 checked and atomically staged into the isolated instance
+so a stale same-size jar cannot silently win.
+
 ## Layout
 ```
 versions/1.21.1/client.jar      <- downloaded
@@ -23,16 +28,16 @@ go build -o voidfall-launcher.exe .
 ```
 
 ## Auth
-- Menu `1` attempts online auth via the authlib wrapper (compile it against
-  authlib: `javac -cp authlib.jar AuthHelper.java`); falls back to offline mode
-  if unavailable.
-- Menu `2` is explicit offline play.
-- Credentials come from env `VF_EMAIL` / `VF_PASS` — never argv.
+- The UI uses Microsoft's device-code OAuth flow, then Xbox Live/XSTS and
+  Minecraft Services profile validation.
+- Offline accounts remain explicit and separate from Microsoft accounts.
+- Refresh tokens are stored in launcher data and are never logged or placed in
+  command-line arguments.
 
 ## AI toggle (LLM screen parity)
-- Menu `3` writes `instances/default/config/voidfall/llm.json`
-  `{enabled:true, model:"qwen2.5:1.5b", endpoint:"http://localhost:11434"}`
-- Menu `4` disables — the mod runs with zero LLM overhead.
+- The UI writes `instances/default/config/voidfall/llm.json` and can request
+  Ollama/model installation when missing.
+- The `NO GPU` toggle adds CPU-only Ollama configuration for supported installs.
 
 ## Palette
 True black background, cyan `#00D4AA` accents, neutral gray text — THE BLACK

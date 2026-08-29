@@ -1,0 +1,12 @@
+{
+  "service": "https://fill.papermc.io/v3",
+  "project": "paper",
+  "minecraftVersion": "1.21.1",
+  "build": 133,
+  "channel": "STABLE",
+  "jar": "paper-1.21.1-133.jar",
+  "url": "https://fill-data.papermc.io/v1/objects/39bd8c00b9e18de91dcabd3cc3dcfa5328685a53b7187a2f63280c22e2d287b9/paper-1.21.1-133.jar",
+  "sha256": "39bd8c00b9e18de91dcabd3cc3dcfa5328685a53b7187a2f63280c22e2d287b9",
+  "size": 49394394,
+  "verifiedAt": "2026-08-26"
+}

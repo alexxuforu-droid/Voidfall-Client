@@ -31,6 +31,6 @@ python qa/vision_check.py imagegen/gate_clips/*.png
 ## Clip checklist (30-60s per surface)
 - [ ] Takes 30fps screen record per surface demonstrating HV01-HV07, PV01, TV01, UV01/UV03
 - [ ] Gallery `/voidfall fx` PLAY ALL 90s clip archived
-- [ ] Independent reviewers (interaction-reviewer, game-ui-reviewer, settings-reviewer) sign off per VISUAL_ROADMAP P8
+- [ ] Independent reviewers (interaction-reviewer, game-ui-reviewer, settings-reviewer) sign off per the visual gate in `ROADMAP_STATUS.md`
 
 Status: placeholder PASS b40, real captures pending Xvfb/game run — harness + validator ready.

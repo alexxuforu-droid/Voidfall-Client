@@ -11,6 +11,10 @@ import com.voidclient.ai.PipelineSystem;
 import com.voidclient.ai.ErrorRecovery;
 import com.voidclient.ai.ModuleStateMachine;
 import com.voidclient.ai.LLMManager;
+import com.voidclient.ai.SwarmCoordinator;
+import com.voidclient.ai.SwarmTaskDistributor;
+import com.voidclient.ai.SwarmMemory;
+import com.voidclient.ai.SwarmComms;
 import com.voidclient.command.VoidCommand;
 import com.voidclient.config.VoidConfig;
 import com.voidclient.module.ModuleManager;
@@ -33,11 +37,15 @@ import com.voidclient.notification.NotificationManager;
 import com.voidclient.preset.PresetManager;
 import com.voidclient.ui.VoidUI;
 import com.voidclient.ui.HudOverlay;
+import com.voidclient.ui.render.VoidRender;
 import com.voidclient.visual.ESPModule;
 import com.voidclient.visual.render.ESPRenderer;
+import com.voidclient.visual.render.RenderOptimizer;
+import com.voidclient.multiplayer.PacketOptimizer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.client.MinecraftClient;
@@ -75,11 +83,15 @@ public class VoidClientMod implements ClientModInitializer {
         LOGGER.info("Initializing Void Client v4.0.0...");
         // Brutal genocide: wrap every init in try-catch so one failing system doesn't crash whole mod (Knot error recovery)
         try { config = VoidConfig.load(); } catch (Exception e) { LOGGER.error("Config load failed, using defaults", e); config = VoidConfig.getInstance(); }
+        try { VoidRender.setReducedMotion(config.visuals != null && config.visuals.reducedMotion); }
+        catch (Exception e) { LOGGER.warn("Visual preferences unavailable; using full motion", e); }
         try { safetySystem = new SafetySystem(); } catch (Exception e) { LOGGER.error("SafetySystem init failed", e); safetySystem = null; }
         try { moduleManager = ModuleManager.getInstance(); } catch (Exception e) { LOGGER.error("ModuleManager failed", e); moduleManager = null; }
         try { automationEngine = AutomationEngine.getInstance(); } catch (Exception e) { LOGGER.error("AutomationEngine failed", e); }
         // Other systems — each guarded
         try { Statistics.getInstance(); } catch (Exception e) { LOGGER.error("Statistics failed", e); }
+        try { com.voidclient.integration.IntegrationManager.getInstance().detectModpacks(); }
+        catch (Exception e) { LOGGER.error("IntegrationManager failed", e); }
         try { PresetManager.getInstance(); } catch (Exception e) { LOGGER.error("PresetManager failed", e); }
         try { NotificationManager.getInstance(); } catch (Exception e) { LOGGER.error("NotificationManager failed", e); }
         try { HudOverlay.getInstance(); } catch (Exception e) { LOGGER.error("HudOverlay failed", e); }
@@ -104,8 +116,17 @@ public class VoidClientMod implements ClientModInitializer {
         try { ModuleStateMachine.getInstance(); } catch (Exception e) { LOGGER.error("ModuleStateMachine failed", e); }
         try { PipelineSystem.getInstance().createMiningPipeline(); } catch (Exception e) { LOGGER.error("Mining pipeline failed", e); }
         try { PipelineSystem.getInstance().createFarmingPipeline(); } catch (Exception e) { LOGGER.error("Farming pipeline failed", e); }
+        // Phase 4C: Swarm Coordination
+        try { SwarmCoordinator.getInstance().initialize(); } catch (Exception e) { LOGGER.error("SwarmCoordinator failed", e); }
+        try { SwarmTaskDistributor.getInstance(); } catch (Exception e) { LOGGER.error("SwarmTaskDistributor failed", e); }
+        try { SwarmMemory.getInstance(); } catch (Exception e) { LOGGER.error("SwarmMemory failed", e); }
+        try { SwarmComms.getInstance(); } catch (Exception e) { LOGGER.error("SwarmComms failed", e); }
+        // Phase 10: Performance 2.0
+        try { RenderOptimizer.getInstance(); } catch (Exception e) { LOGGER.error("RenderOptimizer failed", e); }
+        try { PacketOptimizer.getInstance(); } catch (Exception e) { LOGGER.error("PacketOptimizer failed", e); }
         try { registerKeybinds(); } catch (Exception e) { LOGGER.error("Keybinds failed", e); }
         try { registerEvents(); } catch (Exception e) { LOGGER.error("Events failed", e); }
+        try { registerChatDispatch(); } catch (Exception e) { LOGGER.error("Chat dispatch failed", e); }
         try { registerCommands(); } catch (Exception e) { LOGGER.error("Commands failed", e); }
         try { ConnectionWatch.register(); } catch (Exception e) { LOGGER.error("ConnectionWatch failed", e); }
         try { registerShutdownHook(); } catch (Exception e) { LOGGER.error("ShutdownHook failed", e); }
@@ -161,6 +182,7 @@ public class VoidClientMod implements ClientModInitializer {
             PlayerController.getInstance().tick();
             PathFinder.getInstance().tick();
             moduleManager.tick();
+            com.voidclient.quality.ModuleSmokeTestRunner.getInstance().tick();
             // AutomationEngine.tick() handles HumanLikeMovement, ToolManager, TaskScheduler, Notifications internally
             automationEngine.tick();
             // New systems
@@ -185,6 +207,14 @@ public class VoidClientMod implements ClientModInitializer {
             ErrorRecovery.getInstance();
             ModuleStateMachine.getInstance();
             
+            // Phase 4C: Swarm Coordination
+            SwarmCoordinator.getInstance().tick();
+            SwarmComms.getInstance().tick();
+            // Phase 10: Performance 2.0
+            PacketOptimizer.getInstance().flush();
+            try { com.voidclient.integration.IntegrationManager.getInstance().tick(); }
+            catch (Exception e) { LOGGER.debug("Integration tick failed", e); }
+
             // Phase 1.1/1.5 safety systems
             ConnectionWatch.tick(client);
             AntiStuck.getInstance().tick(client);
@@ -200,6 +230,15 @@ public class VoidClientMod implements ClientModInitializer {
             }
         });
     }
+
+    /**
+     * PH9 Social — central chat dispatcher.
+     * Parses incoming game chat into (sender, message) and feeds every enabled
+     * MULTIPLAYER module's onChatReceived. Zero cost when none enabled.
+     */
+    private void registerChatDispatch() {
+        // Multiplayer chat modules removed — no chat dispatch needed
+    }
     
     private void registerCommands() {
         VoidCommand.register();
@@ -211,11 +250,13 @@ public class VoidClientMod implements ClientModInitializer {
             LOGGER.info("Void Client shutting down, saving statistics...");
             Statistics.getInstance().save();
             config.save();
+            com.voidclient.integration.IntegrationManager.getInstance().clearCrashRecovery();
             ResourceTracker.getInstance().save();
             ScheduleSystem.getInstance().shutdown();
             WorldUnderstanding.getInstance().shutdown();
             AIDecisionEngine.getInstance().stop();
             LLMManager.getInstance().shutdown();
+            SwarmCoordinator.getInstance().stop();
         }));
     }
     

@@ -19,7 +19,7 @@ import java.awt.*;
 public class VoidRender {
     
     private static float animTime = 0;
-    public static final int COLOR_ACCENT = 0xFF00FFAA;
+    public static int COLOR_ACCENT = 0xFF00D4AA; // Changed from final to mutable, matches VoidConfig default
     public static final int COLOR_TEXT = 0xFFFFFFFF;
     public static final int COLOR_TEXT_SECONDARY = 0xFFAAAAAA;
     public static final int COLOR_SURFACE = 0xFF1E1E1E;
@@ -34,6 +34,14 @@ public class VoidRender {
     
     public static float getAnimTime() {
         return animTime;
+    }
+    
+    public static void setAccentColor(int color) {
+        COLOR_ACCENT = color;
+    }
+    
+    public static int getAccentColor() {
+        return COLOR_ACCENT;
     }
     
     public static int withAlpha(int color, int alpha) {

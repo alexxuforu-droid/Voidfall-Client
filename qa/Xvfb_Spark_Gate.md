@@ -1,6 +1,6 @@
 # Xvfb Spark Gate — §5 Layer 3 (hard gate §11)
 
-> Target: HUD ≤1.5ms, Backdrop ≤0.8ms, Menu total ≤3ms at 1080p (VISUAL_ROADMAP §11).
+> Target: HUD ≤1.5ms, Backdrop ≤0.8ms, Menu total ≤3ms at 1080p (see `THEME.md` and `ROADMAP_STATUS.md`).
 > RenderBudget records via HudOverlay.recordHudMs / VoidBackdrop.recordBackdropMs; Spark validates live.
 
 ## Run (Linux CI / WSL)

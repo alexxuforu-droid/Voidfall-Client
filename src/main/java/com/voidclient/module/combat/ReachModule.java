@@ -14,6 +14,7 @@ public class ReachModule extends Module {
     protected void registerSettings() {
         addSetting(ModuleSetting.number("reach", "Reach", "Extended reach (3.0-3.5, 0.05 steps)", 30, 35, 33));
         addSetting(ModuleSetting.toggle("onlyCombat", "Only Combat", "Only extend for entity attacks", true));
+        addSetting(ModuleSetting.toggle("hitThroughWalls", "Hit Through Walls", "Allow hitting through walls (uses RaycastContext ignore)", false));
     }
 
     @Override

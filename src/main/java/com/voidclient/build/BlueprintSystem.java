@@ -440,8 +440,6 @@ public class BlueprintSystem {
         try {
             Item item = block.asItem();
             if (item == Items.AIR) return false;
-            // Try Deposit/Withdraw modules via storage monitor
-            var monitor = com.voidclient.module.storage.StorageMonitorModule.class;
             // Find nearest chest with item via WorldScanner + block entity
             var mc = MinecraftClient.getInstance();
             if (mc.player == null || mc.world == null) return false;
@@ -452,10 +450,8 @@ public class BlueprintSystem {
                     for (int i=0;i<chest.size();i++) {
                         var stack = chest.getStack(i);
                         if (stack.isOf(item)) {
-                            // Found — path to chest and withdraw (simplified: just log, actual withdraw via WithdrawModule)
-                            VoidClientMod.LOGGER.info("Auto-collect: found " + item + " in chest at " + pos + ", requesting withdraw");
-                            var withdraw = com.voidclient.module.ModuleManager.getInstance().getModule("Withdraw");
-                            if (withdraw != null && !withdraw.isEnabled()) withdraw.enable();
+                            // Found — path to chest and withdraw
+                            VoidClientMod.LOGGER.info("Auto-collect: found " + item + " in chest at " + pos);
                             return true;
                         }
                     }

@@ -1,0 +1,49 @@
+{
+  "configVersion": 4,
+  "enabled": true,
+  "showNotifications": true,
+  "showHud": true,
+  "visuals": {
+    "reducedMotion": false,
+    "reducedGlow": false,
+    "reducedParticles": false,
+    "highContrast": false,
+    "backgroundIntensity": 1.0,
+    "starfieldIntensity": 1.0,
+    "uiScale": 1.0
+  },
+  "packetDisablerEnabled": false,
+  "tickPerfectMotionEnabled": false,
+  "silentAuraEnabled": false,
+  "protocolSpooferEnabled": false,
+  "spoofedBrand": "vanilla",
+  "llmEnabled": false,
+  "llmModel": "qwen2.5:1.5b",
+  "llmEndpoint": "http://localhost:11434",
+  "swarmEnabled": false,
+  "swarmMaxVirtualBots": 8,
+  "swarmBotTickBudget": 1,
+  "swarmCommsDelayTicks": 512,
+  "swarmMemoryCapacity": 1000,
+  "theme": {
+    "accentColor": -16722774
+  },
+  "safety": {
+    "enabled": true,
+    "lavaDetection": true,
+    "fallPrevention": true,
+    "mobAvoidance": true,
+    "healthThreshold": 0.2,
+    "autoEat": true,
+    "autoTotem": true
+  },
+  "automation": {
+    "antiDetection": true,
+    "humanLikeTiming": true,
+    "minDelay": 50,
+    "maxDelay": 200,
+    "autoSwapTools": true
+  },
+  "moduleHotkeys": {},
+  "hudPanelPositions": {}
+}

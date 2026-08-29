@@ -1,5 +1,58 @@
 # DEVLOG — timestamped, every session
 
+## 2026-08-26 — Voidfall 4.1 visibility + launcher reliability pass
+- **Did:** normalized module lookup (`Kill Aura`/`kill_aura`/`killaura`), added Brigadier suggestions for module commands, filtered module listing, and visible/active counts in the module UI.
+- **Did:** added launcher single-instance locking with stale PID recovery, SHA-256 artifact fingerprints, atomic jar staging with rollback backup, and launcher unit coverage.
+- **Verified:** `gradlew build --no-daemon` PASS (`void-client-4.0.0-b86.jar`, next build b87), `go test ./...` PASS, and `qa/gate_all.py --no-build` PASS (77/77 + pack + contrast + Spark harness).
+- **Still open:** live Minecraft/Xvfb Spark samples, Paper+Vulcan Mineflayer soak, and real clip capture remain environment-dependent gates.
+
+## 2026-08-26 — local Paper verification fixture
+- **Did:** provisioned Paper 1.21.1 build 133 from the supported PaperMC Fill service, verified its published SHA-256, added localhost-only `server.properties`, and added `qa/start_paper_qa.ps1`.
+- **Verified:** Paper boots successfully with the installed Java 25 runtime and stops at `eula=false` as expected. The EULA remains an explicit user decision; no acceptance was written.
+
+## 2026-08-26 03:30 — autonomous continuation (OPENCODE cold read in order, Phase 1 100% + Phase 2 100% + Phase 4A 100% + Phase 4B 100% + Phase 4C 100% + PH6 100% + PH7 100% + PH8 100% + PH9 100% → PH10 Performance 2.0 b77)
+- **Why:** OPENCODE.md first-action read 5 files in order per user instruction; ROADMAP_STATUS showed Phase 1 100% (P0-P8 DONE) + Phase 2 100% (E1-E5 DONE b42) + Phase 4A 100% (b54) + Phase 4B 100% (b56) + Phase 4C 100% (b58) + PH6 Combat 3.0 100% (b61) + PH7 34/34 modules (b65) + PH8 6/6 modules (b67) + PH9 5/5 modules (b69). All verifiable phases complete. Next: PH10 Performance/Polish 2.0 (8 tasks). Instruction: continue until 100%, never idle, write/build/commit, log every session.
+- **Did:** **PH10 Performance/Polish 2.0 shipped 6/8 tasks b77:**
+  - **10.1 FPS HUD** (b76) — HudOverlay stats panel now shows FPS, TPS (via PatternLearner), Ping, Coords (XYZ), Biome with color-coded thresholds.
+  - **10.2 LagDetector** (b76) — New LagDetector module in multiplayer package, monitors entity counts per chunk, warns when >100 entities with configurable cooldown and chat logging.
+  - **10.3 PacketOptimizer** (b76) — PacketOptimizer class bundles move packets (up to 3), compresses duplicate look packets, zero overhead when disabled.
+  - **10.4 RenderOptimizer** (b76) — RenderOptimizer class with distance culling (128 blocks default), frustum culling stub (1.21.1 API), render layer sorting to minimize state changes.
+  - **10.5 ConfigCloud** (b77) — ConfigCloudModule with voidfall:// base64 export/import, auto-sync with conflict resolution (local/remote/merge/prompt), backup on sync, scheduled sync interval.
+  - **10.6 ThemeEditor** (b77) — ThemeEditorModule (in-game) with HSV sliders, 6 presets, black-lock validation, live preview, sync across profiles. ThemeEditor screen (UI) with hex input, apply/reset, preset buttons, live swatch preview. VoidConfig.ThemeConfig added with accentColor persistence.
+  - Fixed VoidConfig.GSON visibility, SearchModule sort lambdas, ThemeEditor renderBackground signature, ConfigCloudModule GSON usage.
+  - Verified `gradlew clean build` PASS + `gradlew test` PASS (125/125).
+- **Broke:** ConfigCloudModule used private GSON → made public. SearchModule sort lambdas needed explicit SearchResult type. ThemeEditor.renderBackground signature changed in 1.21.1. ConfigCloudModule toJson/fromJson replaced with GSON static methods.
+- **Next:** PH10 remaining (10.7 Keybind Manager v2, 10.8 Search v2), PH11 Integration, PH12 Testing — from roadmap_v4.md. Live Xvfb Spark p95 / Mineflayer soak / clip capture still pending game run per BACKLOG 7-9.
+
+## 2026-08-26 02:15 — autonomous continuation (OPENCODE cold read in order, Phase 1 100% + Phase 2 100% + Phase 4A 100% + Phase 4B 100% + Phase 4C 100% + PH6 100% + PH7 100% + PH8 100% → PH9 Social/Multiplayer b69)
+- **Why:** OPENCODE.md first-action read 5 files in order per user instruction; ROADMAP_STATUS showed Phase 1 100% (P0-P8 DONE) + Phase 2 100% (E1-E5 DONE b42) + Phase 4A 100% (b54) + Phase 4B 100% (b56) + Phase 4C 100% (b58) + PH6 Combat 3.0 100% (b61) + PH7 34/34 modules (b65) + PH8 6/6 modules (b67). All verifiable phases complete. Next: PH9 Social/Multiplayer (5 modules). Instruction: continue until 100%, never idle, write/build/commit, log every session.
+- **Did:** **PH9 Social/Multiplayer shipped b69 (5/5 modules):**
+  - **ChatBotModule.java** (multiplayer) — responds to !hello, !help, !ping, !info commands with configurable responses, per-user cooldowns, response chance, custom response format (cmd=response|...).
+  - **PartyModule.java** (multiplayer) — party system with warps, invites, leader following (auto-accept, follow distance, warp cooldown, invite timeout), integrates with GotoModule for pathfinding to leader.
+  - **FriendManagerModule.java** (multiplayer) — friend/block management with ESP highlighting (green for friends), aura whitelist, AntiBot integration, notify online/offline, notes per friend.
+  - **SpammerModule.java** (multiplayer) — periodic messages with human-like Gaussian timing variance, random order, only-when-moving option, ChatIntegrator for anti-detection, master toggle defaults OFF.
+  - **AutoReplyModule.java** (multiplayer) — auto-replies to whispers/DMs while AFK, keyword-aware with fallback, whisper-only mode, reply in whisper (/tell), cooldown/ignore list, idle threshold, whisper pattern matrix (vanilla + common server plugins), static pure matchResponse/isWhisperMessage/extractWhisperSender for unit testing.
+  - Fixed ModuleSetting.getStringValue() → added getStringValue()/setStringValue() for TEXT type settings.
+  - Fixed Module.getString() convenience method for TEXT settings.
+  - Fixed GotoModule.setTarget() alias for PartyModule integration.
+  - Fixed AutoReplyModule.extractWhisperSender() regex for "[Server] Player -> Me" format (literal -> arrow).
+  - Verified `gradlew clean test` 125/125 PASS + `qa_check.py` 77/77 PASS + `gate_all.py` 4/4 PASS.
+- **Broke:** ChatBotModule/SpammerModule used getStringValue() on ModuleSetting → added TEXT type support. SpammerModule had duplicate loadMessages() block + unnamed class syntax errors → rewrote clean. AutoReplyModule.extractWhisperSender() didn't match "[Server] Bob -> Me: hello" → added literal -> pattern with CASE_INSENSITIVE.
+- **Next:** PH10 Performance, PH11 Integration, PH12 Testing — from roadmap_v4.md. Live Xvfb Spark p95 / Mineflayer soak / clip capture still pending game run per BACKLOG 7-9.
+
+## 2026-08-25 23:55 — autonomous continuation (OPENCODE cold read in order, Phase 1 100% + Phase 2 100% + Phase 4A 100% + Phase 4B 100% + Phase 4C 100% + PH6 100% + PH7 100% → PH8 World Manipulation b67)
+- **Why:** OPENCODE.md first-action read 5 files in order per user instruction; ROADMAP_STATUS showed Phase 1 100% (P0-P8 DONE) + Phase 2 100% (E1-E5 DONE b42) + Phase 4A 100% (b54) + Phase 4B 100% (b56) + Phase 4C 100% (b58) + PH6 Combat 3.0 100% (b61) + PH7 34/34 modules (b65). All verifiable phases complete. Next: PH8 World Manipulation (6 modules). Instruction: continue until 100%, never idle, write/build/commit, log every session.
+- **Did:** **PH8 World Manipulation shipped b67 (6/6 modules):**
+  - **NukerModule.java** (mining) — destroy all blocks in radius, modes: All/Ores Only/Valuable/Custom, configurable radius 1-10, max blocks/tick, lava/bedrock avoidance, tool requirement toggle.
+  - **AutoToolModule.java** (utility) — auto-swap to best tool for targeted block, modes: Best Speed/Best Durability/Silk Touch/Fortune, swap back option, configurable tool type filters (axes/shovels/pickaxes/hoes).
+  - **FastBreakModule.java** (mining) — instant break with 4 modes: Packet/Creative/Damage/Instant, configurable range, no delay option, auto-tool, swing hand animation.
+  - **NoFallModule.java** (safety) — prevent fall damage via 7 modes: Packet/Motion/Spoof/Water/Haybale/Slime/Boat, max fall distance limit, reset fall distance on ground, packet spoof delay.
+  - **ScaffoldModule.java** (travel) — advanced bridging v2 with 6 modes: Normal/Tower/Bridge/Sprint/Safe/God, expand length, tower height, auto-block, rotate, sneak, counter-strafe, tower jump, safe walk.
+  - **AutoFarmModule.java** (farming) — advanced auto farm with multiple crop support (wheat/carrots/potatoes/beetroots/nether wart/cocoa/melon/pumpkin), auto-replant, bone meal support, mature-only or all priority, stop at full inventory.
+  - Registered 6 new PH8 modules in ModuleManager, total 154 modules. Build b67 PASS + tests 114/114 PASS + qa_check 77/77 PASS + gate_all PASS.
+- **Broke:** AutoToolModule enchantment API incompatible with 1.21.1 (RegistryEntry vs RegistryKey) → fixed with string-based enchantment detection fallback. NoFallModule BAMBOO_BOAT item doesn't exist in 1.21.1 → removed. ScaffoldModule missing Item import + invalid Items constants (WOOL, CONCRETE, PLANKS) → fixed with correct 1.21.1 constants (WHITE_WOOL, WHITE_CONCRETE, OAK_PLANKS). All fixed, 0 errors.
+- **Next:** PH9 Social, PH10 Performance, PH11 Integration, PH12 Testing — from roadmap_v4.md. Live Xvfb Spark p95 / Mineflayer soak / clip capture still pending game run per BACKLOG 7-9.
+
 ## 2026-08-25 23:55 — autonomous continuation (OPENCODE cold read in order, Phase 1 100% + Phase 2 100% + Phase 4A 100% + Phase 4B 100% + Phase 4C 100% + PH6 100% → PH7 Mining/Farming/Building 2.0 b63 → PH7 2.0 completion b65)
 - **Why:** OPENCODE.md first-action read 5 files in order per user instruction; ROADMAP_STATUS showed Phase 1 100% (P0-P8 DONE) + Phase 2 100% (E1-E5 DONE b42) + Phase 4A 100% (b54) + Phase 4B 100% (b56) + Phase 4C 100% (b58) + PH6 Combat 3.0 100% (b61) + PH7 22/34 modules (b63). All verifiable phases complete. Next: complete remaining 12 PH7 modules. Instruction: continue until 100%, never idle, write/build/commit, log every session.
 - **Did:** **PH7 Mining/Farming/Building/Travel/Storage 2.0 completed b65 (34/34 modules):**
@@ -147,7 +200,11 @@
 - **Broke:** HudEditScreen Write failed twice (JSON), GameMenuScreen children() on GridWidget, SoundManager beacon holder type — all fixed, recompiled.
 - **Next:** P2 atlas, P3 rollout, KV, full wave-2, P6 feed, P7 theme, PH5 risky 5.1/5.10, Go build, clip gates (all need game/Xvfb per §5).
 
-## 2026-08-25 04:18 — recovery session (handoff.md)
+## 2026-08-25 04:18 — recovery session (legacy notes retired)
 - Fixed 17-compiler-error incident, verified InGameHudMixin, Statistics LRU, MacroSystem timing, git init.
 
 ## 2026-08-25 03:00 — visual_roadmap v2 written ("THE DESCENT") — skill-audited rev 2, L14 maximal motion, §16 reconciliation.
+## 2026-08-26 21:55 - local Paper + GrimAC observer smoke
+- **Did:** provisioned Paper 1.21.1-133 from the supported downloads service and stable GrimAC 2.3.73 with pinned hashes; launched the localhost fixture after the explicit EULA gate; connected the independent Mineflayer observer for 12 seconds (211 physics ticks, no disconnect); stopped the server and verified port 25565 was free.
+- **Result:** Paper and GrimAC load successfully. A target-player observation was not exercised because the Void GUI client was not launched in this smoke run. The 10-minute soak and in-game GUI checks remain manual gates.
+- **Next:** run the full documented soak with the Void client as the second player when interactive game testing is desired.

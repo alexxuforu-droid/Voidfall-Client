@@ -2,7 +2,7 @@
 
 > **Version:** 4.0.0 → 5.0.0
 > **MC Version:** 1.21.1 (Fabric, Yarn 1.21.1+build.3, Java 21, Loom 1.10, Loader 0.16.5, Fabric API 0.105.0+1.21.1)
-> **Previous:** v3 (1.1.0→3.0.0) archived as `roadmap_v2_ARCHIVED.md` — all sprints 1-8 completed, BUILD SUCCESSFUL
+> **Previous:** v3 (1.1.0→3.0.0) completed; its superseded planning files were retired. `ROADMAP_STATUS.md` contains the current completion record.
 > **Philosophy:** Client-side only, human-like automation, zero stubs, everything actually renders / actually mines / actually crafts
 > **Scope:** This is the real next cycle — no fluff, no time boxes, just tasks with file:line DoD
 
@@ -242,8 +242,8 @@ All `modImplementation` via `fabric-loom` maven `https://maven.fabricmc.net` `se
 | 10.4 | Render Optimizer | `RenderOptimizer` — cull ESP `distanceSq>maxDistSq` already done + `frustum` check via `Camera.isBoxInFrustum(Box)` | `visual/render/RenderOptimizer.java` | Frustum culled, FPS +5 |
 | 10.5 | Config Cloud | `ConfigCloud` — export `voidclient/config.json` → base64 `voidfall://` link via `MacroSystem.exportAsBase64` style + import | `config/ConfigCloud.java` | Share via link |
 | 10.6 | Theme Editor | `ThemeEditor` — `VoidTheme` accent picker `ColorPicker` + live preview `HudOverlay` | `ui/theme/ThemeEditor.java` | Live preview |
-| 10.7 | Keybind Manager v2 | Already exists — add `Conflict` detection `GLFW` duplicate + `Reset` per category | `ui/KeybindManager.java` | Conflicts highlighted red |
-| 10.8 | Search v2 | Already `SettingsUI` search — add `Highlight` yellow substring via `drawTextWithShadow` + `background 0x44FFFF00` | `ui/SettingsUI.java:32` | Highlighted |
+| 10.7 | Keybind Manager v2 | Implemented: persisted profiles, validated import/export, vanilla/module conflict detection, profile application | `module/utility/KeybindManagerModule.java`, `core/HotkeyManager.java` | Conflicts reported; live UI verification pending |
+| 10.8 | Search v2 | Implemented: search result state/history fixes and cyan substring match bands in Settings | `module/utility/SearchModule.java`, `ui/SettingsUI.java` | Highlighted; live UI verification pending |
 
 ---
 

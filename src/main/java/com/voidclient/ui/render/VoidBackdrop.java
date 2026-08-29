@@ -1,5 +1,6 @@
 package com.voidclient.ui.render;
 
+import com.voidclient.config.VoidConfig;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Identifier;
@@ -61,6 +62,10 @@ public final class VoidBackdrop {
         long now = System.currentTimeMillis();
         float time = (now - T0) / 1000f;
         boolean reduced = VoidRender.reduced();
+        VoidConfig.VisualConfig visuals = VoidConfig.getInstance().visuals;
+        boolean particles = visuals == null || !visuals.reducedParticles;
+        boolean glow = visuals == null || !visuals.reducedGlow;
+        master *= visuals == null ? 1f : visuals.backgroundIntensity;
 
         // cursor parallax (§2.1): layers lean against the cursor
         float p1 = reduced ? 0f : VoidRender.ease("bd:p1", ((mx / w) - 0.5f) * -4f);
@@ -71,7 +76,7 @@ public final class VoidBackdrop {
         float drift = reduced ? 0f : time * 1.4f;
         float wb0 = wispBoost(0, now);
         float wb1 = wispBoost(1, now);
-        if (!reduced) {
+        if (!reduced && glow) {
             nebulaAtlas(ctx, w, h, drift % (h + 360) - 180, 0.55f * master, wb0, 0);
             nebulaAtlas(ctx, w, h, (drift * 0.71f + 260) % (h + 360) - 180, 0.38f * master, wb1, 1);
         } else {
@@ -100,7 +105,7 @@ public final class VoidBackdrop {
             }
         }
         // ---- L4 dust motes: 12 px/s + sway, cyan-gray ----
-        for (int i = 0; i < 40; i++) {
+        for (int i = 0; particles && i < 40; i++) {
             float y = wrap((L4[i * 4 + 1] / 10000f) * h + time * 12f, h);
             float sway = reduced ? 0f : (float) Math.sin(time * 0.7f + L4[i * 4 + 2]) * 3f;
             float x = (L4[i * 4] / 10000f) * w + sway + p2 * 0.5f;
@@ -108,11 +113,13 @@ public final class VoidBackdrop {
                 VoidRender.withAlpha(0x7A8A86, (int) (50 * master)));
         }
 
-        if (!reduced) {
+        if (!reduced && particles) {
             events(ctx, w, h, now, master);
             grain(ctx, w, h, now);
         }
 
+        // ---- finish: the starfall is swallowed by a visible event horizon ----
+        VoidRender.eventHorizon(ctx, w, h, master);
         // ---- finish: bottomless gradient + vignette ----
         VoidRender.drawGradient(ctx, 0, (int) (h * 0.62f), w, (int) (h * 0.38f),
             0x00000000, VoidRender.withAlpha(0x000000, (int) (95 * master)));

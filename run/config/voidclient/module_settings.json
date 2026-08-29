@@ -1,0 +1,806 @@
+{
+  "Kill Aura": {
+    "range": {
+      "id": "range",
+      "value": 6
+    },
+    "fov": {
+      "id": "fov",
+      "value": 90
+    },
+    "aps": {
+      "id": "aps",
+      "value": 20
+    },
+    "wallCheck": {
+      "id": "wallCheck",
+      "value": true
+    },
+    "silent": {
+      "id": "silent",
+      "value": true
+    },
+    "autoSwitch": {
+      "id": "autoSwitch",
+      "value": true
+    },
+    "switchDelay": {
+      "id": "switchDelay",
+      "value": 0
+    },
+    "multiAura": {
+      "id": "multiAura",
+      "value": true
+    },
+    "maxTargets": {
+      "id": "maxTargets",
+      "value": 5
+    },
+    "forceCrit": {
+      "id": "forceCrit",
+      "value": true
+    },
+    "backtrack": {
+      "id": "backtrack",
+      "value": true
+    },
+    "backtrackTicks": {
+      "id": "backtrackTicks",
+      "value": 5
+    },
+    "hitbox": {
+      "id": "hitbox",
+      "value": true
+    },
+    "hitboxSize": {
+      "id": "hitboxSize",
+      "value": 0.1
+    },
+    "autoBlock": {
+      "id": "autoBlock",
+      "value": true
+    },
+    "throughWalls": {
+      "id": "throughWalls",
+      "value": false
+    },
+    "predictMovement": {
+      "id": "predictMovement",
+      "value": true
+    },
+    "targetPriority": {
+      "id": "targetPriority",
+      "value": 0
+    },
+    "swing": {
+      "id": "swing",
+      "value": true
+    },
+    "raycast": {
+      "id": "raycast",
+      "value": true
+    }
+  },
+  "Auto Crystal": {
+    "placeRange": {
+      "id": "placeRange",
+      "value": 5
+    },
+    "breakRange": {
+      "id": "breakRange",
+      "value": 5
+    },
+    "minDamage": {
+      "id": "minDamage",
+      "value": 6
+    },
+    "maxSelfDamage": {
+      "id": "maxSelfDamage",
+      "value": 8
+    },
+    "antiSuicide": {
+      "id": "antiSuicide",
+      "value": true
+    },
+    "facePlace": {
+      "id": "facePlace",
+      "value": true
+    },
+    "antiFriend": {
+      "id": "antiFriend",
+      "value": true
+    },
+    "antiTotem": {
+      "id": "antiTotem",
+      "value": true
+    },
+    "predict": {
+      "id": "predict",
+      "value": true
+    },
+    "predictTicks": {
+      "id": "predictTicks",
+      "value": 2
+    },
+    "multiPlace": {
+      "id": "multiPlace",
+      "value": true
+    },
+    "maxPlaces": {
+      "id": "maxPlaces",
+      "value": 2
+    },
+    "raycast": {
+      "id": "raycast",
+      "value": true
+    },
+    "switch": {
+      "id": "switch",
+      "value": true
+    },
+    "offhand": {
+      "id": "offhand",
+      "value": false
+    },
+    "rotate": {
+      "id": "rotate",
+      "value": true
+    },
+    "silent": {
+      "id": "silent",
+      "value": true
+    },
+    "prePlace": {
+      "id": "prePlace",
+      "value": true
+    }
+  },
+  "Velocity": {
+    "horizontal": {
+      "id": "horizontal",
+      "value": 80
+    },
+    "vertical": {
+      "id": "vertical",
+      "value": 80
+    },
+    "onlyGround": {
+      "id": "onlyGround",
+      "value": false
+    },
+    "mode": {
+      "id": "mode",
+      "value": 0
+    }
+  },
+  "Reach": {
+    "reach": {
+      "id": "reach",
+      "value": 35
+    },
+    "onlyCombat": {
+      "id": "onlyCombat",
+      "value": true
+    },
+    "hitThroughWalls": {
+      "id": "hitThroughWalls",
+      "value": false
+    }
+  },
+  "Blink": {
+    "maxPackets": {
+      "id": "maxPackets",
+      "value": 100
+    },
+    "autoFlush": {
+      "id": "autoFlush",
+      "value": true
+    },
+    "movementOnly": {
+      "id": "movementOnly",
+      "value": true
+    }
+  },
+  "HitBox": {
+    "expand": {
+      "id": "expand",
+      "value": 0.1
+    },
+    "allEntities": {
+      "id": "allEntities",
+      "value": false
+    },
+    "players": {
+      "id": "players",
+      "value": true
+    },
+    "mobs": {
+      "id": "mobs",
+      "value": true
+    },
+    "animals": {
+      "id": "animals",
+      "value": false
+    },
+    "throughWalls": {
+      "id": "throughWalls",
+      "value": true
+    },
+    "wallThickness": {
+      "id": "wallThickness",
+      "value": 2
+    },
+    "visual": {
+      "id": "visual",
+      "value": false
+    },
+    "visualAlpha": {
+      "id": "visualAlpha",
+      "value": 0.05
+    }
+  },
+  "Critical Hits": {
+    "always": {
+      "id": "always",
+      "value": true
+    },
+    "groundSpoof": {
+      "id": "groundSpoof",
+      "value": true
+    },
+    "fallDistance": {
+      "id": "fallDistance",
+      "value": true
+    },
+    "packet": {
+      "id": "packet",
+      "value": true
+    },
+    "minFall": {
+      "id": "minFall",
+      "value": 0
+    },
+    "onlyWeapons": {
+      "id": "onlyWeapons",
+      "value": true
+    },
+    "swing": {
+      "id": "swing",
+      "value": true
+    }
+  },
+  "No Knockback": {
+    "horizontal": {
+      "id": "horizontal",
+      "value": true
+    },
+    "vertical": {
+      "id": "vertical",
+      "value": true
+    },
+    "explosions": {
+      "id": "explosions",
+      "value": true
+    },
+    "projectiles": {
+      "id": "projectiles",
+      "value": true
+    },
+    "melee": {
+      "id": "melee",
+      "value": true
+    },
+    "fall": {
+      "id": "fall",
+      "value": false
+    },
+    "water": {
+      "id": "water",
+      "value": false
+    },
+    "mode": {
+      "id": "mode",
+      "value": 3
+    }
+  },
+  "Auto Miner": {
+    "enabled": {
+      "id": "enabled",
+      "value": false
+    },
+    "scanRadius": {
+      "id": "scanRadius",
+      "value": 16
+    },
+    "maxBlocksPerTick": {
+      "id": "maxBlocksPerTick",
+      "value": 1
+    },
+    "requireTool": {
+      "id": "requireTool",
+      "value": true
+    },
+    "avoidLava": {
+      "id": "avoidLava",
+      "value": true
+    },
+    "priority": {
+      "id": "priority",
+      "value": 0
+    },
+    "minValue": {
+      "id": "minValue",
+      "value": 10
+    }
+  },
+  "Instant Mine": {
+    "enabled": {
+      "id": "enabled",
+      "value": false
+    },
+    "range": {
+      "id": "range",
+      "value": 6
+    },
+    "packet": {
+      "id": "packet",
+      "value": true
+    },
+    "requireTool": {
+      "id": "requireTool",
+      "value": true
+    },
+    "noGhost": {
+      "id": "noGhost",
+      "value": true
+    },
+    "autoSync": {
+      "id": "autoSync",
+      "value": true
+    },
+    "delay": {
+      "id": "delay",
+      "value": 0
+    },
+    "multi": {
+      "id": "multi",
+      "value": false
+    },
+    "maxBlocks": {
+      "id": "maxBlocks",
+      "value": 1
+    }
+  },
+  "Packet Mine": {
+    "enabled": {
+      "id": "enabled",
+      "value": false
+    },
+    "range": {
+      "id": "range",
+      "value": 6
+    },
+    "spoofProgress": {
+      "id": "spoofProgress",
+      "value": true
+    },
+    "noGhost": {
+      "id": "noGhost",
+      "value": true
+    },
+    "autoResync": {
+      "id": "autoResync",
+      "value": true
+    },
+    "delay": {
+      "id": "delay",
+      "value": 0
+    },
+    "multi": {
+      "id": "multi",
+      "value": true
+    },
+    "maxBlocks": {
+      "id": "maxBlocks",
+      "value": 3
+    },
+    "keepConnection": {
+      "id": "keepConnection",
+      "value": true
+    }
+  },
+  "Nuker": {
+    "enabled": {
+      "id": "enabled",
+      "value": false
+    },
+    "radius": {
+      "id": "radius",
+      "value": 4
+    },
+    "vertical": {
+      "id": "vertical",
+      "value": 4
+    },
+    "packet": {
+      "id": "packet",
+      "value": true
+    },
+    "mode": {
+      "id": "mode",
+      "value": 0
+    },
+    "bedrock": {
+      "id": "bedrock",
+      "value": false
+    },
+    "chest": {
+      "id": "chest",
+      "value": false
+    },
+    "delay": {
+      "id": "delay",
+      "value": 1
+    },
+    "maxPerTick": {
+      "id": "maxPerTick",
+      "value": 10
+    },
+    "noGhost": {
+      "id": "noGhost",
+      "value": true
+    }
+  },
+  "Vein Miner": {
+    "enabled": {
+      "id": "enabled",
+      "value": false
+    },
+    "range": {
+      "id": "range",
+      "value": 8
+    },
+    "packet": {
+      "id": "packet",
+      "value": true
+    },
+    "sameBlock": {
+      "id": "sameBlock",
+      "value": true
+    },
+    "oreOnly": {
+      "id": "oreOnly",
+      "value": true
+    },
+    "maxVein": {
+      "id": "maxVein",
+      "value": 64
+    },
+    "delay": {
+      "id": "delay",
+      "value": 0
+    },
+    "autoSwitch": {
+      "id": "autoSwitch",
+      "value": true
+    },
+    "noGhost": {
+      "id": "noGhost",
+      "value": true
+    }
+  },
+  "Fly": {
+    "speed": {
+      "id": "speed",
+      "value": 5
+    },
+    "verticalSpeed": {
+      "id": "verticalSpeed",
+      "value": 3
+    },
+    "creative": {
+      "id": "creative",
+      "value": true
+    },
+    "timer": {
+      "id": "timer",
+      "value": true
+    },
+    "phase": {
+      "id": "phase",
+      "value": false
+    },
+    "packetFly": {
+      "id": "packetFly",
+      "value": true
+    },
+    "packetDelay": {
+      "id": "packetDelay",
+      "value": 0
+    }
+  },
+  "Timer": {
+    "speed": {
+      "id": "speed",
+      "value": 0.1
+    },
+    "affectMovement": {
+      "id": "affectMovement",
+      "value": true
+    },
+    "affectBreak": {
+      "id": "affectBreak",
+      "value": true
+    },
+    "affectCooldown": {
+      "id": "affectCooldown",
+      "value": true
+    },
+    "smooth": {
+      "id": "smooth",
+      "value": true
+    }
+  },
+  "Phase": {
+    "allBlocks": {
+      "id": "allBlocks",
+      "value": true
+    },
+    "onlySolid": {
+      "id": "onlySolid",
+      "value": false
+    },
+    "pushStrength": {
+      "id": "pushStrength",
+      "value": 5
+    }
+  },
+  "Scaffold": {
+    "mode": {
+      "id": "mode",
+      "value": 0
+    },
+    "range": {
+      "id": "range",
+      "value": 4
+    },
+    "delay": {
+      "id": "delay",
+      "value": 1
+    },
+    "sneak": {
+      "id": "sneak",
+      "value": true
+    },
+    "rotate": {
+      "id": "rotate",
+      "value": true
+    },
+    "tower": {
+      "id": "tower",
+      "value": true
+    },
+    "towerHeight": {
+      "id": "towerHeight",
+      "value": 64
+    },
+    "silent": {
+      "id": "silent",
+      "value": true
+    }
+  },
+  "NoSlow": {
+    "soulSand": {
+      "id": "soulSand",
+      "value": true
+    },
+    "cobweb": {
+      "id": "cobweb",
+      "value": true
+    },
+    "honey": {
+      "id": "honey",
+      "value": true
+    },
+    "sweetBerry": {
+      "id": "sweetBerry",
+      "value": true
+    },
+    "sneak": {
+      "id": "sneak",
+      "value": true
+    },
+    "eating": {
+      "id": "eating",
+      "value": true
+    },
+    "usingItem": {
+      "id": "usingItem",
+      "value": true
+    },
+    "blocking": {
+      "id": "blocking",
+      "value": true
+    }
+  },
+  "Goto": {
+    "arrivalDistance": {
+      "id": "arrivalDistance",
+      "value": 3
+    },
+    "sprint": {
+      "id": "sprint",
+      "value": true
+    }
+  },
+  "Elytra Flight": {
+    "rocketInterval": {
+      "id": "rocketInterval",
+      "value": 10
+    },
+    "autoTakeoff": {
+      "id": "autoTakeoff",
+      "value": true
+    }
+  },
+  "Auto Bridge": {
+    "mode": {
+      "id": "mode",
+      "value": 0
+    },
+    "placeDelay": {
+      "id": "placeDelay",
+      "value": 1
+    },
+    "swapToBlocks": {
+      "id": "swapToBlocks",
+      "value": true
+    },
+    "towerMode": {
+      "id": "towerMode",
+      "value": false
+    }
+  },
+  "Auto Tool": {
+    "enabled": {
+      "id": "enabled",
+      "value": false
+    },
+    "swapBack": {
+      "id": "swapBack",
+      "value": true
+    },
+    "swapDelay": {
+      "id": "swapDelay",
+      "value": 5
+    },
+    "onlyWhenMining": {
+      "id": "onlyWhenMining",
+      "value": true
+    },
+    "mode": {
+      "id": "mode",
+      "value": 0
+    },
+    "includeAxes": {
+      "id": "includeAxes",
+      "value": true
+    },
+    "includeShovels": {
+      "id": "includeShovels",
+      "value": true
+    },
+    "includePickaxes": {
+      "id": "includePickaxes",
+      "value": true
+    },
+    "includeHoes": {
+      "id": "includeHoes",
+      "value": false
+    }
+  },
+  "Inventory Sort": {
+    "enabled": {
+      "id": "enabled",
+      "value": false
+    },
+    "mode": {
+      "id": "mode",
+      "value": 0
+    },
+    "sortInventory": {
+      "id": "sortInventory",
+      "value": true
+    },
+    "sortHotbar": {
+      "id": "sortHotbar",
+      "value": true
+    },
+    "sortContainers": {
+      "id": "sortContainers",
+      "value": false
+    },
+    "stackItems": {
+      "id": "stackItems",
+      "value": true
+    },
+    "moveToContainers": {
+      "id": "moveToContainers",
+      "value": false
+    },
+    "trashBehavior": {
+      "id": "trashBehavior",
+      "value": 0
+    }
+  },
+  "No Fall": {
+    "enabled": {
+      "id": "enabled",
+      "value": false
+    },
+    "mode": {
+      "id": "mode",
+      "value": 0
+    },
+    "maxFallDistance": {
+      "id": "maxFallDistance",
+      "value": 0
+    },
+    "onlyWhenFalling": {
+      "id": "onlyWhenFalling",
+      "value": true
+    },
+    "resetFallDistance": {
+      "id": "resetFallDistance",
+      "value": true
+    },
+    "packetDelay": {
+      "id": "packetDelay",
+      "value": 2
+    }
+  },
+  "Auto Totem": {
+    "gappleFallback": {
+      "id": "gappleFallback",
+      "value": true
+    },
+    "offhandCrystal": {
+      "id": "offhandCrystal",
+      "value": false
+    }
+  },
+  "Freecam": {
+    "speed": {
+      "id": "speed",
+      "value": 5
+    },
+    "fastSpeed": {
+      "id": "fastSpeed",
+      "value": 20
+    },
+    "remoteMine": {
+      "id": "remoteMine",
+      "value": true
+    },
+    "remotePlace": {
+      "id": "remotePlace",
+      "value": false
+    },
+    "noClip": {
+      "id": "noClip",
+      "value": true
+    },
+    "renderPlayer": {
+      "id": "renderPlayer",
+      "value": true
+    },
+    "chunkCulling": {
+      "id": "chunkCulling",
+      "value": true
+    },
+    "range": {
+      "id": "range",
+      "value": 50
+    }
+  }
+}

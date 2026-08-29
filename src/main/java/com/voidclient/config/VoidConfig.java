@@ -18,13 +18,15 @@ import java.util.Map;
 public class VoidConfig {
     
     private static VoidConfig instance;
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    public static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     
-    public int configVersion = 3; // Sprint 8: config migration version
+    public int configVersion = 4; // Sprint 8 + visual signal migration
     // General
     public boolean enabled = true;
     public boolean showNotifications = true;
     public boolean showHud = true;
+    /** Player-facing visual controls. Maximum quality remains the default. */
+    public VisualConfig visuals = new VisualConfig();
     // Phase 2 ULTIMATE engines — bypass toggles (default off, zero overhead)
     public boolean packetDisablerEnabled = false;
     public boolean tickPerfectMotionEnabled = false;
@@ -37,6 +39,16 @@ public class VoidConfig {
     public String llmModel = "qwen2.5:1.5b";
     public String llmEndpoint = "http://localhost:11434";
     
+    // Phase 4C: Swarm Coordination (opt-in, zero overhead when disabled)
+    public boolean swarmEnabled = false;
+    public int swarmMaxVirtualBots = 8;
+    public int swarmBotTickBudget = 1;
+    public int swarmCommsDelayTicks = 512;
+    public int swarmMemoryCapacity = 1000;
+
+    // PH10 10.6 - Theme Editor
+    public ThemeConfig theme = new ThemeConfig();
+
     // Safety
     public SafetyConfig safety = new SafetyConfig();
     public AutomationConfig automation = new AutomationConfig();
@@ -67,7 +79,21 @@ public class VoidConfig {
         public int maxDelay = 200;
         public boolean autoSwapTools = true;
     }
+
+    public static class VisualConfig {
+        public boolean reducedMotion = false;
+        public boolean reducedGlow = false;
+        public boolean reducedParticles = false;
+        public boolean highContrast = false;
+        public float backgroundIntensity = 1.0f;
+        public float starfieldIntensity = 1.0f;
+        public float uiScale = 1.0f;
+    }
     
+    public static class ThemeConfig {
+        public int accentColor = 0xFF00D4AA;
+    }
+
     private VoidConfig() {}
     
     private static Path getConfigPath() {
@@ -85,15 +111,17 @@ public class VoidConfig {
                 String json = Files.readString(path);
                 JsonObject raw = GSON.fromJson(json, JsonObject.class);
                 int version = raw != null && raw.has("configVersion") ? raw.get("configVersion").getAsInt() : 1;
-                if (version < 3) {
-                    VoidClientMod.LOGGER.info("Migrating config v" + version + " -> v3");
-                    // v1->v2: added hudPanelPositions, v2->v3: added moduleHotkeys, configVersion
+                if (version < 4) {
+                    VoidClientMod.LOGGER.info("Migrating config v" + version + " -> v4");
+                    // v1->v2: added hudPanelPositions, v2->v3: added moduleHotkeys,
+                    // v3->v4: added the visual signal controls.
                     instance = GSON.fromJson(json, VoidConfig.class);
                     if (instance.hudPanelPositions == null) instance.hudPanelPositions = new HashMap<>();
                     if (instance.moduleHotkeys == null) instance.moduleHotkeys = new HashMap<>();
-                    instance.configVersion = 3;
+                    if (instance.visuals == null) instance.visuals = new VisualConfig();
+                    instance.configVersion = 4;
                     instance.save();
-                    VoidClientMod.LOGGER.info("Config migrated to v3");
+                    VoidClientMod.LOGGER.info("Config migrated to v4");
                 } else {
                     instance = GSON.fromJson(json, VoidConfig.class);
                     VoidClientMod.LOGGER.info("Config loaded v" + version);
@@ -101,7 +129,7 @@ public class VoidConfig {
             } else {
                 instance = new VoidConfig();
                 instance.save();
-                VoidClientMod.LOGGER.info("Created default config v3");
+                VoidClientMod.LOGGER.info("Created default config v4");
             }
         } catch (Exception e) {
             VoidClientMod.LOGGER.error("Failed to load config (fallback to default)", e);
@@ -113,11 +141,24 @@ public class VoidConfig {
                 if (Files.exists(path2)) Files.move(path2, path2.resolveSibling("config.json.corrupted." + System.currentTimeMillis()));
             } catch (Exception ignored) {}
         }
+
+        if (instance.visuals == null) instance.visuals = new VisualConfig();
+        instance.visuals.backgroundIntensity = normalizeIntensity(instance.visuals.backgroundIntensity);
+        instance.visuals.starfieldIntensity = normalizeIntensity(instance.visuals.starfieldIntensity);
+        instance.visuals.uiScale = Math.max(0.75f, Math.min(1.5f, instance.visuals.uiScale));
         
         // Load per-module settings
         instance.loadModuleSettings();
         
         return instance;
+    }
+
+    private static float clamp01(float value) {
+        return Float.isFinite(value) ? Math.max(0f, Math.min(1f, value)) : 1f;
+    }
+
+    private static float normalizeIntensity(float value) {
+        return !Float.isFinite(value) || value <= 0f ? 1f : clamp01(value);
     }
     
     public void save() {
@@ -204,6 +245,8 @@ public class VoidConfig {
     public void reset() {
         safety = new SafetyConfig();
         automation = new AutomationConfig();
+        visuals = new VisualConfig();
+        com.voidclient.ui.render.VoidRender.setReducedMotion(false);
         enabled = true;
         showNotifications = true;
         showHud = true;

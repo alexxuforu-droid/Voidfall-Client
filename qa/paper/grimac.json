@@ -1,0 +1,12 @@
+{
+  "project": "grimac",
+  "name": "GrimAC",
+  "version": "2.3.73",
+  "loader": "Paper/Bukkit",
+  "minecraft": "1.21.1",
+  "channel": "stable",
+  "source": "https://github.com/GrimAnticheat/Grim/releases",
+  "download": "https://cdn.modrinth.com/data/1u6JkXh5/versions/1FIGlM6Q/grimac-bukkit-2.3.73.jar",
+  "sha512": "bf9be1194eb45afe1dec6bd8e98d078dacf41539025c8aabe24d31337cbea86625774e30842568b47f34ca174472c724c7876cc30793945e7408b03609672655",
+  "verifiedAt": "2026-08-26"
+}

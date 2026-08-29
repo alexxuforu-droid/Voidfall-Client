@@ -1,6 +1,7 @@
 package com.voidclient.ui.render;
 
 import com.voidclient.ui.theme.VoidTheme;
+import com.voidclient.config.VoidConfig;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -25,32 +26,34 @@ import java.util.Random;
 public final class VoidRender {
 
     private VoidRender() {}
+    private static final Identifier DISPLAY_FONT = Identifier.of("minecraft", "title");
 
     // ================= TOKENS =================
 
     /** Deepest layer — screen background. Black means black (THE BLACK LOCK v2.1). */
     public static final int VOID        = 0xFF000000;
     /** Brand background — near-black, zero blue hue. */
-    public static final int BG          = 0xFF050507;
-    public static final int SURFACE     = 0xFF0C0C10;
-    public static final int SURFACE_2   = 0xFF141419;
-    public static final int SURFACE_3   = 0xFF1D1D24;
+    public static final int BG          = 0xFF050608;
+    public static final int SURFACE     = 0xFF0F1115;
+    public static final int SURFACE_2   = 0xFF171A20;
+    public static final int SURFACE_3   = 0xFF20242C;
 
-    public static final int ACCENT      = 0xFF00D4AA; // the only color
-    public static final int ACCENT_HI   = 0xFFB8FFF2; // hot tip / flash state
-    public static final int ACCENT_DIM  = 0xFF00806A;
-    public static final int ACCENT_GLOW = 0x5500D4AA;
+    /** Signal accent: deliberately cooler and quieter than the old full-surface teal. */
+    public static final int ACCENT      = 0xFF63D8D2;
+    public static final int ACCENT_HI   = 0xFFEFFFFC;
+    public static final int ACCENT_DIM  = 0xFF2F8580;
+    public static final int ACCENT_GLOW = 0x5563D8D2;
 
     public static final int OK          = 0xFF00E676;
     public static final int WARN        = 0xFFFFB300;
     public static final int ERROR       = 0xFFFF3B5C;
     public static final int INFO        = 0xFF9BA6C2; // demoted from sky-blue: info is neutral now
 
-    public static final int TEXT        = 0xFFF2F2F2;
-    public static final int TEXT_2      = 0xFF9A9AA2;
-    public static final int TEXT_3      = 0xFF5C5C64;
+    public static final int TEXT        = 0xFFF7F8FA;
+    public static final int TEXT_2      = 0xFFADB3BC;
+    public static final int TEXT_3      = 0xFF6B717C;
 
-    public static final int LINE        = 0xFF26262E;
+    public static final int LINE        = 0xFF2C3038;
 
     // ==== Legacy aliases (migration shims) ====
     public static final int COLOR_PRIMARY         = VOID;
@@ -205,6 +208,22 @@ public final class VoidRender {
         ctx.fillGradient(x, y, x + w, y + h, colorStart, colorEnd);
     }
 
+    /** Shared Deep Void screen foundation for every player-facing screen. */
+    public static void voidBackdrop(DrawContext ctx, int width, int height) {
+        ctx.fill(0, 0, width, height, VOID);
+        VoidConfig.VisualConfig visuals = VoidConfig.getInstance().visuals;
+        float intensity = visuals == null ? 1f : visuals.backgroundIntensity;
+        float starAlpha = 0.72f * (visuals == null ? 1f : visuals.starfieldIntensity);
+        starfield(ctx, width, height, starAlpha);
+        gridPerspective(ctx, width, height, 0.016f * intensity);
+        if (visuals == null || !visuals.reducedParticles) fallingStar(ctx, width, height);
+        eventHorizon(ctx, width, height, intensity);
+        // Keep the bottom genuinely bottomless and the edges visually quiet.
+        drawGradient(ctx, 0, (int) (height * 0.62f), width, (int) (height * 0.38f),
+            0x00000000, withAlpha(VOID, 110));
+        drawGradient(ctx, 0, 0, width, 18, withAlpha(VOID, 90), 0x00000000);
+    }
+
     // ================= BACKDROP =================
 
     /** Static seeded starfield. Zero per-frame allocation, zero flicker. */
@@ -249,7 +268,7 @@ public final class VoidRender {
     // ================= SHARED EFFECTS (VISUAL_OVERHAUL §3) =================
 
     // ---- A02 falling star: 1px white streak ~30° off vertical, 400ms, every 15–30s ----
-    private static final Random FS_RND = new Random();
+    private static final Random FS_RND = new Random(0x00D4AAAL);
     private static long fsNextAt = 0L;
     private static boolean fsActive = false;
     private static float fsX, fsY;
@@ -541,10 +560,29 @@ public final class VoidRender {
         return font();
     }
 
+    /** Bottomless receiver for the starfall. */
+    public static void eventHorizon(DrawContext ctx, int width, int height, float intensity) {
+        if (intensity <= 0.01f) return;
+        int horizonY = Math.round(height * 0.72f);
+        drawGradient(ctx, 0, horizonY, width, height - horizonY,
+            withAlpha(0x0B0D11, (int) (95 * intensity)), withAlpha(VOID, (int) (235 * intensity)));
+        hairlineH(ctx, 0, horizonY, width, withAlpha(TEXT, (int) (22 * intensity)));
+        hairlineH(ctx, width / 5, horizonY + 2, width * 3 / 5,
+            withAlpha(ACCENT_HI, (int) (12 * intensity)));
+    }
+
+    /** Text styled with the resource-pack Russo One title face when available. */
+    public static Text displayText(String value) {
+        return Text.literal(value).setStyle(net.minecraft.text.Style.EMPTY.withFont(DISPLAY_FONT));
+    }
+
     /** Minimal glow: accent underlay pass at low alpha. Sparingly! */
     public static void drawGlowText(DrawContext ctx, String text, int x, int y, int color, float intensity) {
         TextRenderer tr = font();
-        if (intensity > 0.03f && !reducedMotion) {
+        boolean reducedGlow = false;
+        try { reducedGlow = VoidConfig.getInstance().visuals != null && VoidConfig.getInstance().visuals.reducedGlow; }
+        catch (Exception ignored) {}
+        if (intensity > 0.03f && !reducedMotion && !reducedGlow) {
             int ga = (int) (90 * Math.min(1f, intensity));
             ctx.drawTextWithShadow(tr, text, x, y, withAlpha(color, ga));
         }
@@ -561,7 +599,8 @@ public final class VoidRender {
     /** Display-font centered title (Russo One). */
     public static void drawTitle(DrawContext ctx, String text, int centerX, int y, int color) {
         TextRenderer tr = fontDisplay();
-        ctx.drawTextWithShadow(tr, text, centerX - tr.getWidth(text) / 2, y, color);
+        Text styled = displayText(text);
+        ctx.drawTextWithShadow(tr, styled, centerX - tr.getWidth(styled) / 2, y, color);
     }
 
     /** P7 tabular numbers — fixed 6px advance per digit, no dancing (VISUAL_ROADMAP §8). */

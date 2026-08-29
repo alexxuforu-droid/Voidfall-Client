@@ -1,0 +1,43 @@
+
+> Configure project :
+Fabric Loom: 1.10.5
+
+> Task :compileJava
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Z:\Roblox HACKER\Void client\src\main\java\com\voidclient\mixin\ClientWorldAccessor.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :processResources
+Build file 'Z:\Roblox HACKER\Void client\build.gradle': line 33
+Invocation of Task.project at execution time has been deprecated. This will fail with an error in Gradle 10.0. This API is incompatible with the configuration cache, which will become the only mode supported by Gradle in a future release. Consult the upgrading guide for further information: https://docs.gradle.org/8.14.3/userguide/upgrading_version_7.html#task_project
+	at build_tgpa3t3f09f1r70bj6h8zio0$_run_closure5$_closure10.doCall$original(Z:\Roblox HACKER\Void client\build.gradle:33)
+	(Run with --stacktrace to get the full stack trace of this deprecation warning.)
+
+> Task :classes
+> Task :jar
+> Task :compileTestJava NO-SOURCE
+> Task :processIncludeJars UP-TO-DATE
+> Task :sourcesJar
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test NO-SOURCE
+> Task :validateAccessWidener UP-TO-DATE
+> Task :check UP-TO-DATE
+> Task :remapJar
+> Task :remapSourcesJar
+> Task :assemble
+> Task :build
+
+> Task :incrementBuild
+Auto-incremented build number to: 19
+Build file 'Z:\Roblox HACKER\Void client\build.gradle': line 63
+Invocation of Task.project at execution time has been deprecated. This will fail with an error in Gradle 10.0. This API is incompatible with the configuration cache, which will become the only mode supported by Gradle in a future release. Consult the upgrading guide for further information: https://docs.gradle.org/8.14.3/userguide/upgrading_version_7.html#task_project
+	at build_tgpa3t3f09f1r70bj6h8zio0$_run_closure9$_closure13.doCall$original(Z:\Roblox HACKER\Void client\build.gradle:63)
+	(Run with --stacktrace to get the full stack trace of this deprecation warning.)
+Full version: 4.0.0-b19
+
+[Incubating] Problems report is available at: file:///Z:/Roblox%20HACKER/Void%20client/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 15s
+9 actionable tasks: 7 executed, 2 up-to-date

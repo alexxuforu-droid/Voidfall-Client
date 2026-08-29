@@ -88,6 +88,10 @@ public class GotoModule extends Module {
         }
     }
     
+    public void setTarget(BlockPos dest) {
+        setDestination(dest);
+    }
+    
     public void setDestination(int x, int y, int z) {
         setDestination(new BlockPos(x, y, z));
     }

@@ -1,0 +1,24 @@
+{
+  "default": {
+    "bindings": {}
+  },
+  "pvp": {
+    "bindings": {
+      "Velocity": "V",
+      "AutoTotem": "K",
+      "KillAura": "J"
+    }
+  },
+  "travel": {
+    "bindings": {
+      "Goto": "G",
+      "BoatFly": "B"
+    }
+  },
+  "building": {
+    "bindings": {
+      "Tower": "G",
+      "ScaffoldPvP": "B"
+    }
+  }
+}

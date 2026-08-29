@@ -1,0 +1,373 @@
+package main
+
+import (
+	"embed"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"time"
+)
+
+func secureHandler(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https://mc-heads.net https://cdn.modrinth.com https://cdn-raw.modrinth.com https://edge.forgecdn.net; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'")
+		next.ServeHTTP(w, r)
+	})
+}
+
+//go:embed ui
+var uiFS embed.FS
+
+func registerRoutes(a *App, mux *http.ServeMux) {
+	// static UI
+	uiRoot, _ := fs.Sub(uiFS, "ui")
+	mux.Handle("/", http.FileServer(http.FS(uiRoot)))
+	registerModRoutes(a, mux)
+
+	// state
+	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, a.snapshot()) })
+	mux.HandleFunc("GET /api/events", a.sseHandler)
+	mux.HandleFunc("GET /api/logs", func(w http.ResponseWriter, r *http.Request) {
+		a.mu.Lock()
+		logs := append([]string(nil), a.logs...)
+		a.mu.Unlock()
+		writeJSON(w, 200, logs)
+	})
+
+	// settings
+	mux.HandleFunc("POST /api/settings", func(w http.ResponseWriter, r *http.Request) {
+		var s Settings
+		if err := readBody(r, &s); err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		if s.RamMB == 0 {
+			s.RamMB = 4096
+		}
+		a.mu.Lock()
+		if s.CurseForgeAPIKey == "" {
+			s.CurseForgeAPIKey = a.settings.CurseForgeAPIKey
+		}
+		if s.RamMB < 1024 {
+			s.RamMB = 1024
+		}
+		if s.RamMB > 32768 {
+			s.RamMB = 32768
+		}
+		a.settings = s
+		err := saveJSON(settingsPath(), s)
+		java, javaErr := a.javaExe()
+		a.mu.Unlock()
+		if err != nil {
+			writeJSON(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+		jstatus := "not found"
+		if javaErr == nil {
+			jstatus = java
+		}
+		writeJSON(w, 200, map[string]string{"java": jstatus})
+	})
+	mux.HandleFunc("GET /api/java", func(w http.ResponseWriter, r *http.Request) {
+		java, err := a.javaExe()
+		if err != nil {
+			writeJSON(w, 200, map[string]string{"ok": "false", "path": ""})
+			return
+		}
+		writeJSON(w, 200, map[string]string{"ok": "true", "path": java})
+	})
+
+	// accounts / auth
+	mux.HandleFunc("GET /api/accounts", func(w http.ResponseWriter, r *http.Request) {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		writeJSON(w, 200, map[string]interface{}{"accounts": a.accounts, "selected": a.selected, "authFlow": a.authFlow})
+	})
+	mux.HandleFunc("POST /api/auth/msa/start", func(w http.ResponseWriter, r *http.Request) {
+		go a.msaDeviceFlow()
+		writeJSON(w, 200, map[string]bool{"started": true})
+	})
+	mux.HandleFunc("POST /api/auth/cancel", func(w http.ResponseWriter, r *http.Request) {
+		a.mu.Lock()
+		a.authFlow = AuthFlow{Active: false}
+		a.authCancel = true
+		a.mu.Unlock()
+		a.hub.pub("auth", a.authFlow)
+		writeJSON(w, 200, map[string]bool{"cancelled": true})
+	})
+	mux.HandleFunc("POST /api/auth/offline", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Name string `json:"name"`
+		}
+		if err := readBody(r, &req); err != nil || len(req.Name) < 2 || len(req.Name) > 16 {
+			writeJSON(w, 400, map[string]string{"error": "invalid name"})
+			return
+		}
+		for _, c := range req.Name {
+			ok := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'
+			if !ok {
+				writeJSON(w, 400, map[string]string{"error": "letters/digits/underscore only"})
+				return
+			}
+		}
+		acc := &Account{
+			Type: "offline", Name: req.Name,
+			UUID:      offlineUUID(req.Name),
+			CreatedAt: time.Now().Format(time.RFC3339),
+		}
+		a.addAccount(acc)
+		writeJSON(w, 200, acc)
+	})
+	mux.HandleFunc("POST /api/account/select", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			UUID string `json:"uuid"`
+		}
+		if err := readBody(r, &req); err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		a.mu.Lock()
+		found := false
+		for _, acc := range a.accounts {
+			if acc.UUID == req.UUID {
+				found = true
+			}
+		}
+		if found {
+			a.selected = req.UUID
+		}
+		a.mu.Unlock()
+		if !found {
+			writeJSON(w, 404, map[string]string{"error": "no such account"})
+			return
+		}
+		a.persistAccounts()
+		writeJSON(w, 200, map[string]bool{"ok": true})
+	})
+	mux.HandleFunc("POST /api/account/signout", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			UUID string `json:"uuid"`
+		}
+		_ = readBody(r, &req)
+		a.mu.Lock()
+		out := a.accounts[:0]
+		for _, acc := range a.accounts {
+			if acc.UUID != req.UUID {
+				out = append(out, acc)
+			}
+		}
+		a.accounts = out
+		if a.selected == req.UUID {
+			if len(a.accounts) > 0 {
+				a.selected = a.accounts[0].UUID
+			} else {
+				a.selected = ""
+			}
+		}
+		a.mu.Unlock()
+		a.persistAccounts()
+		writeJSON(w, 200, map[string]bool{"ok": true})
+	})
+
+	// game pipeline
+	mux.HandleFunc("POST /api/game/prepare", func(w http.ResponseWriter, r *http.Request) {
+		go func() {
+			if err := a.ensureVersion(); err != nil {
+				a.setGame(func(g *GameState) { g.Status, g.Err = "idle", err.Error() })
+				a.slog("ERROR", "prepare failed: "+err.Error())
+			} else {
+				a.setGame(func(g *GameState) { g.Status, g.Stage = "idle", "ready" })
+				a.slog("INFO", "version files ready")
+			}
+		}()
+		writeJSON(w, 200, map[string]bool{"started": true})
+	})
+	mux.HandleFunc("POST /api/game/launch", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ServerAddr string `json:"serverAddr,omitempty"`
+			Fullscreen bool   `json:"fullscreen,omitempty"`
+		}
+		if err := readBody(r, &req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		serverAddr, err := normalizeServerAddr(req.ServerAddr)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		go func() {
+			if err := a.launchGame(serverAddr, req.Fullscreen); err != nil {
+				a.setGame(func(g *GameState) { g.Status, g.Err = "idle", err.Error() })
+				a.slog("ERROR", "launch failed: "+err.Error())
+			}
+		}()
+		writeJSON(w, 200, map[string]bool{"started": true})
+	})
+	mux.HandleFunc("POST /api/game/stop", func(w http.ResponseWriter, r *http.Request) {
+		if err := a.stopGame(); err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]bool{"ok": true})
+	})
+
+	// AI (Ollama / LLM toggle for the mod)
+	mux.HandleFunc("GET /api/ai/status", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, aiStatus())
+	})
+	mux.HandleFunc("POST /api/ai/config", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Enabled bool   `json:"enabled"`
+			Model   string `json:"model"`
+			NoGPU   bool   `json:"noGpu"`
+		}
+		if err := readBody(r, &req); err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		if err := writeLLMConfig(req.Enabled, req.Model, req.NoGPU); err != nil {
+			writeJSON(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+		if req.Enabled && ollamaUnavailable() {
+			go func() {
+				if err := ensureOllama(req.Model, a); err != nil {
+					a.slog("ERROR", err.Error())
+				}
+			}()
+		}
+		writeJSON(w, 200, map[string]bool{"ok": true})
+	})
+	mux.HandleFunc("POST /api/ai/test", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Model string `json:"model"`
+		}
+		if err := readBody(r, &req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if !validModelName(req.Model) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "valid model required"})
+			return
+		}
+		if ollamaUnavailable() {
+			go func() {
+				if err := ensureOllama(req.Model, a); err != nil {
+					a.slog("ERROR", err.Error())
+				}
+			}()
+			writeJSON(w, http.StatusAccepted, map[string]interface{}{"ok": false, "installing": true})
+			return
+		}
+		writeJSON(w, 200, aiTest(req.Model))
+	})
+	mux.HandleFunc("POST /api/ai/pull", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Model string `json:"model"`
+		}
+		if err := readBody(r, &req); err != nil || req.Model == "" {
+			writeJSON(w, 400, map[string]string{"error": "model required"})
+			return
+		}
+		if ollamaUnavailable() {
+			go func() {
+				if err := ensureOllama(req.Model, a); err != nil {
+					a.slog("ERROR", err.Error())
+				}
+			}()
+		} else {
+			go aiPull(req.Model, a)
+		}
+		writeJSON(w, 200, map[string]bool{"started": true})
+	})
+}
+
+type snapshot struct {
+	Settings    Settings    `json:"settings"`
+	Accounts    interface{} `json:"accounts"`
+	Selected    string      `json:"selected"`
+	AuthFlow    AuthFlow    `json:"authFlow"`
+	Game        GameState   `json:"game"`
+	ModJar      string      `json:"modJar"`
+	ModBuild    int         `json:"modBuild"`
+	ModSHA256   string      `json:"modSha256,omitempty"`
+	ModVerified bool        `json:"modVerified"`
+	LLM         LLMConfig   `json:"llm"`
+	Version     string      `json:"versionInfo"`
+}
+
+func (a *App) snapshot() snapshot {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	settings := a.settings
+	settings.CurseForgeAPIKey = ""
+	artifact := findModArtifact()
+	llm := readLLMConfig()
+	v := ""
+	if artifact.Path != "" {
+		v = base(artifact.Path)
+	}
+	modHash := ""
+	if artifact.Path != "" {
+		modHash = sha256File(artifact.Path)
+	}
+	return snapshot{
+		Settings: settings, Accounts: a.accounts, Selected: a.selected,
+		AuthFlow: a.authFlow, Game: a.game, ModJar: v, ModBuild: artifact.Build,
+		ModSHA256: modHash, ModVerified: modHash != "", LLM: llm,
+		Version: mcVersion + " · Fabric " + loaderVer,
+	}
+}
+
+func (a *App) addAccount(acc *Account) {
+	a.mu.Lock()
+	replaced := false
+	for i, e := range a.accounts {
+		if e.UUID == acc.UUID || (e.Type == acc.Type && e.Name == acc.Name) {
+			a.accounts[i] = acc
+			replaced = true
+		}
+	}
+	if !replaced {
+		a.accounts = append(a.accounts, acc)
+	}
+	a.selected = acc.UUID
+	a.authFlow = AuthFlow{Active: false, Account: acc}
+	a.mu.Unlock()
+	a.persistAccounts()
+	a.hub.pub("auth", a.authFlow)
+}
+
+func (a *App) sseHandler(w http.ResponseWriter, r *http.Request) {
+	fl, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "sse unsupported", 500)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("X-Accel-Buffering", "no")
+	ch := a.hub.sub()
+	defer a.hub.unsub(ch)
+	// initial ping so EventSource fires open immediately
+	fmt.Fprint(w, ": hi\n\n")
+	fl.Flush()
+	for {
+		select {
+		case b := <-ch:
+			_, _ = w.Write(append(append([]byte("data: "), b...), '\n', '\n'))
+			fl.Flush()
+		case <-r.Context().Done():
+			return
+		case <-time.After(20 * time.Second):
+			fmt.Fprint(w, ": keepalive\n\n")
+			fl.Flush()
+		}
+	}
+}
+
+// authCancel is polled by the device-flow loop; guarded by a.mu.

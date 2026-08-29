@@ -1,16 +1,18 @@
-// VOIDFALL LAUNCHER — Approach D (longtermgoal.md)
-// Native, dependency-free (Go stdlib only): manifest fetch -> libraries ->
-// assets -> authlib auth (or offline) -> KnotClient launch with Voidfall brand.
-// Instance isolation under instances/{name}/. LLM toggle writes config/voidfall/llm.json.
-//
-// Build:  cd launcher && go build -o voidfall-launcher.exe .
+// VOIDFALL LAUNCHER v2 — native window (Edge app-mode) + embedded UI.
+// Backend: Go stdlib only. Auth: MSA device-code flow (official Java title ID,
+// or custom Azure client id) -> XBL -> XSTS -> Minecraft services.
+// Pipeline: manifest -> libraries(+natives) -> assets -> client jar -> KnotClient.
 package main
 
 import (
-	"bufio"
+	"crypto/sha1"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -21,93 +23,198 @@ import (
 	"time"
 )
 
-// ==== VOIDFALL palette (THE BLACK LOCK — true black, cyan only) ====
 const (
-	ansiBg    = "\033[40;0;0;0m"
-	ansiReset = "\033[0m"
-	ansiCyan  = "\033[38;2;0;212;170m"
-	ansiDim   = "\033[38;2;154;154;162m"
-	ansiText  = "\033[38;2;242;242;242m"
-	ansiRed   = "\033[38;2;255;59;92m"
-	ansiOK    = "\033[38;2;0;230;118m"
+	mcVersion   = "1.21.1"
+	loaderVer   = "0.16.5"
+	apiJarName  = "fabric-api-0.105.0+1.21.1.jar"
+	dataDirName = "launcher-data"
+
+	// Official Minecraft: Java Edition (Win32) title app — same default the
+	// open-source MinecraftAuth library uses; works via the legacy
+	// login.live.com endpoints without any Azure registration.
+	javaTitleClientID = "00000000402b5328"
+	titleAuthScope    = "service::user.auth.xboxlive.com::MBI_SSL"
 )
 
-const (
-	mcVersion    = "1.21.1"
-	loaderJar    = "launcher/libs/fabric-loader-0.16.5.jar"
-	apiJar       = "launcher/libs/fabric-api-0.105.0+1.21.1.jar"
-	modJar       = "build/libs/void-client-4.0.0.jar"
-	manifestURL  = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
-	instanceName = "default"
+var (
+	root         string // working root: repo dir containing build/libs, instances/ ...
+	logFile      *os.File
+	ui           embed.FS
+	instanceFile *os.File
 )
 
-var logFile *os.File
+func p(parts ...string) string { return filepath.Join(parts...) }
+
+// ============================== settings/state ==============================
+
+type Settings struct {
+	CustomMsClientID string `json:"customMsClientId,omitempty"` // optional Azure app override (v2 endpoint)
+	CurseForgeAPIKey string `json:"curseForgeApiKey,omitempty"` // optional official CurseForge API key; never logged
+	JavaPath         string `json:"javaPath,omitempty"`
+	RamMB            int    `json:"ramMB"`
+	ExtraJvmArgs     string `json:"extraJvmArgs,omitempty"`
+}
+
+type Account struct {
+	Type      string `json:"type"` // msa | offline
+	Name      string `json:"name"`
+	UUID      string `json:"uuid"`
+	MsRefresh string `json:"msRefresh,omitempty"`
+	MCAccess  string `json:"mcAccess,omitempty"`
+	MCExpUnix int64  `json:"mcExpUnix,omitempty"`
+	CreatedAt string `json:"createdAt"`
+}
+
+type AuthFlow struct {
+	Active   bool     `json:"active"`
+	UserCode string   `json:"userCode,omitempty"`
+	URL      string   `json:"url,omitempty"`
+	Error    string   `json:"error,omitempty"`
+	Account  *Account `json:"account,omitempty"`
+}
+
+// authCancel is set by /api/auth/cancel; polled by the device-flow loop.
+
+type GameState struct {
+	Status string `json:"status"` // idle|preparing|launching|running
+	Stage  string `json:"stage,omitempty"`
+	Done   uint64 `json:"done,omitempty"`
+	Total  uint64 `json:"total,omitempty"`
+	Err    string `json:"error,omitempty"`
+	PID    int    `json:"pid,omitempty"`
+	Exit   string `json:"exit,omitempty"`
+}
+
+type Hub struct {
+	mu   sync.Mutex
+	subs map[chan []byte]struct{}
+}
+
+func newHub() *Hub { return &Hub{subs: map[chan []byte]struct{}{}} }
+
+func (h *Hub) pub(kind string, v interface{}) {
+	b, _ := json.Marshal(map[string]interface{}{"kind": kind, "data": v})
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.subs {
+		select {
+		case c <- b:
+		default:
+		}
+	}
+}
+
+func (h *Hub) sub() chan []byte {
+	c := make(chan []byte, 256)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.subs[c] = struct{}{}
+	return c
+}
+
+func (h *Hub) unsub(c chan []byte) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.subs, c)
+}
+
+type App struct {
+	mu         sync.Mutex
+	settings   Settings
+	accounts   []*Account
+	selected   string // uuid
+	authFlow   AuthFlow
+	authCancel bool
+	game       GameState
+	gameCmd    *exec.Cmd
+	logs       []string
+	hub        *Hub
+	prepMu     sync.Mutex
+}
 
 func logf(format string, a ...interface{}) {
-	line := fmt.Sprintf(format, a...)
+	line := time.Now().Format("15:04:05 ") + fmt.Sprintf(format, a...)
 	fmt.Println(line)
 	if logFile != nil {
-		fmt.Fprintf(logFile, "%s\n", strings.ReplaceAll(line, "\033", ""))
+		fmt.Fprintln(logFile, line)
 	}
 }
 
-// ==== mojang manifest types ====
-type manifest struct {
-	Versions []struct {
-		ID   string `json:"id"`
-		Type string `json:"type"`
-		URL  string `json:"url"`
-	} `json:"versions"`
+func (a *App) slog(level, msg string) {
+	a.mu.Lock()
+	if len(a.logs) > 4000 {
+		a.logs = a.logs[500:]
+	}
+	a.logs = append(a.logs, level+"|"+msg)
+	a.mu.Unlock()
+	a.hub.pub("log", map[string]string{"level": level, "msg": msg})
 }
 
-type versionJSON struct {
-	Downloads struct {
-		Client struct {
-			URL  string `json:"url"`
-			SHA1 string `json:"sha1"`
-			Size int64  `json:"size"`
-		} `json:"client"`
-	} `json:"downloads"`
-	Libraries []struct {
-		Name string `json:"name"`
-		URL  string `json:"url"`
-		Downloads struct {
-			Artifact struct {
-				Path string `json:"path"`
-				URL  string `json:"url"`
-			} `json:"artifact"`
-		} `json:"downloads"`
-		Rules []struct {
-			Action string `json:"action"`
-			OS     struct {
-				Name string `json:"name"`
-			} `json:"os"`
-		} `json:"rules"`
-	} `json:"libraries"`
-	AssetIndex struct {
-		ID   string `json:"id"`
-		URL  string `json:"url"`
-	} `json:"assetIndex"`
+func (a *App) setGame(fn func(*GameState)) {
+	a.mu.Lock()
+	fn(&a.game)
+	g := a.game
+	a.mu.Unlock()
+	a.hub.pub("game", g)
 }
 
-type assetIndex struct {
-	Objects map[string]struct {
-		Hash string `json:"hash"`
-	} `json:"objects"`
+func (a *App) progress(stage string, done, total uint64) {
+	a.setGame(func(g *GameState) {
+		if g.Status != "running" {
+			g.Status = "preparing"
+		}
+		g.Stage, g.Done, g.Total = stage, done, total
+	})
 }
 
-func httpGet(url string) ([]byte, error) {
-	resp, err := http.Get(url)
+func dataDir() string       { return p(root, dataDirName) }
+func settingsPath() string  { return p(dataDir(), "settings.json") }
+func accountsPath() string  { return p(dataDir(), "accounts.json") }
+func llmConfigPath() string { return p(root, "instances", "default", "config", "voidfall", "llm.json") }
+
+func loadJSON(path string, v interface{}) error {
+	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	defer resp.Body.Close()
-	return io.ReadAll(resp.Body)
+	return json.Unmarshal(b, v)
 }
 
-func download(url, dest string) error {
+func saveJSON(path string, v interface{}) error {
+	_ = os.MkdirAll(filepath.Dir(path), 0o755)
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, append(b, '\n'), 0o644)
+}
+
+func (a *App) persistAccounts() {
+	a.mu.Lock()
+	sel := a.selected
+	accs := a.accounts
+	a.mu.Unlock()
+	_ = saveJSON(accountsPath(), map[string]interface{}{"selected": sel, "accounts": accs})
+}
+
+// ============================== http helpers ==============================
+
+func writeJSON(w http.ResponseWriter, code int, v interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func readBody(r *http.Request, v interface{}) error {
+	defer r.Body.Close()
+	return json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(v)
+}
+
+func download(url, dest string, wantSHA string) error {
 	if st, err := os.Stat(dest); err == nil && st.Size() > 0 {
-		return nil // incremental: skip existing (SHA1 check elided for scaffold)
+		if wantSHA == "" || sha1File(dest) == wantSHA {
+			return nil
+		}
 	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return err
@@ -117,6 +224,9 @@ func download(url, dest string) error {
 		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("%s -> HTTP %d", url, resp.StatusCode)
+	}
 	tmp := dest + ".part"
 	f, err := os.Create(tmp)
 	if err != nil {
@@ -125,320 +235,312 @@ func download(url, dest string) error {
 	_, err = io.Copy(f, resp.Body)
 	f.Close()
 	if err != nil {
+		os.Remove(tmp)
 		return err
+	}
+	if wantSHA != "" && sha1File(tmp) != wantSHA {
+		os.Remove(tmp)
+		return fmt.Errorf("sha1 mismatch %s", dest)
 	}
 	return os.Rename(tmp, dest)
 }
 
-func osName() string {
-	switch runtime.GOOS {
-	case "windows":
-		return "windows"
-	case "darwin":
-		return "osx"
-	default:
-		return "linux"
-	}
-}
-
-func ruleAllows(rules []struct {
-	Action string `json:"action"`
-	OS     struct {
-		Name string `json:"name"`
-	} `json:"os"`
-}) bool {
-	allow := len(rules) == 0
-	for _, r := range rules {
-		if r.OS.Name == "" || r.OS.Name == osName() {
-			if r.Action == "allow" {
-				allow = true
-			} else if r.Action == "disallow" {
-				allow = false
-			}
-		}
-	}
-	return allow
-}
-
-// ==== pipeline ====
-
-func fetchVersion() (*versionJSON, string, error) {
-	logf("%s[1/5]%s manifest...", ansiCyan, ansiDim)
-	raw, err := httpGet(manifestURL)
+func sha1File(path string) string {
+	f, err := os.Open(path)
 	if err != nil {
-		return nil, "", err
+		return ""
 	}
-	var m manifest
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return nil, "", err
+	defer f.Close()
+	h := sha1.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return ""
 	}
-	for _, v := range m.Versions {
-		if v.ID == mcVersion {
-			vraw, err := httpGet(v.URL)
-			if err != nil {
-				return nil, "", err
-			}
-			var vj versionJSON
-			if err := json.Unmarshal(vraw, &vj); err != nil {
-				return nil, "", err
-			}
-			return &vj, v.URL, nil
-		}
-	}
-	return nil, "", fmt.Errorf("version %s not in manifest", mcVersion)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
-func downloadLibraries(vj *versionJSON) error {
-	logf("%s[2/5]%s libraries...", ansiCyan, ansiDim)
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 8)
-	fail := make(chan error, 1)
-	for _, lib := range vj.Libraries {
-		if !ruleAllows(lib.Rules) {
-			continue
-		}
-		url := lib.URL
-		if url == "" {
-			continue
-		}
-		path := lib.Downloads.Artifact.Path
-		if path == "" {
-			// coordinate fallback: group:artifact:ver -> group/artifact/ver/artifact-ver.jar
-			parts := strings.Split(lib.Name, ":")
-			if len(parts) != 3 {
-				continue
-			}
-			path = strings.ReplaceAll(parts[0], ".", "/") + "/" + parts[1] + "/" + parts[2] +
-				"/" + parts[1] + "-" + parts[2] + ".jar"
-		}
-		dest := filepath.Join("libraries", filepath.FromSlash(path))
-		wg.Add(1)
-		go func(u, d string) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			if err := download(u, d); err != nil {
-				select {
-				case fail <- err:
-				default:
-				}
-			}
-		}(url, dest)
-	}
-	wg.Wait()
-	select {
-	case e := <-fail:
-		return e
-	default:
-		return nil
-	}
-}
-
-func downloadAssets(vj *versionJSON) error {
-	logf("%s[3/5]%s assets (%s)...", ansiCyan, ansiDim, vj.AssetIndex.ID)
-	iraw, err := httpGet(vj.AssetIndex.URL)
+func sha256File(path string) string {
+	f, err := os.Open(path)
 	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+type instanceLockInfo struct {
+	PID     int    `json:"pid"`
+	URL     string `json:"url,omitempty"`
+	Started string `json:"started"`
+}
+
+func instanceLockPath() string { return p(dataDir(), "launcher.lock") }
+
+func processAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	// The current process is unambiguously alive. This also avoids a
+	// tasklist timing/formatting race when the lock is exercised in tests.
+	if pid == os.Getpid() {
+		return true
+	}
+	if runtime.GOOS == "windows" {
+		cmd := exec.Command("tasklist", "/FI", fmt.Sprintf("PID eq %d", pid), "/NH")
+		hideWindow(cmd)
+		out, err := cmd.Output()
+		return err == nil && strings.Contains(string(out), fmt.Sprint(pid))
+	}
+	cmd := exec.Command("kill", "-0", fmt.Sprint(pid))
+	return cmd.Run() == nil
+}
+
+func acquireInstanceLock() error {
+	if err := os.MkdirAll(dataDir(), 0o755); err != nil {
 		return err
 	}
-	var ai assetIndex
-	if err := json.Unmarshal(iraw, &ai); err != nil {
-		return err
-	}
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 16)
-	for _, obj := range ai.Objects {
-		h := obj.Hash
-		dest := filepath.Join("assets", "objects", h[:2], h)
-		if _, err := os.Stat(dest); err == nil {
-			continue
+	path := instanceLockPath()
+	for attempt := 0; attempt < 2; attempt++ {
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err == nil {
+			instanceFile = f
+			return writeInstanceLock("")
 		}
-		wg.Add(1)
-		go func(hash string) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			u := fmt.Sprintf("https://resources.download.minecraft.net/%s/%s", hash[:2], hash)
-			_ = download(u, filepath.Join("assets", "objects", hash[:2], hash))
-		}(h)
-	}
-	wg.Wait()
-	return nil
-}
-
-func downloadClient(vj *versionJSON) (string, error) {
-	logf("%s[4/5]%s client jar...", ansiCyan, ansiDim)
-	dest := filepath.Join("versions", mcVersion, "client.jar")
-	if err := download(vj.Downloads.Client.URL, dest); err != nil {
-		return "", err
-	}
-	return dest, nil
-}
-
-// ==== auth ====
-
-func authOnline() (user, uuid, token string, err error) {
-	// shells the authlib wrapper (see authlib-wrapper/AuthHelper.java)
-	home, _ := os.UserHomeDir()
-	cp := strings.Join([]string{
-		filepath.Join(home, ".gradle", "caches", "modules-2", "files-2.1", "com.mojang", "authlib"), // best-effort
-		"authlib-wrapper/authlib-wrapper.jar",
-	}, string(os.PathListSeparator))
-	out, err := exec.Command("java", "-cp", cp, "AuthHelper").CombinedOutput()
-	if err != nil {
-		return "", "", "", fmt.Errorf("authlib: %v (%s)", err, strings.TrimSpace(string(out)))
-	}
-	parts := strings.SplitN(strings.TrimSpace(string(out)), "|", 3)
-	if len(parts) != 3 {
-		return "", "", "", fmt.Errorf("authlib output malformed")
-	}
-	return parts[0], parts[1], parts[2], nil
-}
-
-// ==== launch ====
-
-func launch(vj *versionJSON, clientJar, user, uuid, token string) error {
-	logf("%s[5/5]%s launching Voidfall Client...", ansiCyan, ansiDim)
-	gameDir := filepath.Join("instances", instanceName)
-	for _, d := range []string{gameDir, filepath.Join(gameDir, "mods"), filepath.Join(gameDir, "config", "voidfall")} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
+		if !os.IsExist(err) {
 			return err
 		}
-	}
-	// mods into the instance
-	for _, j := range []string{modJar, apiJar} {
-		if _, err := os.Stat(j); err == nil {
-			dst := filepath.Join(gameDir, "mods", filepath.Base(j))
-			if _, err := os.Stat(dst); err != nil {
-				data, err := os.ReadFile(j)
-				if err == nil {
-					_ = os.WriteFile(dst, data, 0o644)
-				}
-			}
+		var old instanceLockInfo
+		if b, readErr := os.ReadFile(path); readErr == nil {
+			_ = json.Unmarshal(b, &old)
+		}
+		if processAlive(old.PID) {
+			return fmt.Errorf("launcher already running (pid %d)", old.PID)
+		}
+		// The owner is gone; this is a stale lock left by a crashed launcher.
+		if removeErr := os.Remove(path); removeErr != nil && !os.IsNotExist(removeErr) {
+			return removeErr
 		}
 	}
+	return fmt.Errorf("could not acquire launcher lock")
+}
 
-	var libs []string
-	_ = filepath.Walk("libraries", func(p string, info os.FileInfo, err error) error {
-		if err == nil && strings.HasSuffix(p, ".jar") {
-			libs = append(libs, p)
-		}
+func writeInstanceLock(url string) error {
+	if instanceFile == nil {
 		return nil
-	})
-	cp := []string{clientJar}
-	cp = append(cp, libs...)
-	cp = append(cp, loaderJar, filepath.Join(gameDir, "mods", filepath.Base(modJar)),
-		filepath.Join(gameDir, "mods", filepath.Base(apiJar)))
-	sep := ";"
-	if runtime.GOOS != "windows" {
-		sep = ":"
 	}
-	args := []string{
-		"-Xmx2G", "-Xms512M",
-		"-Dfabric.loader.brand=Voidfall",
-		"-Dfabric.loader.version=0.16.5",
-		"-cp", strings.Join(cp, sep),
-		"net.fabricmc.loader.impl.launch.knot.KnotClient",
-		"--username", user,
-		"--uuid", uuid,
-		"--accessToken", token,
-		"--version", mcVersion,
-		"--gameDir", gameDir,
-		"--assetsDir", "assets",
-		"--assetIndex", vj.AssetIndex.ID,
-		"--userType", "msa",
-		"--versionType", "release",
+	info := instanceLockInfo{PID: os.Getpid(), URL: url, Started: time.Now().UTC().Format(time.RFC3339)}
+	b, err := json.Marshal(info)
+	if err != nil {
+		return err
 	}
-	if runtime.GOOS == "darwin" {
-		args = append([]string{"-XstartOnFirstThread"}, args...)
+	if _, err := instanceFile.Seek(0, 0); err != nil {
+		return err
 	}
-	cmd := exec.Command("java", args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
+	if err := instanceFile.Truncate(0); err != nil {
+		return err
+	}
+	if _, err = instanceFile.Write(append(b, '\n')); err != nil {
+		return err
+	}
+	return instanceFile.Sync()
 }
 
-// ==== LLM config (longtermgoal LLM screen) ====
-
-func writeLLMConfig(enabled bool, model string) {
-	dir := filepath.Join("instances", instanceName, "config", "voidfall")
-	_ = os.MkdirAll(dir, 0o755)
-	cfg := fmt.Sprintf("{\n  \"enabled\": %t,\n  \"model\": \"%s\",\n  \"endpoint\": \"http://localhost:11434\"\n}\n", enabled, model)
-	_ = os.WriteFile(filepath.Join(dir, "llm.json"), []byte(cfg), 0o644)
+func releaseInstanceLock() {
+	if instanceFile != nil {
+		_ = instanceFile.Close()
+		instanceFile = nil
+	}
+	_ = os.Remove(instanceLockPath())
 }
 
-// ==== TUI (stdlib, black-lock palette) ====
-
-func banner() {
-	fmt.Printf("%s%s", ansiBg, ansiCyan)
-	fmt.Println("  __      __            _      __                 ")
-	fmt.Println("  \\ \\ /\\ / /__ _   _ ___| |_   \\ \\ _   _ _ __   ___ ")
-	fmt.Println("   \\ V  V / _ \\ | | / __| __|___\\ \\ | | | '_ \\ / _ \\")
-	fmt.Println("    \\ /\\  / (_) | |_| \\__ \\ ||_____\\ \\ |_| | | | |  __/")
-	fmt.Println("     \\/  \\/ \\___/ \\__,_|___/\\__|    \\_\\__,_|_| |_|\\___|")
-	fmt.Printf("%s  deep void terminal // launcher v0.1%s\n\n", ansiDim, ansiReset)
+func postJSON(url string, body interface{}, headers map[string]string) ([]byte, error) {
+	b, _ := json.Marshal(body)
+	req, err := http.NewRequest("POST", url, strings.NewReader(string(b)))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	out, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode >= 400 {
+		return out, fmt.Errorf("HTTP %d: %s", resp.StatusCode, truncate(string(out), 300))
+	}
+	return out, nil
 }
 
-func menu() string {
-	fmt.Printf("%s[1]%s play    %s[2]%s offline play    %s[3]%s AI: enable qwen2.5:1.5b    %s[4]%s AI: disable    %s[q]%s quit",
-		ansiCyan, ansiText, ansiCyan, ansiText, ansiCyan, ansiText, ansiCyan, ansiText, ansiCyan, ansiText)
-	fmt.Printf("\n%s> %s", ansiDim, ansiReset)
-	r := bufio.NewReader(os.Stdin)
-	line, _ := r.ReadString('\n')
-	return strings.TrimSpace(line)
+func postForm(url string, form map[string]string) ([]byte, error) {
+	vals := make([]string, 0, len(form))
+	for k, v := range form {
+		vals = append(vals, k+"="+urlQueryEscape(v))
+	}
+	body := strings.Join(vals, "&")
+	req, err := http.NewRequest("POST", url, strings.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	out, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode >= 400 {
+		return out, fmt.Errorf("HTTP %d: %s", resp.StatusCode, truncate(string(out), 300))
+	}
+	return out, nil
+}
+
+func urlQueryEscape(s string) string {
+	var sb strings.Builder
+	for _, c := range []byte(s) {
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~' {
+			sb.WriteByte(c)
+		} else if c == ' ' {
+			sb.WriteByte('+')
+		} else {
+			fmt.Fprintf(&sb, "%%%02X", c)
+		}
+	}
+	return sb.String()
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
+}
+
+// hideWindow sets CREATE_NO_WINDOW so helper processes don't flash consoles.
+func hideWindow(cmd *exec.Cmd) {
+	// windows-only; implemented in exec_windows.go / exec_other.go
+	setNoWindow(cmd)
+}
+
+// ============================== java ==============================
+
+func (a *App) javaExe() (string, error) {
+	a.mu.Lock()
+	jp := a.settings.JavaPath
+	a.mu.Unlock()
+	if jp != "" {
+		if _, err := os.Stat(jp); err == nil {
+			return jp, nil
+		}
+	}
+	if home := os.Getenv("JAVA_HOME"); home != "" {
+		cand := p(home, "bin", "java.exe")
+		if runtime.GOOS != "windows" {
+			cand = p(home, "bin", "java")
+		}
+		if _, err := os.Stat(cand); err == nil {
+			return cand, nil
+		}
+	}
+	return exec.LookPath("java")
+}
+
+// ============================== window opener ==============================
+
+func openWindow(u string) {
+	var cmd *exec.Cmd
+	// Do not create a private Chrome/Edge profile. Every invocation of the
+	// old app-mode path spawned a separate browser tree and could multiply
+	// renderer memory into gigabytes. The OS opener reuses the user's browser.
+	if runtime.GOOS == "windows" {
+		cmd = exec.Command("cmd", "/c", "start", "", u)
+	} else if runtime.GOOS == "darwin" {
+		cmd = exec.Command("open", u)
+	} else {
+		cmd = exec.Command("xdg-open", u)
+	}
+	hideWindow(cmd)
+	_ = cmd.Start()
+}
+
+// ============================== main ==============================
+
+func init() {
+	exePath, err := os.Executable()
+	if err == nil {
+		root = filepath.Dir(exePath)
+	}
+	if wd, err := os.Getwd(); root == "" && err == nil {
+		root = wd
+	}
+	_ = os.Chdir(root)
 }
 
 func main() {
-	_ = os.MkdirAll("logs", 0o755)
-	f, err := os.OpenFile(filepath.Join("logs", "launcher.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err == nil {
+	_ = os.MkdirAll(dataDir(), 0o755)
+	if err := acquireInstanceLock(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return
+	}
+	defer releaseInstanceLock()
+	if f, err := os.OpenFile(p(dataDir(), "launcher.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
 		logFile = f
 		defer f.Close()
 	}
-	banner()
 
-	for {
-		switch menu() {
-		case "1", "2":
-			start := time.Now()
-			vj, _, err := fetchVersion()
-			if err != nil {
-				logf("%sFAIL manifest: %v%s", ansiRed, err, ansiReset)
-				continue
-			}
-			if err := downloadLibraries(vj); err != nil {
-				logf("%sFAIL libraries: %v%s", ansiRed, err, ansiReset)
-				continue
-			}
-			if err := downloadAssets(vj); err != nil {
-				logf("%sFAIL assets: %v%s", ansiRed, err, ansiReset)
-				continue
-			}
-			clientJar, err := downloadClient(vj)
-			if err != nil {
-				logf("%sFAIL client: %v%s", ansiRed, err, ansiReset)
-				continue
-			}
-			user, uuid, token := "Player", "00000000-0000-0000-0000-000000000000", "0"
-			if menu_choice := "1"; menu_choice == "1" {
-				logf("%sauth%s authlib wrapper (offline fallback in scaffold)...", ansiCyan, ansiDim)
-				if u, id, t, err := authOnline(); err == nil {
-					user, uuid, token = u, id, t
-				} else {
-					logf("%sonline auth unavailable — offline mode%s", ansiDim, ansiReset)
-				}
-			}
-			logf("%sREADY in %.1fs — descending...%s", ansiOK, time.Since(start).Seconds(), ansiReset)
-			if err := launch(vj, clientJar, user, uuid, token); err != nil {
-				logf("%sgame exited: %v%s", ansiRed, err, ansiReset)
-			}
-		case "3":
-			writeLLMConfig(true, "qwen2.5:1.5b")
-			logf("%sAI enabled -> instances/%s/config/voidfall/llm.json%s", ansiOK, instanceName, ansiReset)
-		case "4":
-			writeLLMConfig(false, "")
-			logf("%sAI disabled (zero overhead)%s", ansiOK, instanceName, ansiReset)
-		case "q", "Q":
-			return
-		}
+	app := &App{hub: newHub()}
+	app.settings = Settings{RamMB: 4096}
+	_ = loadJSON(settingsPath(), &app.settings)
+	if app.settings.RamMB < 1024 {
+		app.settings.RamMB = 4096
+	}
+	var saved struct {
+		Selected string     `json:"selected"`
+		Accounts []*Account `json:"accounts"`
+	}
+	if err := loadJSON(accountsPath(), &saved); err == nil {
+		app.accounts, app.selected = saved.Accounts, saved.Selected
+	}
+	app.game.Status = "idle"
+
+	mux := http.NewServeMux()
+	registerRoutes(app, mux)
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "listen:", err)
+		return
+	}
+	urlStr := fmt.Sprintf("http://127.0.0.1:%d/", ln.Addr().(*net.TCPAddr).Port)
+	if err := writeInstanceLock(urlStr); err != nil {
+		logf("lock metadata: %v", err)
+	}
+	logf("VOIDFALL LAUNCHER — %s", urlStr)
+	logf("root=%s", root)
+
+	go func() {
+		time.Sleep(400 * time.Millisecond)
+		openWindow(urlStr)
+	}()
+
+	server := &http.Server{Handler: secureHandler(mux), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	if err := server.Serve(ln); err != nil {
+		logf("server exit: %v", err)
 	}
 }

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voidfall Launcher</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="starfield" id="starfield" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+<div class="shell">
+
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-mark">V</div>
+      <div>
+        <div class="brand-name">VOIDFALL</div>
+        <div class="brand-sub">LAUNCHER // COMMAND DECK</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <button class="nav-item active" data-view="play"><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg><span>PLAY</span></button>
+      <button class="nav-item" data-view="mods"><svg viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/><path d="M3 6h10M6 3v3M10 3v3M6 10h4"/></svg><span>MOD LIBRARY</span></button>
+      <button class="nav-item" data-view="account"><svg viewBox="0 0 16 16"><circle cx="8" cy="5" r="3"/><path d="M2 15c0-3.3 2.7-5 6-5s6 1.7 6 5z"/></svg><span>ACCOUNT</span></button>
+      <button class="nav-item" data-view="ai"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1"/><path d="M6 1v3M10 1v3M6 12v3M10 12v3M1 6h3M1 10h3M12 6h3M12 10h3"/></svg><span>AI</span></button>
+      <button class="nav-item" data-view="settings"><svg viewBox="0 0 16 16"><path d="M2 4h8M12 4h2M2 8h2M6 8h8M2 12h8M12 12h2" stroke-width="1.6"/><circle cx="10.5" cy="4" r="1.4"/><circle cx="4.5" cy="8" r="1.4"/><circle cx="10.5" cy="12" r="1.4"/></svg><span>SETTINGS</span></button>
+      <button class="nav-item" data-view="logs"><svg viewBox="0 0 16 16"><path d="M2 3h12M2 7h9M2 11h12"/></svg><span>LOGS</span></button>
+    </nav>
+    <div class="side-foot">
+      <div class="micro">BUILD</div>
+      <div class="mono" id="foot-version">—</div>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- PLAY -->
+    <section class="view active" data-view="play">
+      <div class="hero panel chamfer">
+        <div class="hero-left">
+          <div class="micro">INSTANCE · DEFAULT</div>
+          <h1 class="hero-title">VOIDFALL CLIENT</h1>
+          <div class="hero-meta mono" id="play-meta">MC — · —</div>
+          <div class="chips">
+            <span class="chip" id="chip-modjar">MOD: …</span>
+            <span class="chip" id="chip-account">NO ACCOUNT</span>
+            <span class="chip" id="chip-java">JAVA …</span>
+          </div>
+        </div>
+        <div class="hero-right">
+          <label class="micro" for="server-input">JOIN SERVER (OPTIONAL)</label>
+          <input id="server-input" class="input mono" type="text" placeholder="host:port" spellcheck="false">
+          <label class="check"><input type="checkbox" id="opt-fullscreen"> FULLSCREEN</label>
+          <button id="btn-play" class="btn-primary big chamfer">DESCEND</button>
+          <button id="btn-stop" class="btn danger hidden">KILL GAME</button>
+        </div>
+      </div>
+
+      <div class="panel chamfer pad">
+        <div class="row-head"><div class="micro">PIPELINE</div><div class="mono dim" id="pipeline-count"></div></div>
+        <ol class="stages" id="stages">
+          <li data-stage="manifest">VERSION MANIFEST</li>
+          <li data-stage="libraries">LIBRARIES</li>
+          <li data-stage="assets">ASSETS</li>
+          <li data-stage="client">CLIENT JAR</li>
+          <li data-stage="natives">NATIVES</li>
+          <li data-stage="jvm">JVM</li>
+        </ol>
+        <div class="progress-track"><div class="progress-fill" id="prep-progress"></div></div>
+        <div class="mono dim small" id="game-error"></div>
+      </div>
+
+      <div class="panel chamfer pad grow">
+        <div class="row-head"><div class="micro">LIVE OUTPUT</div><button class="linkish" id="goto-logs">FULL LOGS →</button></div>
+        <pre class="log-mini" id="log-mini"></pre>
+      </div>
+    </section>
+
+    <!-- MOD LIBRARY -->
+    <section class="view" data-view="mods">
+      <div class="library-head panel chamfer">
+        <div><div class="micro">MOD LIBRARY · FABRIC 1.21.1</div><h1 class="hero-title">BUILD YOUR INSTANCE</h1><p class="hero-meta">Version-aware discovery across trusted mod platforms.</p></div>
+        <div class="library-search"><label class="micro" for="mod-search">SEARCH MODS</label><div class="inline-row"><select id="mod-source" class="input mono"><option value="modrinth">MODRINTH</option><option value="curseforge">CURSEFORGE</option></select><input id="mod-search" class="input mono" placeholder="sodium, minimap, shaders…"><button id="mod-search-btn" class="btn-primary chamfer">SEARCH</button></div></div>
+      </div>
+      <div class="library-grid">
+        <div class="panel chamfer pad"><div class="row-head"><div class="micro">DISCOVER</div><span class="pill" id="mod-library-status">READY</span></div><div id="mod-results" class="mod-results"><div class="empty-state">Search Modrinth for Fabric mods compatible with this instance.</div></div></div>
+        <div class="panel chamfer pad"><div class="row-head"><div class="micro">INSTALLED · DEFAULT</div><button id="mod-refresh" class="linkish">REFRESH</button></div><div id="installed-mods" class="installed-list"></div></div>
+      </div>
+    </section>
+
+    <!-- ACCOUNT -->
+    <section class="view" data-view="account">
+      <div class="panel chamfer pad">
+        <div class="micro">ACCOUNTS</div>
+        <div id="account-list" class="acct-list"></div>
+      </div>
+      <div class="cols">
+        <div class="panel chamfer pad">
+          <div class="micro">MICROSOFT SIGN-IN</div>
+          <p class="dim small">Full online access — real servers, skins, multiplayer. A code will be shown to enter at microsoft.com/link.</p>
+          <button id="btn-msa" class="btn-primary chamfer">SIGN IN WITH MICROSOFT</button>
+        </div>
+        <div class="panel chamfer pad">
+          <div class="micro">OFFLINE ACCOUNT</div>
+          <p class="dim small">For singleplayer &amp; offline-mode servers only. Online servers will reject it.</p>
+          <div class="inline-row">
+            <input id="offline-name" class="input mono" maxlength="16" placeholder="Username">
+            <button id="btn-offline" class="btn chamfer">ADD</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI -->
+    <section class="view" data-view="ai">
+      <div class="panel chamfer pad">
+        <div class="row-head">
+          <div class="micro">VOIDFALL AI · LOCAL LLM VIA OLLAMA</div>
+          <span class="pill" id="ai-pill">CHECKING…</span>
+        </div>
+        <p class="dim small">The in-game AI decision engine consults a local model every ~20s. When disabled, zero overhead.</p>
+        <div class="grid-2">
+          <label class="field"><span class="micro">ENABLED</span>
+            <label class="switch"><input type="checkbox" id="ai-enabled"><span class="slider"></span></label>
+          </label>
+          <label class="field"><span class="micro">MODEL</span>
+            <select id="ai-model" class="input mono"></select>
+          </label>
+        </div>
+        <div class="inline-row">
+          <button id="ai-save" class="btn-primary chamfer">SAVE CONFIG</button>
+          <button id="ai-test" class="btn chamfer">TEST</button>
+          <input id="ai-pull-model" class="input mono grow" placeholder="pull new model e.g. llama3.2:3b">
+          <button id="ai-pull" class="btn chamfer">PULL</button>
+        </div>
+        <pre class="out mono hidden" id="ai-out"></pre>
+        <label class="check"><input type="checkbox" id="ai-no-gpu"> NO GPU · CPU ONLY</label>
+        <div class="helpbox dim small" id="ai-help">
+          Ollama not detected. Install it, then run <span class="mono cyan">ollama serve</span> and
+          <span class="mono cyan">ollama pull qwen2.5:1.5b</span> (~1.1&nbsp;GB).
+          <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" data-view="settings">
+      <div class="panel chamfer pad">
+        <div class="micro">RUNTIME</div>
+        <div class="grid-2">
+          <label class="field"><span class="micro">MEMORY</span>
+            <div class="ram-row"><input type="range" id="set-ram" min="1024" max="16384" step="512"><span class="mono" id="ram-label">4 GB</span></div>
+          </label>
+          <label class="field"><span class="micro">JAVA PATH (BLANK = AUTO)</span>
+            <input id="set-java" class="input mono" placeholder="auto-detect">
+            <span class="small dim mono" id="java-status"></span>
+          </label>
+        </div>
+        <label class="field"><span class="micro">EXTRA JVM ARGS</span>
+          <input id="set-jvmargs" class="input mono" placeholder="-XX:+UseG1GC …">
+        </label>
+        <details>
+          <summary class="micro">ADVANCED · CUSTOM AZURE CLIENT ID</summary>
+          <p class="dim small">Optional override for Microsoft auth. Leave blank to use the built-in official Minecraft title ID via login.live.com. If you register your own Azure app ("public client flows" enabled), it is used against the v2 endpoint instead.</p>
+          <input id="set-clientid" class="input mono" placeholder="00000000-0000-0000-0000-000000000000">
+        </details>
+        <label class="field"><span class="micro">CURSEFORGE API KEY (OPTIONAL)</span>
+          <input id="set-curseforge" class="input mono" type="password" autocomplete="off" placeholder="stored locally; never shown">
+          <span class="small dim">Required by CurseForge’s official API. Modrinth works without a key.</span>
+        </label>
+        <div class="inline-row end">
+          <span class="small dim mono" id="root-label"></span>
+          <button id="set-save" class="btn-primary chamfer">SAVE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOGS -->
+    <section class="view" data-view="logs">
+      <div class="panel chamfer pad grow col">
+        <div class="row-head">
+          <div class="chip-row" id="log-filters">
+            <button class="chip filter active" data-f="ALL">ALL</button>
+            <button class="chip filter" data-f="INFO">INFO</button>
+            <button class="chip filter" data-f="WARN">WARN</button>
+            <button class="chip filter" data-f="ERROR">ERROR</button>
+            <button class="chip filter" data-f="GAME">GAME</button>
+          </div>
+          <div class="inline-row gap8">
+            <label class="check"><input type="checkbox" id="autoscroll" checked> AUTOSCROLL</label>
+            <button class="linkish" id="log-clear">CLEAR</button>
+          </div>
+        </div>
+        <pre class="log-full mono grow" id="log-full"></pre>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<footer class="statusbar">
+  <div class="status-left">
+    <span class="dot idle" id="status-dot"></span>
+    <span id="status-text">IDLE</span>
+    <span class="mono dim" id="status-stage"></span>
+  </div>
+  <div class="status-progress"><div class="progress-fill" id="status-bar"></div></div>
+  <div class="status-right mono dim" id="status-account"></div>
+</footer>
+
+<!-- device-code modal -->
+<div class="modal-backdrop hidden" id="auth-modal">
+  <div class="modal chamfer">
+    <div class="micro">MICROSOFT SIGN-IN</div>
+    <h2>Enter this code</h2>
+    <p class="dim small">Go to the link below on any device and enter:</p>
+    <div class="code mono" id="auth-code">·····</div>
+    <div class="inline-row">
+      <button id="auth-open" class="btn-primary chamfer grow">OPEN microsoft.com/link</button>
+      <button id="auth-copy" class="btn chamfer">COPY CODE</button>
+    </div>
+    <div class="polling small dim" id="auth-polling">waiting for you to sign in…</div>
+    <button id="auth-cancel" class="linkish">cancel</button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>

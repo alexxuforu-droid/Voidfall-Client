@@ -1,13 +1,81 @@
+# Build artifacts
 .gradle/
+.gradle-user/
 build/
-imagegen/
-launcher/libs/
-voidfall-theme-pack.zip
-build_out.txt
-*.log
-logs/
-nul
 out/
-.run/
 remappedSrc/
 .mixin.out/
+.run/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+
+# Logs
+logs/
+*.log
+nul
+
+# OS junk
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Launch artifacts
+launcher/libs/
+*.exe
+voidfall-resource-pack-*.zip
+voidfall-theme-pack.zip
+VoidfallLauncher.exe
+
+# Resource pack tooling junk
+dir_output.txt
+test_models.out
+test_output.txt
+
+# Test scratch at repo root
+test_extract.class
+test_extract.java
+test_loop.sh
+test_run.sh
+test_run2.sh
+test_models.sh
+
+# QA paper server runtime
+qa/paper/1.21.1/cache/
+qa/paper/1.21.1/libraries/
+qa/paper/1.21.1/logs/
+qa/paper/1.21.1/plugins/
+qa/paper/1.21.1/versions/
+qa/paper/1.21.1/eula.txt
+qa/node_modules/
+
+# Sub-instance artifacts (live minecraft run/)
+run/mods/
+run/logs/
+run/crash-reports/
+run/saves/
+run/options.txt
+run/servers.dat
+run/usercache.json
+run/voidclient/
+
+# .freebuff external hook
+.freebuff/
+
+# Agent pollinations refs (regenerable)
+pollinations-ref/
+
+# Versions directory
+versions/

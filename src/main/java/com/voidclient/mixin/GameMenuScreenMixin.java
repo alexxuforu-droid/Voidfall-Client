@@ -25,9 +25,9 @@ public abstract class GameMenuScreenMixin {
         Screen self = (Screen) (Object) this;
         // Top-right corner button — always visible, never overlaps GridWidget layout
         ButtonWidget btn = ButtonWidget.builder(
-                Text.literal("VOIDFALL").formatted(net.minecraft.util.Formatting.AQUA),
+                Text.literal("VOIDFALL // OPEN CONSOLE").formatted(net.minecraft.util.Formatting.WHITE),
                 b -> MinecraftClient.getInstance().setScreen(new VoidUI()))
-            .dimensions(self.width - 82, 6, 76, 20)
+            .dimensions(self.width / 2 - 86, self.height - 34, 172, 20)
             .build();
         ((com.voidclient.mixin.ScreenAccessor) (Object) self).voidfall$add(btn);
     }

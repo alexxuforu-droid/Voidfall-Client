@@ -62,7 +62,7 @@ CATALOG = [
     ("H11 hover tick sound",  "hoverTick"),
     ("H12 row indent",        '"ml:ind:"'),
     ("H13 neighbor dim",      "alphaMul *= 0.7f"),
-    ("H14 focus ring",        "focusIdx"),  # KV01 keyboard focus brackets
+    ("H14 focus ring",        "focusIndex"),  # KV01 keyboard focus brackets; reducer-backed naming
     ("P01 press sink",        "pressedTile == index"),
     ("P02 press darken",      "SURFACE_3, 0.6f"),
     ("P03 scanline sweep",    "age / 90f"),

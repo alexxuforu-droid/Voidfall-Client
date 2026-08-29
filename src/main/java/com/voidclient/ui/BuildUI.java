@@ -24,7 +24,7 @@ public class BuildUI extends VoidScreen {
         savedMouseY = mouseY;
         VoidRender.updateAnimTime(delta * 0.05f);
         
-        VoidRender.drawGradient(context, 0, 0, this.width, this.height, VoidRender.COLOR_PRIMARY, VoidRender.COLOR_BACKGROUND);
+        VoidRender.voidBackdrop(context, this.width, this.height);
         int overlayAlpha = (int) (200 * VoidRender.getCurrent().backgroundOpacity);
         context.fill(0, 0, this.width, this.height, (overlayAlpha << 24));
         int centerX = this.width / 2;
@@ -35,7 +35,7 @@ public class BuildUI extends VoidScreen {
         int panelWidth = 350;
         int panelX = centerX - panelWidth / 2;
         VoidRender.drawRoundedRectWithBorder(context, panelX, 55, panelWidth, 100, 8, VoidRender.COLOR_SURFACE, VoidRender.COLOR_BORDER);
-        context.drawTextWithShadow(this.textRenderer, Text.of("§l§5Selection Info"), panelX + 15, 65, VoidRender.COLOR_TEXT);
+        context.drawTextWithShadow(this.textRenderer, Text.of("§lSelection Info"), panelX + 15, 65, VoidRender.COLOR_TEXT);
         
         if (selection.hasSelection()) {
             context.drawTextWithShadow(this.textRenderer, Text.of("§7Pos 1: §f" + fmt(selection.getPosition1())), panelX + 15, 85, VoidRender.COLOR_TEXT);

@@ -4,6 +4,7 @@ import com.voidclient.module.Module;
 import com.voidclient.module.ModuleCategory;
 import com.voidclient.module.ModuleManager;
 import com.voidclient.ui.render.VoidRender;
+import com.voidclient.ui.render.VoidGlyphs;
 import com.voidclient.ui.sound.SoundManager;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -29,7 +30,7 @@ public class ModulesUI extends VoidScreen {
     // Layout constants
     private int cols = 3;
     private int cardWidth = 140;
-    private int cardHeight = 70;
+    private int cardHeight = 82;
     private int spacing = 12;
 
     // Tabs
@@ -97,7 +98,7 @@ public class ModulesUI extends VoidScreen {
         savedMouseY = mouseY;
         VoidRender.updateAnimTime(delta * 0.05f);
 
-        VoidRender.drawGradient(context, 0, 0, this.width, this.height, VoidRender.COLOR_PRIMARY, VoidRender.COLOR_BACKGROUND);
+        VoidRender.voidBackdrop(context, this.width, this.height);
         int overlayAlpha = (int) (200 * VoidRender.getCurrent().backgroundOpacity);
         context.fill(0, 0, this.width, this.height, (overlayAlpha << 24));
 
@@ -115,9 +116,9 @@ public class ModulesUI extends VoidScreen {
         int searchY = 42;
         int searchHeight = 20;
 
-        int searchBg = searchFocused ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_SURFACE;
+        int searchBg = searchFocused ? VoidRender.withAlpha(VoidRender.COLOR_ACCENT, 28) : VoidRender.COLOR_SURFACE;
         VoidRender.drawRoundedRectWithBorder(context, searchX, searchY, searchWidth, searchHeight, 6,
-            searchBg, VoidRender.COLOR_BORDER);
+            searchBg, searchFocused ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_BORDER);
 
         String displayText = searchQuery.isEmpty() ? (searchFocused ? "" : "Search modules...") : searchQuery;
         int textColor = searchQuery.isEmpty() && !searchFocused ? VoidRender.COLOR_TEXT_SECONDARY : VoidRender.COLOR_TEXT;
@@ -149,22 +150,22 @@ public class ModulesUI extends VoidScreen {
             int active = (int) moduleManager.getModulesByCategory(cat).stream().filter(Module::isEnabled).count();
 
             // Card background
-            int bg = hover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE;
-            int border = hover ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_BORDER;
-            VoidRender.drawRoundedRectWithBorder(context, x, y, cardWidth, cardHeight, 8, bg, border);
-            if (hover) VoidRender.drawGlowBorder(context, x, y, cardWidth, cardHeight, VoidRender.COLOR_ACCENT, 0.2f);
+            float hv = VoidRender.panel("modules:category:" + cat.name(), context, x, y, cardWidth, cardHeight, hover, false);
 
             // Icon + name
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.of(cat.getIcon()), x + cardWidth / 2, y + 8, VoidRender.COLOR_TEXT);
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.of(cat.getName()), x + cardWidth / 2, y + 28, VoidRender.COLOR_TEXT);
+            VoidGlyphs.drawCentered(context, categoryGlyph(cat), x + cardWidth / 2, y + 8, 2,
+                hover ? VoidRender.ACCENT : VoidRender.TEXT_2);
+            context.drawCenteredTextWithShadow(this.textRenderer, Text.of(cat.getName()), x + cardWidth / 2, y + 28,
+                VoidRender.mix(VoidRender.TEXT_2, VoidRender.TEXT, hv));
             context.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a77" + total + " modules"), x + cardWidth / 2, y + 40, VoidRender.COLOR_TEXT_SECONDARY);
 
             // Progress bar
-            if (active > 0) {
-                float progress = total > 0 ? (float) active / total : 0;
-                VoidRender.drawProgressBar(context, x + 10, y + 55, cardWidth - 20, 6, progress, VoidRender.COLOR_BORDER, VoidRender.COLOR_SUCCESS);
-                context.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a7a" + active + " active"), x + cardWidth / 2, y + 65, VoidRender.COLOR_SUCCESS);
-            }
+            float progress = total > 0 ? (float) active / total : 0;
+            VoidRender.drawProgressBar(context, x + 10, y + 55, cardWidth - 20, 6, progress,
+                VoidRender.COLOR_BORDER, active > 0 ? VoidRender.COLOR_SUCCESS : VoidRender.COLOR_TEXT_SECONDARY);
+            context.drawCenteredTextWithShadow(this.textRenderer,
+                Text.of(active > 0 ? "\u00a7a" + active + " active" : "\u00a77none active"),
+                x + cardWidth / 2, y + 66, active > 0 ? VoidRender.COLOR_SUCCESS : VoidRender.COLOR_TEXT_SECONDARY);
         }
 
         // Bottom bar
@@ -177,10 +178,20 @@ public class ModulesUI extends VoidScreen {
     }
 
     private void renderTab(net.minecraft.client.gui.DrawContext context, int x, int y, int w, String text, boolean selected) {
-        int bg = selected ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_SURFACE;
-        int textCol = selected ? VoidRender.COLOR_BACKGROUND : VoidRender.COLOR_TEXT;
-        VoidRender.drawRoundedRect(context, x, y, w, 22, 6, bg);
+        float hv = VoidRender.panel("modules:tab:" + text, context, x, y, w, 22, selected, selected);
+        int textCol = selected ? VoidRender.COLOR_ACCENT : VoidRender.mix(VoidRender.COLOR_TEXT_SECONDARY, VoidRender.COLOR_TEXT, hv);
         context.drawCenteredTextWithShadow(this.textRenderer, Text.of(text), x + w / 2, y + 7, textCol);
+    }
+
+    private VoidGlyphs.G categoryGlyph(ModuleCategory category) {
+        return switch (category) {
+            case COMBAT -> VoidGlyphs.G.CROSSHAIR;
+            case MINING -> VoidGlyphs.G.MINE;
+            case MOVEMENT -> VoidGlyphs.G.PLAY;
+            case TRAVEL -> VoidGlyphs.G.PLAY;
+            case SAFETY -> VoidGlyphs.G.SHIELD;
+            case STORAGE, UTILITY, VISUAL -> VoidGlyphs.G.MODULES;
+        };
     }
 
     private void renderBackButton(net.minecraft.client.gui.DrawContext context) {

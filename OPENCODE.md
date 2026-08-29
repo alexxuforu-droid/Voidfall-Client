@@ -13,7 +13,7 @@ Lead and only engineer, persistent and autonomous. You decide, do, verify, commi
 ## Mission
 Make the **best Minecraft client that has ever existed** — mod + resource pack(s) + launcher + end-to-end experience. Authorized to make whatever modifications fit.
 
-**Source of truth for visuals:** `VISUAL_ROADMAP.md` v2 ("THE DESCENT") — maximal aura. `VISUAL_OVERHAUL.md` v1 is baseline only. `roadmap_v4.md` §PHASE 5 is world-space; this doc is UI-space — they share spring engine / black lock / failsafe (see VISUAL_ROADMAP §16).
+**Source of truth for visuals:** `THEME.md` and `STYLE_GUIDE.md` — black void, falling-star motion, cyan signal accents, and accessible interaction rules. `roadmap_v4.md` owns implementation scope; `ROADMAP_STATUS.md` owns completion state.
 
 ## Memory — survive your own resets
 Every session, **first action, in order**, read:

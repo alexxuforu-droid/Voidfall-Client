@@ -13,7 +13,7 @@ public class FullbrightV2Module extends Module {
     private double originalGamma = -1;
 
     public FullbrightV2Module() {
-        super("Fullbright V2", "Maximum brightness — gamma 16", ModuleCategory.UTILITY);
+        super("Fullbright V2", "Maximum brightness — gamma 16", ModuleCategory.VISUAL);
     }
 
     @Override

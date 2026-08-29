@@ -40,7 +40,7 @@ public class BlueprintScreen extends VoidScreen {
     private final BlueprintSystem blueprintSystem = BlueprintSystem.getInstance();
 
     public BlueprintScreen() {
-        super(Text.of("§5§l[VOID] §dBlueprint Builder"));
+        super(Text.of("Blueprint Builder"));
     }
 
     @Override

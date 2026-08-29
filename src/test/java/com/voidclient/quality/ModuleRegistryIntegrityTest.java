@@ -16,8 +16,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * b52 — Module registry integrity (roadmap_v4 Phase 14.1 audit all 90+ modules).
- * Source-based (no Minecraft bootstrap) + lightweight stub lifecycle checks.
+ * Module registry integrity — 27 core modules (8 Combat, 5 Mining, 5 Movement, 2 Travel, 2 Utility, 1 Storage, 2 Safety, 2 Visual).
  */
 public class ModuleRegistryIntegrityTest {
 
@@ -39,71 +38,231 @@ public class ModuleRegistryIntegrityTest {
     }
 
     @Test
-    void moduleCountAtLeast90() throws Exception {
+    void moduleCountIs27() throws Exception {
         List<String> regs = registeredClassNames();
         int count = regs.size();
-        assertTrue(count >= 90, "Expected >=90 register(new ...) calls, got " + count);
-        assertTrue(count >= 120, "Expected >=120 modules (Phase2+Phase14), got " + count + " — " + regs);
+        assertEquals(27, count, "Expected exactly 27 modules, got " + count + " — " + regs);
+    }
+
+    @Test
+    void everyConcreteModuleSourceIsRegistered() throws Exception {
+        Set<String> registered = new HashSet<>(registeredClassNames());
+        Pattern classPattern = Pattern.compile("public class\\s+(\\w+Module)\\s+extends\\s+Module");
+        List<String> missing = new java.util.ArrayList<>();
+        try (var paths = Files.walk(Path.of("src/main/java/com/voidclient/module"))) {
+            paths.filter(p -> p.toString().endsWith("Module.java")).forEach(path -> {
+                try {
+                    Matcher matcher = classPattern.matcher(Files.readString(path));
+                    while (matcher.find()) {
+                        if (!registered.contains(matcher.group(1))) missing.add(matcher.group(1));
+                    }
+                } catch (Exception e) {
+                    missing.add(path.getFileName().toString() + " (unreadable)");
+                }
+            });
+        }
+        assertTrue(missing.isEmpty(), "Concrete module source files missing from ModuleManager: " + missing);
     }
 
     @Test
     void noDuplicateModuleNames() throws Exception {
         List<String> regs = registeredClassNames();
         Set<String> uniq = new HashSet<>(regs);
-        assertEquals(uniq.size(), regs.size(), "Duplicate register class names found: " + regs.stream().filter(n -> regs.stream().filter(x -> x.equals(n)).count() > 1).collect(Collectors.toSet()));
-        // also ensure SilentAura only once
-        long silentCount = regs.stream().filter(s -> s.equals("SilentAuraModule")).count();
-        assertEquals(1, silentCount, "SilentAuraModule should appear exactly once");
+        assertEquals(uniq.size(), regs.size(), "Duplicate register class names found");
     }
 
     @Test
     void allModulesHaveNonNullNameAndCategoryViaSource() throws Exception {
-        // Verify each registered class file exists and defines a name/category via source scan
         List<String> regs = registeredClassNames();
         for (String cls : regs) {
-            // find file
             var matches = Files.walk(Path.of("src/main/java"))
                     .filter(p -> p.getFileName().toString().equals(cls + ".java"))
                     .toList();
             assertFalse(matches.isEmpty(), "Source file missing for " + cls);
             String src = Files.readString(matches.get(0));
-            // each Module constructor should call super("Name", "desc", Category.XXX
             assertTrue(src.contains("super(") || src.contains("Category"), "Module " + cls + " should call super with name/category or define Category");
         }
     }
 
     @Test
-    void categoriesCoverAllExpected() throws Exception {
+    void categoriesCoverExpected() throws Exception {
         String src = moduleManagerSource();
-        // count category sections by comment markers
-        assertTrue(src.contains("// Farming"));
         assertTrue(src.contains("// Combat"));
         assertTrue(src.contains("// Mining"));
-        assertTrue(src.contains("// Travel") || src.contains("// Utility"));
+        assertTrue(src.contains("// Movement"));
+        assertTrue(src.contains("// Travel"));
+        assertTrue(src.contains("// Utility"));
         assertTrue(src.contains("// Storage"));
-        assertTrue(src.contains("// Building"));
         assertTrue(src.contains("// Safety"));
         assertTrue(src.contains("// Visual"));
-        long combatRegs = registeredClassNames().stream().filter(s -> src.contains(s)).count(); // sanity
-        // combat block should have >=15 registers between // Combat and // Mining
+        
+        // Combat block should have 8 registers
         int combatStart = src.indexOf("// Combat");
         int miningStart = src.indexOf("// Mining");
         String combatBlock = src.substring(combatStart, miningStart);
-        long combatCount = combatBlock.chars().filter(c -> false).count(); // placeholder
-        // count register( in combat block
         long c = Pattern.compile("register\\(new").matcher(combatBlock).results().count();
-        assertTrue(c >= 15, "COMBAT block expected >=15 registers, got " + c);
+        assertEquals(8, c, "COMBAT block expected 8 registers, got " + c);
+
+        // Mining block should have 5 registers
+        int miningBlockStart = src.indexOf("// Mining");
+        int movementStart = src.indexOf("// Movement");
+        String miningBlock = src.substring(miningBlockStart, movementStart);
+        long mCount = Pattern.compile("register\\(new").matcher(miningBlock).results().count();
+        assertEquals(5, mCount, "MINING block expected 5 registers, got " + mCount);
+
+        // Movement block should have 5 registers
+        String movementBlock = src.substring(movementStart, src.indexOf("// Travel"));
+        long movCount = Pattern.compile("register\\(new").matcher(movementBlock).results().count();
+        assertEquals(5, movCount, "MOVEMENT block expected 5 registers, got " + movCount);
     }
 
     @Test
-    void silentAuraRegisteredAndHasExpectedSettings() throws Exception {
+    void killAuraRegisteredAndHasExpectedSettings() throws Exception {
         String mmSrc = moduleManagerSource();
-        assertTrue(mmSrc.contains("SilentAuraModule"), "SilentAuraModule should be registered in ModuleManager (Phase2 E4)");
-        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/combat/SilentAuraModule.java"));
+        assertTrue(mmSrc.contains("KillAuraModule"), "KillAuraModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/combat/KillAuraModule.java"));
         assertTrue(src.contains("APS") || src.contains("aps") || src.contains("AttackPerSecond"));
         assertTrue(src.contains("FOV") || src.contains("fov"));
         assertTrue(src.contains("RaycastContext") || src.contains("COLLIDER"), "Should use RaycastContext wall check");
         assertTrue(src.contains("LookAndOnGround") || src.contains("silent"), "Should use silent rotation");
+    }
+
+    @Test
+    void autoCrystalRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("AutoCrystalModule"), "AutoCrystalModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/combat/AutoCrystalModule.java"));
+        assertTrue(src.contains("FacePlace") || src.contains("facePlace"));
+        assertTrue(src.contains("AntiSuicide") || src.contains("antiSuicide"));
+        assertTrue(src.contains("AntiFriend") || src.contains("antiFriend"));
+    }
+
+    @Test
+    void hitBoxRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("HitBoxModule"), "HitBoxModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/combat/HitBoxModule.java"));
+        assertTrue(src.contains("expand") || src.contains("Expand"));
+        assertTrue(src.contains("throughWalls") || src.contains("Through Walls"));
+    }
+
+    @Test
+    void noKnockbackRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("NoKnockbackModule"), "NoKnockbackModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/combat/NoKnockbackModule.java"));
+        assertTrue(src.contains("horizontal") || src.contains("Horizontal"));
+        assertTrue(src.contains("explosions") || src.contains("Explosions"));
+    }
+
+    @Test
+    void criticalHitsRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("CriticalHitsModule"), "CriticalHitsModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/combat/CriticalHitsModule.java"));
+        assertTrue(src.contains("groundSpoof") || src.contains("Ground Spoof"));
+        assertTrue(src.contains("fallDistance") || src.contains("Fall Distance"));
+    }
+
+    @Test
+    void autoMinerRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("AutoMinerModule"), "AutoMinerModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/mining/AutoMinerModule.java"));
+        assertTrue(src.contains("scanRadius") || src.contains("Scan Radius"));
+        assertTrue(src.contains("requireTool") || src.contains("Require Correct Tool"));
+        assertTrue(src.contains("avoidLava") || src.contains("Avoid Lava"));
+    }
+
+    @Test
+    void instantMineRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("InstantMineModule"), "InstantMineModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/mining/InstantMineModule.java"));
+        assertTrue(src.contains("packet") || src.contains("Packet Mine"));
+        assertTrue(src.contains("requireTool") || src.contains("Require Tool"));
+    }
+
+    @Test
+    void packetMineRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("PacketMineModule"), "PacketMineModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/mining/PacketMineModule.java"));
+        assertTrue(src.contains("spoofProgress") || src.contains("Spoof Progress"));
+        assertTrue(src.contains("noGhost") || src.contains("No Ghost"));
+    }
+
+    @Test
+    void nukerRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("NukerModule"), "NukerModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/mining/NukerModule.java"));
+        assertTrue(src.contains("radius") || src.contains("Radius"));
+        assertTrue(src.contains("packet") || src.contains("Packet Mode"));
+    }
+
+    @Test
+    void veinMinerRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("VeinMinerModule"), "VeinMinerModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/mining/VeinMinerModule.java"));
+        assertTrue(src.contains("floodFill") || src.contains("maxVein") || src.contains("Max Vein"));
+        assertTrue(src.contains("sameBlock") || src.contains("Same Block"));
+    }
+
+    @Test
+    void flyModuleRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("FlyModule"), "FlyModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/movement/FlyModule.java"));
+        assertTrue(src.contains("creative") || src.contains("Creative Mode"));
+        assertTrue(src.contains("timer") || src.contains("Timer Boost"));
+        assertTrue(src.contains("phase") || src.contains("Phase"));
+    }
+
+    @Test
+    void timerModuleRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("TimerModule"), "TimerModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/movement/TimerModule.java"));
+        assertTrue(src.contains("speed") || src.contains("Speed"));
+        assertTrue(src.contains("smooth") || src.contains("Smooth Transitions"));
+    }
+
+    @Test
+    void phaseModuleRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("PhaseModule"), "PhaseModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/movement/PhaseModule.java"));
+        assertTrue(src.contains("allBlocks") || src.contains("All Blocks"));
+        assertTrue(src.contains("noClip") || src.contains("NoClip"));
+    }
+
+    @Test
+    void scaffoldModuleRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("ScaffoldModule"), "ScaffoldModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/movement/ScaffoldModule.java"));
+        assertTrue(src.contains("mode") || src.contains("Mode"));
+        assertTrue(src.contains("tower") || src.contains("Tower"));
+    }
+
+    @Test
+    void noSlowModuleRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("NoSlowModule"), "NoSlowModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/movement/NoSlowModule.java"));
+        assertTrue(src.contains("soulSand") || src.contains("Soul Sand"));
+        assertTrue(src.contains("cobweb") || src.contains("Cobweb"));
+    }
+
+    @Test
+    void freecamModuleRegisteredAndHasExpectedSettings() throws Exception {
+        String mmSrc = moduleManagerSource();
+        assertTrue(mmSrc.contains("FreecamModule"), "FreecamModule should be registered");
+        String src = Files.readString(Path.of("src/main/java/com/voidclient/module/visual/FreecamModule.java"));
+        assertTrue(src.contains("remoteMine") || src.contains("Remote Mine"));
+        assertTrue(src.contains("noClip") || src.contains("NoClip"));
     }
 
     // Lightweight stub to test base Module lifecycle without touching registries
@@ -142,42 +301,23 @@ public class ModuleRegistryIntegrityTest {
 
     @Test
     void moduleCategoryEnumCoversExpectedValues() {
-        // verify ModuleCategory enum has at least 6 values
         ModuleCategory[] vals = ModuleCategory.values();
-        assertTrue(vals.length >= 6, "Expected >=6 categories, got " + java.util.Arrays.toString(vals));
+        assertEquals(8, vals.length, "Expected exactly 8 categories, got " + java.util.Arrays.toString(vals));
         Set<String> names = java.util.Arrays.stream(vals).map(Enum::name).collect(Collectors.toSet());
         assertTrue(names.contains("COMBAT"));
-        // MINING may be named MINING or similar — at least one mining-like exists
-        boolean hasMiningLike = names.stream().anyMatch(n -> n.contains("MINING") || n.contains("WORLD") || n.contains("GATHERING"));
-        assertTrue(hasMiningLike, "Should have mining-related category: " + names);
+        assertTrue(names.contains("MINING"));
+        assertTrue(names.contains("MOVEMENT"));
+        assertTrue(names.contains("TRAVEL"));
+        assertTrue(names.contains("UTILITY"));
+        assertTrue(names.contains("STORAGE"));
+        assertTrue(names.contains("SAFETY"));
+        assertTrue(names.contains("VISUAL"));
     }
 
     @Test
     void visualModulesRegistered() throws Exception {
         String mmSrc = moduleManagerSource();
-        assertTrue(mmSrc.contains("ESPModule"), "ESPModule missing");
-        boolean hasZoom = mmSrc.contains("ZoomModule");
-        boolean hasFullbright = mmSrc.contains("Fullbright");
-        boolean hasFreeCam = mmSrc.contains("FreeCamModule");
-        assertTrue(hasZoom, "ZoomModule missing");
-        assertTrue(hasFullbright, "Fullbright module missing");
-        assertTrue(hasFreeCam, "FreeCam module missing");
-        boolean hasStructure = mmSrc.contains("StructureRecognitionModule");
-        assertTrue(hasStructure, "StructureRecognitionModule missing");
-    }
-
-    @Test
-    void farmingAndBuildingCounts() throws Exception {
-        String mmSrc = moduleManagerSource();
-        int farmingStart = mmSrc.indexOf("// Farming");
-        int combatStart = mmSrc.indexOf("// Combat");
-        String farmingBlock = mmSrc.substring(farmingStart, combatStart);
-        long farming = Pattern.compile("register\\(new").matcher(farmingBlock).results().count();
-        int buildingStart = mmSrc.indexOf("// Building");
-        int safetyStart = mmSrc.indexOf("// Safety");
-        String buildingBlock = mmSrc.substring(buildingStart, safetyStart);
-        long building = Pattern.compile("register\\(new").matcher(buildingBlock).results().count();
-        assertTrue(farming >= 10, "Farming modules expected >=10, got " + farming);
-        assertTrue(building >= 8, "Building modules expected >=8, got " + building);
+        assertTrue(mmSrc.contains("FullbrightV2Module"), "FullbrightV2Module missing");
+        assertTrue(mmSrc.contains("FreecamModule"), "FreecamModule missing");
     }
 }

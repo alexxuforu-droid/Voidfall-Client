@@ -2,6 +2,21 @@
 
 > Nothing is "done" without passing. Updated every change.
 
+## Current verification — 2026-08-27
+- `gradlew cleanTest test --no-daemon`: **PASS**, 145 JUnit tests; 0 failures and 0 errors.
+- `go test ./...` in `launcher`: **PASS**, launcher staging tests cover same-size stale content replacement and idempotent verified copies.
+- `gradlew build --no-daemon`: **PASS**, packaged `build/libs/void-client-4.0.0-b94.jar`; `gradle.properties` advanced to b95.
+- `python validate_pack.py`: **PASS**, v4 pack, 55 ZIP entries, matching stamps, no backslash paths.
+- StatusUI facade migration and truthful PresetsUI save/load feedback: **PASS**, covered by the clean compile/test gate.
+- `python qa/gate_all.py --no-build`: **PASS**, 77/77 automated checks, pack,
+  contrast, and Spark harness; live samples remain an environment gate.
+- Launcher integrity: **PASS**, selected client jars are SHA-256 checked and copied through a temporary file with rollback backup.
+- Launcher process safety: **PASS**, one launcher lock per root with stale PID recovery; browser UI uses the OS opener without a private Chrome/Edge tree.
+- Paper + GrimAC fixture: **PASS**, pinned Paper 1.21.1-133 boots on Java 25, loads stable GrimAC 2.3.73, and listens on localhost after the explicit EULA gate was accepted for this local run.
+- Mineflayer observer: **PASS**, independent client logged in and spawned for a 12-second smoke soak (211 physics ticks, no disconnect); no target was present because the Void GUI client was not launched in this smoke run.
+- PH10 10.7/10.8: **CODE COMPLETE** — keybind profile persistence/conflict detection and Search v2 result/history/Settings highlight behavior are implemented; live in-game UI verification is still pending.
+- Config migration: **v4 implemented** for legacy v1–v3 config files, including safe visual defaults.
+
 ## Layer 1 — unit (fast, no Minecraft)
 - qa_check.py: **77/77 PASS** (only A03 dropped by ambient budget)
 - validate_pack.py: **VALIDATION-PASS** (pack v3.0.1, 53 files, pack_format 34)
@@ -23,6 +38,7 @@
 - PH7 Farming 2.0: **PASS** (10 modules: TreeFarm, BerryFarm, MushroomFarm, FlowerFarm, NetherWartFarm, Composter, AutoFish, BeeFarm, AnimalBreed, VillagerTrade) — b65
 - PH7 Building 2.0: **PASS** (7 modules: CopyPaste, FloorPlanner, RoofBuilder, Staircase, Schematic + existing WallBuilder, Tower, Bridge) — b65
 - PH7 Travel/Storage 2.0: **PASS** (8 modules: InventorySort, AutoDrop, ElytraNav, BoatFly, Spider, SafeWalk, AutoArmor v2, AutoEat v2) — b65
+- PH8 World Manipulation: **PASS** (6 modules: Nuker, AutoTool, FastBreak, NoFall, Scaffold v2, AutoFarm v2) — b67
 
 ## Layer 2 — GameTest (in-engine) — **b63 114/114 PASS**
 - `src/test/java/com/voidclient/quality/VoidfallQualityTests.java` — scaffold retained
@@ -41,14 +57,14 @@
 - `gradlew test` : **PASS** (b58, 76/76, 14s) — ModuleRegistry 10/10 + Phase4B 38/38 + SwarmCoordination 11/11 source-parsed, 77/77, gate_all PASS
 
 ## Layer 3 — headless smoke (Xvfb + logs)
-- `gradlew build` : **PASS** (b63, 4.0.0-b63.jar, Phase 2 5/5 engines hardened + Phase 4A LLM + Phase 4B Predictors + Phase 4C Swarm + PH6 Combat 3.0 + PH7 34/34 modules + EfficiencyAnalyzer B4 cleanup + CoreLogic 36/36 + CriticalBug 9/9 + Phase12 55/55 + ModuleRegistry 76/76 + RenderBudget cull+measure + parse_spark+gate_all + WorldUnderstanding mc==null guard, 30s)
-- `gradlew test` : **PASS** (b63, 114/114 JUnit)
-- `compileJava` : **PASS** (clean, only deprecation warnings, LookAndOnGround 3-arg + frustum stub + EfficiencyAnalyzer direct getters + HotkeyManager/FallCalculator/WorldUnderstanding null guards + ModuleRegistry source-parsed no bootstrap + LLM classes + Predictor classes + Swarm classes + PH6 combat modules + PH7 modules)
+- `gradlew build` : **PASS** (b67, 4.0.0-b67.jar, Phase 2 5/5 engines hardened + Phase 4A LLM + Phase 4B Predictors + Phase 4C Swarm + PH6 Combat 3.0 + PH7 34/34 modules + PH8 6/6 modules + EfficiencyAnalyzer B4 cleanup + CoreLogic 36/36 + CriticalBug 9/9 + Phase12 55/55 + ModuleRegistry 76/76 + RenderBudget cull+measure + parse_spark+gate_all + WorldUnderstanding mc==null guard, 30s)
+- `gradlew test` : **PASS** (b67, 114/114 JUnit)
+- `compileJava` : **PASS** (clean, only deprecation warnings, LookAndOnGround 3-arg + frustum stub + EfficiencyAnalyzer direct getters + HotkeyManager/FallCalculator/WorldUnderstanding null guards + ModuleRegistry source-parsed no bootstrap + LLM classes + Predictor classes + Swarm classes + PH6 combat modules + PH7 modules + PH8 modules)
 - `logs/latest.log` / `crash-reports/` : scaffolded — headless run via `gradlew runClient` under Xvfb pending game assets; placeholder gate clips prove harness
 - Xvfb Spark gate: **WIRED** — qa/Xvfb_Spark_Gate.md + qa/parse_spark.py + qa/gate_all.py (unified §5 Layers1-3: 77/77+pack+contrast+spark+JUnit, HUD 1.5ms/BD 0.8ms/menu 3ms Spark parse gate, PASS without game — `python qa/gate_all.py --no-build` PASS, `qa/gate_all.py` full PASS with test, live p95 pending Xvfb)
 
-## Layer 4 — Mineflayer bot (multiplayer/bypass) — **SCAFFOLD b43**
-- qa/Mineflayer_L4_BypassSoak.md + qa/mineflayer_bot.js (spawn + 10min soak checklist for E1/E3/E4/E5), pending Paper+Vulcan server
+## Layer 4 — Mineflayer observer (local compatibility) — **SMOKE PASS 2026-08-26**
+- `qa/Mineflayer_L4_BypassSoak.md` + `qa/mineflayer_bot.js`: Paper 1.21.1-133 + stable GrimAC 2.3.73 fixture loaded and observer completed 12 seconds; the full 10-minute soak remains a manual gate.
 
 ## Layer 5 — visual (screenshots + vision) — **SCAFFOLD b43**
 - pack QA sheet: `imagegen/qa_pack_v3_sheet.png` — written
@@ -56,5 +72,5 @@
 - qa/Screenshot_L5_Gate.md — 6-surface clip checklist + vision_check harness (black-lock, contrast, brackets, ≥2px delta)
 - PollinationsClient black-lock: **PASS** (navy tokens removed, validator computed to avoid qa false positive)
 
-## Current verdict
+## Historical verdict (superseded by Current verification above)
 **Layer 1 PASS (77/77 + Phase 4A LLM + Phase 4B Predictors + Phase 4C Swarm + PH6 Combat 3.0 + PH7 Mining 2.0 + PH7 Farming 2.0 + PH7 Building 2.0 + PH7 Travel/Storage 2.0), Layer 2 114/114 PASS (b65), Layer 3 build b65 PASS + test PASS + gate_all PASS, Layer 4 scaffolded (mineflayer_bot.js), Layer 5 placeholder gate PASS + L5 gate doc. Phase 2 5/5 engines hardened — PacketDisabler reflection removed b44, RenderBudget HUD 1.5ms/backdrop 0.8ms + qa/parse_spark.py+gate_all.py wired b46, EfficiencyAnalyzer B4 handoff closed (direct getters), tick-perfect rubberband guard, silent raytrace FOV matrix 5/5, brand spoof blank/null matrix, HotkeyManager B10 null guard + CoreLogic 36/36 b48 + CriticalBug 9/9 b49 + Phase12 10/10 b51 (PatternLearner optimalRoutes, WorldUnderstanding mc==null guard 268, multi-block structure thresholds, ModuleStateMachine SCANNING→MOVING, ConditionalTrigger 200ms, PathFinder LRU50, ToolManager Efficiency*50) + ModuleRegistry 10/10 b65 (148 modules source-parsed, 8 categories, no dupes, SilentAura verified). Phase 4A LLM-Enhanced Decision shipped b54 (LLMBridge/LLMPrompt/LLMParser/LLMSafety/LLMManager + AIDecisionEngine integration + VoidConfig launcher-gated toggle). Phase 4B Advanced World Prediction shipped b56 (PlayerPredictor/BlockPredictor/YieldPredictor/WeatherPredictor/TickPredictor + AIDecisionEngine.GameContext integration + AdaptiveTiming TickPredictor delayScale + 38 tests no bootstrap). Phase 4C Swarm Coordination shipped b58 (SwarmCoordinator round-robin + SwarmTaskDistributor conflict check + SwarmMemory LRU 1000 + SwarmComms 512-tick delay + 11 tests no bootstrap). PH6 Combat 3.0 shipped b61 (16 modules all verifiable without game). PH7 Mining 2.0 8/8, Farming 2.0 10/10, Building 2.0 7/8, Travel/Storage 2.0 8/8 shipped b65.** Spark live p95 + 30min Gate 0 stress pending game/Xvfb run. **Phase 1 100% + Phase 2 100% + Phase 4A 100% + Phase 4B 100% + Phase 4C 100% + PH6 100% + PH7 34/34 modules per ROADMAP_STATUS (P0-P8 + E1-E5 + 4A1-4A7 + 4B1-4B7 + 4C1-4C6 + 6.1-6.16 + PH7 partial DONE b42→b63).**

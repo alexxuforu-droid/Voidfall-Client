@@ -18,7 +18,7 @@ d = json.load(open(os.path.join(root, 'pack.mcmeta'), encoding='utf-8'))
 pf = d.get('pack', {}).get('pack_format')
 print('json/mcmeta checked:', checked, '| errors:', errs)
 print('pack_format:', pf, '->', 'OK for 1.21/1.21.1' if pf == 34 else 'WRONG (need 34)')
-zp = 'build/libs/voidfall-theme-pack.zip'
+zp = os.path.join('build', 'libs', 'voidfall-theme-pack.zip')
 z = zipfile.ZipFile(zp)
 bs = [n for n in z.namelist() if chr(92) in n]
 print('zip entries:', len(z.namelist()), '| backslash entries:', len(bs), '(must be 0)')

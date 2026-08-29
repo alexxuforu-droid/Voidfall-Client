@@ -1,7 +1,6 @@
 package com.voidclient.ui;
 
 import com.voidclient.VoidClientMod;
-import com.voidclient.module.Module;
 import com.voidclient.module.ModuleManager;
 import com.voidclient.notification.NotificationManager;
 import com.voidclient.safety.SafetySystem;
@@ -11,12 +10,17 @@ import com.voidclient.ui.render.VoidBackdrop;
 import com.voidclient.ui.render.VoidGlyphs;
 import com.voidclient.ui.render.VoidGlyphs.G;
 import com.voidclient.ui.sound.SoundManager;
+import com.voidclient.ui.application.ModuleCatalog;
+import com.voidclient.ui.application.ModuleFacade;
+import com.voidclient.ui.application.UiIntent;
+import com.voidclient.ui.application.UiStateStore;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.text.Text;
 
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -29,12 +33,14 @@ import java.util.Set;
  */
 public class VoidUI extends VoidScreen {
 
-    private ModuleManager moduleManager;
+    private ModuleFacade moduleCatalog;
 
     // tile geometry
     private int tw = 150, th = 56, gapX = 18, gapY = 16;
-    private int startX, startY = 128;
+    private int startX, startY = 152;
     private int pw = 104, ph = 34, pgap = 14;
+    private static final int PRIMARY_W = 224;
+    private static final int PRIMARY_H = 28;
 
     // S06 close = sink
     private boolean closing;
@@ -50,8 +56,8 @@ public class VoidUI extends VoidScreen {
     private int moteIdx = 0;
     private int lastMx = -1, lastMy = -1;
 
-    // P3.5/KV: keyboard focus model (Tab / arrows / Enter)
-    private int focusIdx = -1;   // 0..5 tiles, -1 = mouse mode
+    // P3.5/KV: keyboard focus model (Tab / arrows / Enter), owned by a pure reducer
+    private final UiStateStore uiState = new UiStateStore();
     // KV04-lite: hold SHIFT for the shortcut registry
     private boolean showCheats;
 
@@ -67,14 +73,19 @@ public class VoidUI extends VoidScreen {
     private int statusColor = VoidRender.OK;
 
     public VoidUI() {
+        this(new ModuleCatalog(ModuleManager.getInstance()));
+    }
+
+    VoidUI(ModuleFacade moduleCatalog) {
         super(Text.of("Voidfall"));
-        moduleManager = ModuleManager.getInstance();
+        this.moduleCatalog = Objects.requireNonNull(moduleCatalog, "moduleCatalog");
     }
 
     @Override
     protected void init() {
         super.init();
         startX = this.width / 2 - (tw * 3 + gapX * 2) / 2;
+        startY = Math.max(120, Math.min(152, this.height / 3));
         VoidMotion.reset("menu:");          // replay the fall on every open
         VoidMotion.reset("ui:sink");
         closing = false;
@@ -133,8 +144,8 @@ public class VoidUI extends VoidScreen {
             long delay = 80L + i * VoidMotion.STAGGER_MS;
             int ly = ty + VoidMotion.fallOffsetY("menu:lt" + i, delay, 350L, VoidMotion.FALL_DIST); // ~2px overshoot (recal)
             float lp = Math.min(1f, VoidMotion.fallIn("menu:lt" + i, delay, 350L));
-            ctx.drawTextWithShadow(disp, ch, lx, ly,
-                VoidRender.withAlpha(VoidRender.ACCENT, (int) (255 * lp)));
+            ctx.drawTextWithShadow(disp, VoidRender.displayText(ch), lx, ly,
+                VoidRender.withAlpha(VoidRender.ACCENT_HI, (int) (255 * lp)));
             lx += disp.getWidth(ch);
         }
 
@@ -178,17 +189,21 @@ public class VoidUI extends VoidScreen {
             renderStatusLine(ctx, tr, cx, ty + 64, stP);
         }
 
+        long now = System.currentTimeMillis();
+
+        // ===== PRIMARY ACTION ===== the console entry point belongs in the middle column
+        int primaryY = Math.max(108, startY - 38);
+        drawPrimaryAction(ctx, tr, now, cx - PRIMARY_W / 2, primaryY, mouseX, mouseY);
+
         // ===== MENU TILES ===== S01 cascade fall-in, staggered, overshoot settle
         int y1 = startY;
         int y2 = y1 + th + gapY;
-        long now = System.currentTimeMillis();
-
-        drawTile(ctx, tr, now, "modules", startX,                 y1, G.MODULES,  "MODULES",  activeCount() + " active", mouseX, mouseY, 0);
-        drawTile(ctx, tr, now, "build",   startX + tw + gapX,     y1, G.BUILD,    "BUILD",    "wand \u00b7 preview",     mouseX, mouseY, 1);
-        drawTile(ctx, tr, now, "presets", startX + (tw+gapX)*2,   y1, G.PRESETS,  "PRESETS",  "saved configs",           mouseX, mouseY, 2);
-        drawTile(ctx, tr, now, "status",  startX,                 y2, G.STATUS,   "STATUS",   safetyShort(),             mouseX, mouseY, 3);
-        drawTile(ctx, tr, now, "settings",startX + tw + gapX,     y2, G.SETTINGS, "SETTINGS", "configure",               mouseX, mouseY, 4);
-        drawTile(ctx, tr, now, "help",    startX + (tw+gapX)*2,   y2, G.HELP,     "HELP",     "commands",                mouseX, mouseY, 5);
+        drawTile(ctx, tr, now, "modules", startX,                 y1, G.MODULES,  "MODULES",  activeCount() + " active", mouseX, mouseY, 1);
+        drawTile(ctx, tr, now, "build",   startX + tw + gapX,     y1, G.BUILD,    "BUILD",    "wand \u00b7 preview",     mouseX, mouseY, 2);
+        drawTile(ctx, tr, now, "presets", startX + (tw+gapX)*2,   y1, G.PRESETS,  "PRESETS",  "saved configs",           mouseX, mouseY, 3);
+        drawTile(ctx, tr, now, "status",  startX,                 y2, G.STATUS,   "STATUS",   safetyShort(),             mouseX, mouseY, 4);
+        drawTile(ctx, tr, now, "settings",startX + tw + gapX,     y2, G.SETTINGS, "SETTINGS", "configure",               mouseX, mouseY, 5);
+        drawTile(ctx, tr, now, "help",    startX + (tw+gapX)*2,   y2, G.HELP,     "HELP",     "commands",                mouseX, mouseY, 6);
 
         // ===== PRESET ROW ===== continues the same cascade
         int py = y2 + th + gapY + 20;
@@ -270,7 +285,7 @@ public class VoidUI extends VoidScreen {
         };
         boolean threat = hz != SafetySystem.HazardLevel.SAFE;
         String s = (threat ? "\u25c6 " + hz.name() : "\u25c6 SECURE")
-            + "   \u00b7   " + activeCount() + "/" + moduleManager.getModules().size()
+            + "   \u00b7   " + activeCount() + "/" + moduleCatalog.totalCount()
             + "   \u00b7   TPS " + String.format("%.1f",
                 com.voidclient.ai.PatternLearner.getInstance().getPredictedTPS());
         statusLine = s;
@@ -283,6 +298,31 @@ public class VoidUI extends VoidScreen {
         float a = threat ? 0.6f + 0.4f * VoidRender.pulse(3f) : 0.85f;
         ctx.drawCenteredTextWithShadow(tr, statusLine, cx, y,
             VoidRender.withAlpha(sc, (int) (255 * a * openP)));
+    }
+
+    /** Central command-deck entry point. The pause-menu entry mirrors this action. */
+    private void drawPrimaryAction(DrawContext ctx, TextRenderer tr, long now, int x, int y,
+                                   int mx, int my) {
+        boolean hovered = over(mx, my, x, y, PRIMARY_W, PRIMARY_H);
+        float hv = VoidMotion.spring("primary:open", hovered ? 1f : 0f);
+        boolean focused = uiState.state().focusIndex() == 0;
+        int lift = Math.round(hv * 2f);
+        int fill = VoidRender.mix(VoidRender.SURFACE, VoidRender.SURFACE_2, hv);
+        int line = VoidRender.mix(VoidRender.LINE, VoidRender.ACCENT_DIM, hv);
+        VoidRender.chamferPanel(ctx, x, y - lift, PRIMARY_W, PRIMARY_H, 6,
+            VoidRender.withAlpha(fill, 240), VoidRender.withAlpha(line, 245));
+        if (focused || hovered) {
+            VoidRender.brackets(ctx, x - 2, y - lift - 2, PRIMARY_W + 4, PRIMARY_H + 4, 8,
+                focused ? VoidRender.ACCENT_HI : VoidRender.ACCENT, focused ? 1f : hv);
+        }
+        if (hovered) {
+            ctx.fill(x + 12, y - lift + PRIMARY_H - 3, x + PRIMARY_W - 12,
+                y - lift + PRIMARY_H - 2, VoidRender.withAlpha(VoidRender.ACCENT_HI, 120));
+        }
+        ctx.drawCenteredTextWithShadow(tr, "ENTER THE VOID", x + PRIMARY_W / 2, y - lift + 6,
+            VoidRender.mix(VoidRender.TEXT_2, VoidRender.TEXT, hv));
+        ctx.drawCenteredTextWithShadow(tr, "OPEN CONSOLE  //  ENTER", x + PRIMARY_W / 2, y - lift + 16,
+            VoidRender.withAlpha(VoidRender.ACCENT_HI, (int) (150 + hv * 90)));
     }
 
     /**
@@ -341,7 +381,7 @@ public class VoidUI extends VoidScreen {
                 VoidRender.ACCENT, hv);
         }
         // KV01 — persistent keyboard-focus brackets, 2px offset, always visible
-        if (index == focusIdx) {
+        if (index == uiState.state().focusIndex()) {
             VoidRender.brackets(ctx, x - 3, ry - 3, tw + 6, th + 6, 8, VoidRender.ACCENT_HI, 1f);
         }
         // H08 glow halo — soft 2px outer accent ring fades in on hover
@@ -444,22 +484,22 @@ public class VoidUI extends VoidScreen {
         // KV01/KV02: keyboard focus model — Tab cycles, arrows move, Enter activates
         if (!closing && (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB
             || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT)) {
-            focusIdx = (focusIdx + 1) % 6;
+            uiState.dispatch(new UiIntent.FocusNext(7));
             return true;
         }
         if (!closing && (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_UP || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT)) {
-            focusIdx = (focusIdx + 5) % 6;
+            uiState.dispatch(new UiIntent.FocusPrevious(7));
             return true;
         }
-        if (!closing && keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER && focusIdx >= 0) {
+        if (!closing && keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER && uiState.state().focusIndex() >= 0) {
             SoundManager sm = SoundManager.getInstance();
-            switch (focusIdx) {
-                case 0 -> { sm.playClick(); return nav(new ModulesUI()); }
-                case 1 -> { sm.playClick(); return nav(new BuildUI()); }
-                case 2 -> { sm.playClick(); return nav(new PresetsUI()); }
-                case 3 -> { sm.playClick(); return nav(new StatusUI()); }
-                case 4 -> { sm.playClick(); return nav(new SettingsUI()); }
-                case 5 -> { sm.playClick(); return nav(new HelpUI()); }
+            switch (uiState.state().focusIndex()) {
+                case 0, 1 -> { sm.playClick(); return nav(new ModulesUI()); }
+                case 2 -> { sm.playClick(); return nav(new BuildUI()); }
+                case 3 -> { sm.playClick(); return nav(new PresetsUI()); }
+                case 4 -> { sm.playClick(); return nav(new StatusUI()); }
+                case 5 -> { sm.playClick(); return nav(new SettingsUI()); }
+                case 6 -> { sm.playClick(); return nav(new HelpUI()); }
             }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
@@ -483,14 +523,22 @@ public class VoidUI extends VoidScreen {
         int mx = (int) mouseX, my = (int) mouseY;
 
         int y1 = startY, y2 = y1 + th + gapY;
+        int primaryY = Math.max(108, startY - 38);
+
+        if (over(mx, my, this.width / 2 - PRIMARY_W / 2, primaryY, PRIMARY_W, PRIMARY_H)) {
+            sm.playClick();
+            pressedTile = 0;
+            pressedAt = System.currentTimeMillis();
+            return true;
+        }
 
         // P01-P04: mouse-down records the press; activation happens on release
-        if (over(mx,my,startX,y1,tw,th))                { sm.playClick(); pressedTile = 0; pressedAt = System.currentTimeMillis(); return true; }
-        if (over(mx,my,startX+tw+gapX,y1,tw,th))        { sm.playClick(); pressedTile = 1; pressedAt = System.currentTimeMillis(); return true; }
-        if (over(mx,my,startX+(tw+gapX)*2,y1,tw,th))    { sm.playClick(); pressedTile = 2; pressedAt = System.currentTimeMillis(); return true; }
-        if (over(mx,my,startX,y2,tw,th))                { sm.playClick(); pressedTile = 3; pressedAt = System.currentTimeMillis(); return true; }
-        if (over(mx,my,startX+tw+gapX,y2,tw,th))        { sm.playClick(); pressedTile = 4; pressedAt = System.currentTimeMillis(); return true; }
-        if (over(mx,my,startX+(tw+gapX)*2,y2,tw,th))    { sm.playClick(); pressedTile = 5; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,startX,y1,tw,th))                { sm.playClick(); pressedTile = 1; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,startX+tw+gapX,y1,tw,th))        { sm.playClick(); pressedTile = 2; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,startX+(tw+gapX)*2,y1,tw,th))    { sm.playClick(); pressedTile = 3; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,startX,y2,tw,th))                { sm.playClick(); pressedTile = 4; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,startX+tw+gapX,y2,tw,th))        { sm.playClick(); pressedTile = 5; pressedAt = System.currentTimeMillis(); return true; }
+        if (over(mx,my,startX+(tw+gapX)*2,y2,tw,th))    { sm.playClick(); pressedTile = 6; pressedAt = System.currentTimeMillis(); return true; }
 
         int py = y2 + th + gapY + 20;
         int px0 = this.width / 2 - (pw * 4 + pgap * 3) / 2;
@@ -505,7 +553,7 @@ public class VoidUI extends VoidScreen {
             } else {
                 stopArmAt = -1;
                 pressedPreset = 3;
-                ModuleManager.getInstance().stopAll();
+                moduleCatalog.stopAll();
                 NotificationManager.getInstance().success("ALL MODULES STOPPED");
             }
             return true;
@@ -520,12 +568,12 @@ public class VoidUI extends VoidScreen {
         if (button == 0 && pressedTile >= 0 && !closing) {
             SoundManager sm = SoundManager.getInstance();
             switch (pressedTile) {
-                case 0 -> { sm.playClick(); pressedTile = -1; return nav(new ModulesUI()); }
-                case 1 -> { sm.playClick(); pressedTile = -1; return nav(new BuildUI()); }
-                case 2 -> { sm.playClick(); pressedTile = -1; return nav(new PresetsUI()); }
-                case 3 -> { sm.playClick(); pressedTile = -1; return nav(new StatusUI()); }
-                case 4 -> { sm.playClick(); pressedTile = -1; return nav(new SettingsUI()); }
-                case 5 -> { sm.playClick(); pressedTile = -1; return nav(new HelpUI()); }
+                case 0, 1 -> { sm.playClick(); pressedTile = -1; return nav(new ModulesUI()); }
+                case 2 -> { sm.playClick(); pressedTile = -1; return nav(new BuildUI()); }
+                case 3 -> { sm.playClick(); pressedTile = -1; return nav(new PresetsUI()); }
+                case 4 -> { sm.playClick(); pressedTile = -1; return nav(new StatusUI()); }
+                case 5 -> { sm.playClick(); pressedTile = -1; return nav(new SettingsUI()); }
+                case 6 -> { sm.playClick(); pressedTile = -1; return nav(new HelpUI()); }
             }
         }
         if (button == 0 && pressedPreset >= 0) {
@@ -544,7 +592,7 @@ public class VoidUI extends VoidScreen {
 
     private int activeCount() {
         if (cachedActive < 0) {
-            cachedActive = (int) moduleManager.getModules().stream().filter(Module::isEnabled).count();
+            cachedActive = moduleCatalog.activeCount();
         }
         return cachedActive;
     }
@@ -560,13 +608,12 @@ public class VoidUI extends VoidScreen {
     }
 
     private void preset(String p) {
-        ModuleManager mm = ModuleManager.getInstance();
         switch (p) {
-            case "pvp" -> { mm.enableModule("Auto Totem"); mm.enableModule("Auto Eat");
-                mm.enableModule("Auto Shield"); mm.enableModule("Reach"); }
-            case "mine" -> { mm.enableModule("Auto Miner"); mm.enableModule("Vein Miner");
-                mm.enableModule("Auto Smelt"); mm.enableModule("Deposit"); }
-            case "farm" -> { mm.enableModule("Auto Fish"); mm.enableModule("Auto Eat"); }
+            case "pvp" -> { moduleCatalog.enable("Auto Totem"); moduleCatalog.enable("Auto Eat");
+                moduleCatalog.enable("Auto Shield"); moduleCatalog.enable("Reach"); }
+            case "mine" -> { moduleCatalog.enable("Auto Miner"); moduleCatalog.enable("Vein Miner");
+                moduleCatalog.enable("Auto Smelt"); moduleCatalog.enable("Deposit"); }
+            case "farm" -> { moduleCatalog.enable("Auto Fish"); moduleCatalog.enable("Auto Eat"); }
         }
     }
 }

@@ -89,6 +89,20 @@ public class HotkeyManager {
         saveToConfig();
     }
 
+    /** Replace all per-module bindings in one config write (used by profiles). */
+    public void replaceBindings(Map<String, Integer> replacement) {
+        bindings.clear();
+        previousStates.clear();
+        if (replacement != null) {
+            replacement.forEach((name, code) -> {
+                if (name != null && !name.isBlank() && code != null && code > 0) {
+                    bindings.put(name, code);
+                }
+            });
+        }
+        saveToConfig();
+    }
+
     public void unbind(String moduleName) {
         bindings.remove(moduleName);
         previousStates.remove(moduleName);

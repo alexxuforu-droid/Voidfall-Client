@@ -3,10 +3,12 @@ package com.voidclient.command;
 import com.voidclient.VoidClientMod;
 import com.voidclient.module.Module;
 import com.voidclient.module.ModuleManager;
+import com.voidclient.quality.ModuleSmokeTestRunner;
 import com.voidclient.ui.VoidUI;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.minecraft.command.CommandSource;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
@@ -107,6 +109,44 @@ public class VoidCommand {
                     .then(ClientCommandManager.literal("help")
                         .executes(ctx -> { showHelp(); return 1; })
                     )
+                    .then(ClientCommandManager.literal("modules")
+                        .executes(ctx -> { listModules(""); return 1; })
+                        .then(ClientCommandManager.argument("query", StringArgumentType.greedyString())
+                            .suggests((ctx, builder) -> CommandSource.suggestMatching(
+                                ModuleManager.getInstance().getModuleNames(), builder))
+                            .executes(ctx -> {
+                                listModules(StringArgumentType.getString(ctx, "query"));
+                                return 1;
+                            })
+                        )
+                    )
+                    .then(ClientCommandManager.literal("enable")
+                        .then(ClientCommandManager.argument("module", StringArgumentType.greedyString())
+                            .suggests((ctx, builder) -> CommandSource.suggestMatching(
+                                ModuleManager.getInstance().getModuleNames(), builder))
+                            .executes(ctx -> startModule(StringArgumentType.getString(ctx, "module")) ? 1 : 0)
+                        )
+                    )
+                    .then(ClientCommandManager.literal("disable")
+                        .then(ClientCommandManager.argument("module", StringArgumentType.greedyString())
+                            .suggests((ctx, builder) -> CommandSource.suggestMatching(
+                                ModuleManager.getInstance().getModuleNames(), builder))
+                            .executes(ctx -> stopModule(StringArgumentType.getString(ctx, "module")) ? 1 : 0)
+                        )
+                    )
+                    // Short aliases for the recently added combat/utility modules.
+                    .then(ClientCommandManager.literal("killaura")
+                        .executes(ctx -> toggleNamedModule("Kill Aura") ? 1 : 0))
+                    .then(ClientCommandManager.literal("antibot")
+                        .executes(ctx -> toggleNamedModule("Anti Bot") ? 1 : 0))
+                    .then(ClientCommandManager.literal("antiknockback")
+                        .executes(ctx -> toggleNamedModule("Anti Knockback") ? 1 : 0))
+                    .then(ClientCommandManager.literal("blink")
+                        .executes(ctx -> toggleNamedModule("Blink") ? 1 : 0))
+                    .then(ClientCommandManager.literal("triggerbot")
+                        .executes(ctx -> toggleNamedModule("Trigger Bot") ? 1 : 0))
+                    .then(ClientCommandManager.literal("autobridge")
+                        .executes(ctx -> toggleNamedModule("Auto Bridge") ? 1 : 0))
                     .then(ClientCommandManager.literal("quality")
                         .executes(ctx -> {
                             String result = com.voidclient.quality.QualityGates.runAll();
@@ -115,6 +155,47 @@ public class VoidCommand {
                             }
                             return 1;
                         })
+                    )
+                    .then(ClientCommandManager.literal("moduletest")
+                        .then(ClientCommandManager.argument("ticks", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 200))
+                            .executes(ctx -> {
+                                int ticks = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "ticks");
+                                boolean started = ModuleSmokeTestRunner.getInstance().start(ticks);
+                                if (!started) {
+                                    sendMessage(ModuleSmokeTestRunner.getInstance().isRunning()
+                                        ? "Module test already running"
+                                        : "Module test requires an active world and player");
+                                    return 0;
+                                }
+                                return 1;
+                            })
+                        )
+                        .executes(ctx -> {
+                            boolean started = ModuleSmokeTestRunner.getInstance().start(20);
+                            if (!started) {
+                                sendMessage(ModuleSmokeTestRunner.getInstance().isRunning()
+                                    ? "Module test already running"
+                                    : "Module test requires an active world and player");
+                                return 0;
+                            }
+                            return 1;
+                        })
+                    )
+                    .then(ClientCommandManager.literal("recovery")
+                        .then(ClientCommandManager.literal("restore")
+                            .executes(ctx -> {
+                                boolean restored = com.voidclient.integration.IntegrationManager.getInstance().restoreCrashRecovery();
+                                sendMessage(restored ? "Crash recovery restored." : "No valid crash recovery snapshot found.");
+                                return restored ? 1 : 0;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("clear")
+                            .executes(ctx -> {
+                                com.voidclient.integration.IntegrationManager.getInstance().clearCrashRecovery();
+                                sendMessage("Crash recovery cleared.");
+                                return 1;
+                            })
+                        )
                     )
                     .then(ClientCommandManager.literal("waypoint")
                         .then(ClientCommandManager.literal("here")
@@ -433,6 +514,8 @@ results.add("§a[PASS] PatternLearner accessible");
                     )
                     .then(ClientCommandManager.literal("start")
                         .then(ClientCommandManager.argument("module", StringArgumentType.greedyString())
+                            .suggests((ctx, builder) -> CommandSource.suggestMatching(
+                                ModuleManager.getInstance().getModuleNames(), builder))
                             .executes(ctx -> {
                                 String moduleName = StringArgumentType.getString(ctx, "module");
                                 return startModule(moduleName) ? 1 : 0;
@@ -440,7 +523,12 @@ results.add("§a[PASS] PatternLearner accessible");
                         )
                     )
                     .then(ClientCommandManager.literal("stop")
-                        .executes(ctx -> { ModuleManager.getInstance().stopAll(); sendMessage("All modules stopped"); return 1; })
+                        .executes(ctx -> {
+                            ModuleSmokeTestRunner.getInstance().cancel();
+                            ModuleManager.getInstance().stopAll();
+                            sendMessage("All modules stopped");
+                            return 1;
+                        })
                     )
                     .then(ClientCommandManager.literal("pause")
                         .executes(ctx -> { ModuleManager.getInstance().pauseAll(); sendMessage("All modules paused"); return 1; })
@@ -449,7 +537,15 @@ results.add("§a[PASS] PatternLearner accessible");
                         .executes(ctx -> { ModuleManager.getInstance().resumeAll(); sendMessage("All modules resumed"); return 1; })
                     )
                     .then(ClientCommandManager.literal("list")
-                        .executes(ctx -> { listModules(); return 1; })
+                        .executes(ctx -> { listModules(""); return 1; })
+                        .then(ClientCommandManager.argument("query", StringArgumentType.greedyString())
+                            .suggests((ctx, builder) -> CommandSource.suggestMatching(
+                                ModuleManager.getInstance().getModuleNames(), builder))
+                            .executes(ctx -> {
+                                listModules(StringArgumentType.getString(ctx, "query"));
+                                return 1;
+                            })
+                        )
                     )
                     .then(ClientCommandManager.literal("status")
                         .executes(ctx -> { showStatus(); return 1; })
@@ -468,6 +564,8 @@ results.add("§a[PASS] PatternLearner accessible");
                     )
                     .then(ClientCommandManager.literal("toggle")
                         .then(ClientCommandManager.argument("module", StringArgumentType.greedyString())
+                            .suggests((ctx, builder) -> CommandSource.suggestMatching(
+                                ModuleManager.getInstance().getModuleNames(), builder))
                             .executes(ctx -> {
                                 String moduleName = StringArgumentType.getString(ctx, "module");
                                 Module module = ModuleManager.getInstance().getModule(moduleName);
@@ -549,9 +647,34 @@ results.add("§a[PASS] PatternLearner accessible");
         }
     }
 
-    private static void listModules() {
-        sendMessage("=== MODULES ===");
-        for (Module module : ModuleManager.getInstance().getModules()) {
+    private static boolean stopModule(String name) {
+        Module module = ModuleManager.getInstance().getModule(name);
+        if (module == null) {
+            sendMessage("Module not found: " + name);
+            return false;
+        }
+        module.disable();
+        sendMessage("Stopped: " + module.getName());
+        return true;
+    }
+
+    private static boolean toggleNamedModule(String name) {
+        Module module = ModuleManager.getInstance().getModule(name);
+        if (module == null) {
+            sendMessage("Module not found: " + name);
+            return false;
+        }
+        module.toggle();
+        sendMessage(module.getName() + " " + (module.isEnabled() ? "enabled" : "disabled"));
+        return true;
+    }
+
+    private static void listModules(String query) {
+        ModuleManager manager = ModuleManager.getInstance();
+        var matches = manager.findModules(query);
+        sendMessage("=== MODULES " + (query == null || query.isBlank() ? "" : "· " + query) + " ===");
+        sendMessage(matches.size() + "/" + manager.getModules().size() + " visible · " + manager.getActiveCount() + " active");
+        for (Module module : matches) {
             String status = module.isEnabled() ? "[ON]" : "[OFF]";
             sendMessage(status + " " + module.getName());
         }
@@ -572,10 +695,13 @@ results.add("§a[PASS] PatternLearner accessible");
         sendMessage("/voidfall stop - Stop all modules");
         sendMessage("/voidfall pause - Pause all modules");
         sendMessage("/voidfall resume - Resume all modules");
-        sendMessage("/voidfall list - List all modules");
+        sendMessage("/voidfall list|modules [query] - Search/list modules");
         sendMessage("/voidfall status - Show status");
         sendMessage("/voidfall wand - Get Voidfall Wand");
         sendMessage("/voidfall toggle <module> - Toggle module");
+        sendMessage("/voidfall enable <module> - Enable a module");
+        sendMessage("/voidfall disable <module> - Disable a module");
+        sendMessage("/voidfall killaura | antibot | antiknockback | blink | triggerbot | autobridge - Toggle quick aliases");
         sendMessage("/voidfall hotkey <module> <key> - Bind module hotkey");
         sendMessage("/voidfall unbind <module> - Remove module hotkey");
         sendMessage("/voidfall hud - Open draggable HUD editor");
@@ -586,6 +712,8 @@ results.add("§a[PASS] PatternLearner accessible");
         sendMessage("/voidfall blueprint - Open blueprint builder (preview, rotate, build)");
         sendMessage("/voidfall preset <name> - Apply preset (pvp, mining, farm)");
         sendMessage("/voidfall quality - Run quality gates");
+        sendMessage("/voidfall moduletest [ticks] - Smoke-test every module and write a JSON report");
+        sendMessage("/voidfall recovery restore|clear - Restore or discard the last unclean-exit snapshot");
         sendMessage("/voidfall selftest - Run automated self-test");
     }
 

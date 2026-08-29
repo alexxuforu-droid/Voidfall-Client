@@ -1,7 +1,6 @@
 package com.voidclient.ui;
 
 import com.voidclient.VoidClientMod;
-import com.voidclient.module.Module;
 import com.voidclient.module.ModuleManager;
 import com.voidclient.stats.Statistics;
 import com.voidclient.safety.SafetySystem;
@@ -9,9 +8,16 @@ import com.voidclient.ui.render.VoidMotion;
 import com.voidclient.ui.render.VoidRender;
 import com.voidclient.ui.render.VoidGlyphs;
 import com.voidclient.ui.render.VoidGlyphs.G;
+import com.voidclient.ui.application.ModuleCatalog;
+import com.voidclient.ui.application.ModuleFacade;
+import com.voidclient.ui.domain.ModuleSnapshot;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.world.biome.Biome;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -75,8 +81,11 @@ public class HudOverlay {
     // UV03 panic radial state
     private long panicHoldStart = -1L;
     private boolean panicArmed = false;
+    private final ModuleFacade moduleFacade;
 
-    private HudOverlay() {}
+    private HudOverlay() {
+        moduleFacade = new ModuleCatalog(ModuleManager.getInstance());
+    }
 
     /** UV01 — push module/event to right-edge feed (max 5, fall in). */
     public void pushEvent(String text, int color) {
@@ -250,7 +259,7 @@ public class HudOverlay {
             VoidRender.brackets(ctx, cx - 40, cy - 40, 80, 80, 8, VoidRender.ERROR, p);
             if (p >= 1f && !panicArmed) {
                 panicArmed = true;
-                com.voidclient.module.ModuleManager.getInstance().stopAll();
+                moduleFacade.stopAll();
                 dmgAt = now; // edge flash ERROR once
                 pushEvent("PANIC STOP", VoidRender.ERROR);
             }
@@ -292,7 +301,7 @@ public class HudOverlay {
     // ==================== MODULES PANEL ====================
 
     private void renderModules(DrawContext ctx, TextRenderer tr, int x, int y, long now) {
-        List<Module> active = ModuleManager.getInstance().getActiveModules();
+        List<ModuleSnapshot> active = moduleFacade.activeSnapshot();
 
         if (active.isEmpty()) {
             VoidRender.chamferPanel(ctx, x, y, 158, 20, 4, VoidRender.withAlpha(VoidRender.SURFACE, 215), VoidRender.LINE);
@@ -306,7 +315,7 @@ public class HudOverlay {
 
         // U01 — re-arm the descend whenever a row (re)appears in the active set
         Set<String> nowActive = new HashSet<>();
-        for (Module m : active) nowActive.add(m.getName());
+        for (ModuleSnapshot m : active) nowActive.add(m.name());
         for (String n : nowActive) {
             if (!prevActiveRows.contains(n)) {
                 VoidMotion.restart("hud:row:" + n);
@@ -339,22 +348,22 @@ public class HudOverlay {
         // rows — U01: each descends from the top screen edge into its slot, 250ms
         int ry = y + headH;
         for (int i = 0; i < active.size(); i++) {
-            Module m = active.get(i);
-            String n = m.getName();
+            ModuleSnapshot m = active.get(i);
+            String n = m.name();
             long delay = Math.min(40L * i, 200L);           // light stagger on join burst
             float lin = VoidMotion.progress("hud:row:" + n, delay, 250L);
             int off = VoidMotion.fallOffsetY("hud:row:" + n, delay, 250L,
                 Math.min(ry, 26));                           // travel clamped to slot depth
             int a = (int) (255 * Math.max(0.15f, lin));
 
-            boolean paused = m.isPaused();
+            boolean paused = m.paused();
             VoidGlyphs.draw(ctx, paused ? G.PAUSE : G.PLAY, x + 8 + off, ry + 3, 1,
                 VoidRender.withAlpha(paused ? VoidRender.WARN : VoidRender.OK, a));
-            ctx.drawTextWithShadow(tr, m.getName(), x + 20 + off, ry + 3,
+            ctx.drawTextWithShadow(tr, m.name(), x + 20 + off, ry + 3,
                 VoidRender.withAlpha(VoidRender.TEXT, a));
 
-            String st = m.getState();
-            if (!st.equals("ENABLED") && !st.equals("DISABLED")) {
+            String st = m.status().toUpperCase();
+            if (!st.equals("RUNNING") && !st.equals("DISABLED") && !st.equals("PAUSED")) {
                 String tag = "[" + st.toLowerCase() + "]";
                 ctx.drawTextWithShadow(tr, tag, x + W - tr.getWidth(tag) - 7 + off, ry + 3,
                     VoidRender.withAlpha(VoidRender.TEXT_3, a));
@@ -394,7 +403,7 @@ public class HudOverlay {
 
     private void renderStats(DrawContext ctx, TextRenderer tr, int x, int y, long now) {
         MinecraftClient mc = MinecraftClient.getInstance();
-        int W = 114, H = 62;
+        int W = 114, H = 102; // increased height for FPS/TPS/Ping/Coords/Biome
         int barW = W - 14;
 
         VoidRender.chamferPanel(ctx, x, y, W, H, 5, VoidRender.withAlpha(VoidRender.SURFACE, 235), VoidRender.LINE);
@@ -461,22 +470,53 @@ public class HudOverlay {
         if (lastLevel >= 0 && xp > lastLevel) VoidMotion.restart("drip:hud:xp");   // U04
         lastLevel = xp;
         String lvStr = "Lv." + xp;
-        ctx.drawTextWithShadow(tr, lvStr, x + 7, y + H - 13 + xpBlock,
+        ctx.drawTextWithShadow(tr, lvStr, x + 7, y + H - 53 + xpBlock,
             flashVal("hud:xpv", lvStr, VoidRender.INFO, now));
         VoidRender.drip(ctx, "hud:xp", x + 7 + tr.getWidth(lvStr) + 1,
-            y + H - 11 + xpBlock, 4, 220L, VoidRender.INFO);
+            y + H - 51 + xpBlock, 4, 220L, VoidRender.INFO);
         int px = x + 34;
         int pips = Math.min(4, Math.round(armor / 5f));
         for (int i = 0; i < 4; i++) {
             boolean lit = i < pips;
-            ctx.fill(px + i * 10, y + H - 11 + xpBlock, px + i * 10 + 6, y + H - 10 + xpBlock,
+            ctx.fill(px + i * 10, y + H - 51 + xpBlock, px + i * 10 + 6, y + H - 50 + xpBlock,
                 lit ? VoidRender.ACCENT : VoidRender.LINE);
         }
         if (armor > 0) {
             String arStr = (int) armor + "";
-            ctx.drawTextWithShadow(tr, arStr, px + 44, y + H - 13 + xpBlock,
+            ctx.drawTextWithShadow(tr, arStr, px + 44, y + H - 53 + xpBlock,
                 flashVal("hud:arv", arStr, VoidRender.TEXT_2, now));
         }
+
+        // PH10 10.1 — FPS HUD: FPS, TPS, Ping, Coords, Biome
+        int lineY = y + H - 40;
+        int fps = mc.getCurrentFps();
+        String fpsStr = fps + " FPS";
+        ctx.drawTextWithShadow(tr, fpsStr, x + 7, lineY, fps < 30 ? VoidRender.ERROR : fps < 60 ? VoidRender.WARN : VoidRender.OK);
+
+        int tps = com.voidclient.ai.PatternLearner.getInstance().getPredictedTPS() != 0
+            ? (int) com.voidclient.ai.PatternLearner.getInstance().getPredictedTPS() : 20;
+        String tpsStr = tps + " TPS";
+        ctx.drawTextWithShadow(tr, tpsStr, x + 7, lineY + 12, tps < 15 ? VoidRender.ERROR : tps < 18 ? VoidRender.WARN : VoidRender.OK);
+
+        int ping = 0;
+        if (mc.player.networkHandler != null) {
+            try {
+                var entry = mc.player.networkHandler.getPlayerListEntry(mc.player.getUuid());
+                if (entry != null) ping = entry.getLatency();
+            } catch (Exception ignored) {}
+        }
+        String pingStr = ping + "ms";
+        ctx.drawTextWithShadow(tr, pingStr, x + 7, lineY + 24, ping > 200 ? VoidRender.ERROR : ping > 100 ? VoidRender.WARN : VoidRender.OK);
+
+        int coordX = (int) mc.player.getX();
+        int coordY = (int) mc.player.getY();
+        int coordZ = (int) mc.player.getZ();
+        String coordStr = "X:" + coordX + " Y:" + coordY + " Z:" + coordZ;
+        ctx.drawTextWithShadow(tr, coordStr, x + 7, lineY + 36, VoidRender.TEXT_2);
+
+        String biomeStr = mc.world.getBiome(mc.player.getBlockPos()).getKey().map(k -> k.getValue().toString()).orElse("unknown");
+        if (biomeStr.length() > 18) biomeStr = biomeStr.substring(0, 18) + "...";
+        ctx.drawTextWithShadow(tr, biomeStr, x + 7, lineY + 48, VoidRender.TEXT_2);
 
         panelBounds.put("stats", new Bounds(x, y, W, H));
     }

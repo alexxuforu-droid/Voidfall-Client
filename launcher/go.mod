@@ -1,3 +1,3 @@
-module voidfall-launcher
+module voidfall/launcher
 
-go 1.21
+go 1.26

@@ -40,6 +40,18 @@ ARM       = (0x9A,0x9A,0xA2,255)   # TEXT_2 steel (neutral — no blue hue)
 ARM_DARK  = (0x3A,0x3A,0x40,255)
 WHITE     = (242,242,242)          # TEXT — pure neutral white-gray
 
+# v4 visual override: keep the generator's semantic names stable while moving
+# the shipped pack from all-teal panels to graphite surfaces and ivory highlights.
+BG        = (0x05,0x06,0x08,255)
+SURFACE   = (0x0F,0x11,0x15,255)
+SURFACE_2 = (0x17,0x1A,0x20,255)
+LINE      = (0x2C,0x30,0x38,255)
+ACCENT    = (0x63,0xD8,0xD2,255)
+ACCENT_HI = (0xEF,0xFF,0xFC,255)
+ACCENT_DIM= (0x2F,0x85,0x80,255)
+TEXT_3    = (0x6B,0x71,0x7C,255)
+WHITE     = (247,248,250)
+
 PACK = "voidfall-theme-pack"
 MC_TEX = os.path.join(PACK, "assets", "minecraft", "textures")
 
@@ -101,7 +113,7 @@ PACK_VERSION = f"{MAJ}.{MIN}.{PAT}"
 # ============================================================
 with open(os.path.join(PACK,"pack.mcmeta"),"w",encoding="utf-8",newline="\n") as f:
     json.dump({"pack":{"pack_format":34,
-    "description":f"\u00a7bVOIDFALL v{PACK_VERSION} \u00a7f\u00a0\u00a78// \u00a77deep void terminal"}}, f, indent=2)
+    "description":f"\u00a7fVOIDFALL v{PACK_VERSION} \u00a78// \u00a7fivory starfall interface"}}, f, indent=2)
 
 with open(os.path.join(PACK,"voidfall.version"),"w",encoding="utf-8",newline="\n") as f:
     f.write(PACK_VERSION + "\n")
@@ -130,6 +142,66 @@ d.polygon([(cx,cx-26),(cx+26,cx),(cx,cx+26),(cx-26,cx)],fill=ACCENT)
 d.polygon([(cx,cx-26),(cx+26,cx),(cx,cx)],fill=(*ACCENT_HI[:3],200))  # top facet
 d.line([(cx,cx-26),(cx,cx+26)],fill=(240,255,252,255))
 im.save(os.path.join(PACK,"pack.png"))
+
+# v4 icon pass: make the mark read as ivory-white at thumbnail size, with a
+# smaller cyan core so the pack does not look like a solid teal placeholder.
+S=128; im,d = new(S,S)
+chamfer_draw(d,4,4,S-8,S-8,14,fill=BG,outline=LINE,width=2)
+cx=S//2
+d.polygon([(cx,cx-36),(cx+36,cx),(cx,cx+36),(cx-36,cx)],fill=WHITE)
+d.polygon([(cx,cx-36),(cx+36,cx),(cx,cx)],fill=ACCENT_HI)
+d.polygon([(cx,cx-16),(cx+16,cx),(cx,cx+16),(cx-16,cx)],fill=ACCENT)
+d.line([(cx,cx-36),(cx,cx+36)],fill=WHITE)
+im.save(os.path.join(PACK,"pack.png"))
+
+# ============================================================
+# TITLE PANORAMA â€” white stars falling into a bottomless void
+# ============================================================
+# Minecraft's title panorama is static, so the motion language is expressed
+# through directional streaks and staggered depth layers. The in-game menu
+# supplies the actual animation through VoidBackdrop.
+PAN = os.path.join(MC_TEX, "gui", "title", "background")
+ensure(PAN)
+for face in range(6):
+    pim = Image.new("RGBA", (512, 512), VOID)
+    pd = ImageDraw.Draw(pim)
+    rng = random.Random(0xFA11000 + face * 7919)
+    # Sparse pinpoints: the black remains dominant and the stars stay white.
+    for i in range(92):
+        x = rng.randrange(8, 504)
+        y = rng.randrange(8, 504)
+        tier = i % 7
+        if tier == 0:
+            pd.point((x, y), fill=(255, 255, 255, 230))
+            if x + 1 < 512: pd.point((x + 1, y), fill=(255, 255, 255, 100))
+        else:
+            a = 80 + (tier * 18)
+            pd.point((x, y), fill=(255, 255, 255, a))
+    # Diagonal fall streaks create depth without pretending the panorama is
+    # animated. Each face has a distinct phase so rotation feels continuous.
+    for i in range(11):
+        x = rng.randrange(-40, 512)
+        y = rng.randrange(-80, 430)
+        length = rng.randrange(9, 28)
+        alpha = rng.randrange(45, 105)
+        pd.line((x, y, x - length // 3, y + length), fill=(255, 255, 255, alpha), width=1)
+        if i % 4 == 0:
+            pd.point((x, y), fill=(255, 255, 255, 205))
+    # The lower edge is a quiet event horizon: falling light is swallowed
+    # into black instead of ending against a flat empty panorama.
+    for y in range(416, 512):
+        depth = (y - 416) / 96.0
+        shade = int(7 * (1.0 - depth))
+        pd.line((0, y, 511, y), fill=(shade, shade + 1, shade + 2, 255))
+    pd.line((56, 418, 456, 418), fill=(239, 255, 252, 48), width=1)
+    pd.line((118, 420, 394, 420), fill=(99, 216, 210, 34), width=1)
+    for i in range(18):
+        x = rng.randrange(0, 512)
+        y = rng.randrange(-20, 350)
+        length = rng.randrange(18, 48)
+        alpha = rng.randrange(70, 170)
+        pd.line((x, y, x - length // 4, y + length), fill=(247, 248, 250, alpha), width=1)
+    pim.save(os.path.join(PAN, f"panorama_{face}.png"))
 
 # ============================================================
 # WIDGET BUTTONS — nine-slice safe (uniform border 5, chamfer 5)
@@ -336,6 +408,8 @@ FONT_DIR = os.path.join(PACK,"assets","minecraft","font")
 ensure(os.path.join(FONT_DIR,"ttf"))
 shutil.copy2(os.path.join(MOD_TTF,"chakra_petch.ttf"),
              os.path.join(FONT_DIR,"ttf","voidfall_ui.ttf"))
+shutil.copy2(os.path.join(MOD_TTF,"russo_one.ttf"),
+             os.path.join(FONT_DIR,"ttf","voidfall_display.ttf"))
 FONT_JSON = {"providers":[
     {"type":"ttf","file":"minecraft:ttf/voidfall_ui.ttf",
      "size":9.0,"oversample":2.0,"shift":[0,1]},
@@ -344,6 +418,12 @@ FONT_JSON = {"providers":[
 for fname in ("default.json","uniform.json"):
     with open(os.path.join(FONT_DIR,fname),"w",encoding="utf-8",newline="\n") as f:
         json.dump(FONT_JSON,f,indent=2)
+TITLE_JSON = {"providers":[
+    {"type":"ttf","file":"minecraft:ttf/voidfall_display.ttf",
+     "size":11.0,"oversample":2.0,"shift":[0,1]}
+]}
+with open(os.path.join(FONT_DIR,"title.json"),"w",encoding="utf-8",newline="\n") as f:
+    json.dump(TITLE_JSON,f,indent=2)
 
 # ============================================================
 # PACK V3 — cyan glint (kills in-world purple)

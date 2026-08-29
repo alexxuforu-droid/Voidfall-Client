@@ -2,7 +2,12 @@
 
 > Single base res, palette, direction. Generated art must obey this or it doesn't ship.
 
-## Palette (THE BLACK LOCK — true black, cyan is the ONLY color)
+## Palette (THE VOIDFALL LOCK — graphite, ivory, restrained signal cyan)
+
+The v4 visual system uses near-black graphite surfaces, ivory-white primary
+text and controls, and restrained signal cyan for state, focus, and atmosphere.
+Historical all-cyan examples below remain useful for geometry, but new UI and
+pack work must use the v4 tokens from `VoidRender` and `VoidTheme`.
 | Token | Hex | Use |
 |---|---|---|
 | VOID | #000000 | deepest bg |
@@ -33,7 +38,7 @@ Stars: pure white. Never tinted. No navy, no blue darks. If a dark surface shows
 
 ## Motion
 - Gravity points DOWN into the black. Enters from above, exits down + fade. Stars drift down.
-- Springs, not tweens: SNAP/FALL/HEAVY/FLICK/WOBBLE (see VISUAL_ROADMAP §3).
+- Springs, not tweens: SNAP/FALL/HEAVY/FLICK/WOBBLE (see `THEME.md`).
 - Intensity floor: ≥2px or ≥15% delta or it doesn't ship. Video-verifiable at 30fps.
 - Reduced motion: all falls become instant, starfield static, no showers.
 

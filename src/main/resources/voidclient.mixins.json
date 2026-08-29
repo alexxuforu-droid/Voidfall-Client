@@ -11,7 +11,15 @@
     "InGameHudMixin",
     "ScreenAccessor",
     "WorldRendererMixin",
-    "ClientWorldAccessor"
+    "ClientWorldAccessor",
+    "PlayerControllerMixin",
+    "PlayerInteractionManagerMixin",
+    "EntityMixin",
+    "LivingEntityMixin",
+    "PlayerEntityMixin",
+    "GameRendererMixin",
+    "KeepAliveMixin",
+    "TickManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -1,6 +1,21 @@
 {
-  "version": "3.0.1",
+  "version": "4.0.0",
   "history": [
+    {
+      "version": "4.0.0",
+      "date": "2026-08-27",
+      "note": "ivory starfall and event horizon redesign"
+    },
+    {
+      "version": "3.0.3",
+      "date": "2026-08-26",
+      "note": "display font and terminal surface coherence"
+    },
+    {
+      "version": "3.0.2",
+      "date": "2026-08-26",
+      "note": "theme v2.1 launcher and pack coherence"
+    },
     {
       "version": "3.0.1",
       "date": "2026-08-25",

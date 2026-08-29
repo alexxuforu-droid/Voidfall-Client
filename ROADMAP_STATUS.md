@@ -1,9 +1,23 @@
 # ROADMAP STATUS — live inventory (autonomous agent's source of truth)
 
 > First read, every session, before touching code. Keep current, commit after every phase.
-> Generated 2026-08-25 12:25 PM — autonomous session.
+> Updated 2026-08-27 — v4 visual system, UI contracts, launcher reliability, and test pass.
 
-## VISUAL_OVERHAUL.md v1 (baseline — superseded, but graded)
+## Current implementation slices
+
+| Slice | Status | Evidence |
+|---|---|---|
+| UI/application boundary | IN PROGRESS | `ModuleFacade`, immutable `ModuleSnapshot`/setting schemas, `UiStateStore`; StatusUI/HUD facade migration; contract tests |
+| Main VoidUI migration | STARTED | catalog-backed counts/presets; reducer-backed keyboard focus |
+| Module workspace/HUD migration | STARTED | workspace reads cached snapshots; HUD and StatusUI module data/panic stop use facade; legacy inspector seam remains |
+| Launcher v4 visual system | DONE | ivory/graphite token override, starfall atmosphere, reduced redundant mod polling |
+| Launcher lock reliability | DONE | current-process ownership guard; `go test ./...` |
+| Headless Java gate | DONE | clean run: 145 JUnit tests pass with 0 failures/errors; consolidated QA 77/77; new contracts/resource-pack/profile checks stay headless |
+
+The module registry still contains legacy multiplayer/cheat-oriented code;
+this roadmap does not expand, tune, or validate those capabilities.
+
+## Visual baseline (completed)
 | Item | Status |
 |---|---|
 | §1 Concept "void is falling" | DONE |
@@ -14,7 +28,7 @@
 | §7 Build order (8 steps) | DONE through step 8 (pack v3 @3.0.1) |
 | §8 Grade sheet | DONE — 77/77, VALIDATION-PASS |
 
-## VISUAL_ROADMAP.md v2 "THE DESCENT" (successor — maximal aura)
+## Visual system status
 | Phase | Status | Gate |
 |---|---|---|
 | P0 Stability (0.0-0.7) | DONE — failsafe VoidScreen, LRU caps, stream kills, git init | 0.5 Spark measurement pending (needs game) |
@@ -38,7 +52,11 @@
 | PH7 Farming 2.0 (10/10) | DONE b65 — TreeFarm, BerryFarm, MushroomFarm, FlowerFarm, NetherWartFarm, Composter, AutoFish, BeeFarm, AnimalBreed, VillagerTrade |
 | PH7 Building 2.0 (7/8) | DONE b65 — CopyPaste, FloorPlanner, RoofBuilder, Staircase, Schematic, plus existing WallBuilder, Tower, Bridge |
 | PH7 Travel/Storage 2.0 (8/8) | DONE b65 — InventorySort, AutoDrop, ElytraNav, BoatFly, Spider, SafeWalk, AutoArmor v2, AutoEat v2 |
-| PH8-12 | NOT STARTED — deferred to next session |
+| PH8 World Manipulation (6/6) | DONE b67 — Nuker, AutoTool, FastBreak, NoFall, Scaffold v2, AutoFarm v2 |
+| PH9 Social 2.0 (5/5) | DONE b69 — ChatBot, Party, FriendManager, Spammer, AutoReply |
+| PH10 Performance 2.0 (8/8) | CODE COMPLETE in working tree — 10.1 FPS HUD, 10.2 LagDetector, 10.3 PacketOptimizer, 10.4 RenderOptimizer, 10.5 ConfigCloud, 10.6 ThemeEditor, 10.7 persisted/conflict-aware Keybind Manager, 10.8 Search result state + cyan Settings highlights; live in-game verification pending |
+| PH11 Integration 2.0 (9/9) | FOUNDATION COMPLETE — JSONL logging, atomic crash recovery, explicit restore/clear, lifecycle wiring, modpack detection; Discord/JEI/ReplayMod/WorldEdit adapters remain dependency-gated |
+| PH12 Testing 2.0 (10/10) | IN PROGRESS — 145 JUnit tests and registry/integration regression coverage; live GameTest, soak, thread/memory/performance gates remain |
 
 ## longtermgoal.md
 | Item | Status |
@@ -48,7 +66,7 @@
 | Palette correction (navy → black lock) | DONE |
 | Phase 4 in-game theming | DONE (marked shipped) |
 
-## handoff.md
+## Project-state record
 | Item | Status |
 |---|---|
 | 17 compile errors | FIXED — compiles clean |
@@ -69,10 +87,10 @@
 | — | Module registry integrity (Phase14.1 audit 90+ modules) | DONE b52 — 138 registers (Farming 22/Building 14/Combat 30+), no dupes, 8 categories, SilentAura raytrace+silent verified, stub lifecycle enable/disable/pause contracts, 65/65 | quality/ModuleRegistryIntegrityTest.java 10/10 | 138 modules, 0 dupes |
 
 ## Global
-- **Build:** b65 (4.0.0-b65.jar, 77/77, VALIDATION-PASS, contrast PASS, black-lock PASS; Phase 2 5/5 engines + Phase 4A LLM + Phase 4B Predictors + Phase 4C Swarm + PH6 Combat 3.0 + PH7 Mining 2.0 (8) + PH7 Farming 2.0 (10) + PH7 Building 2.0 (7) + PH7 Travel/Storage 2.0 (8) shipped + L2 76/76 unit tests PASS) + pack v3.0.1 (53 files) + nebula_atlas.png 1024×512 + gate_clips 6/6 + qa/parse_spark.py + qa/gate_all.py
+- **Build:** packaged artifact 4.0.0-b94.jar; gradle.properties is staged for b95. Current source compiles and the clean test suite passes with 145 JUnit tests; pack/contrast/black-lock gates remain available.
 - **QA:** 77/77, VALIDATION-PASS; contrast_audit.py PASS; black-lock PASS; RenderBudget HUD 1.5ms/BACKDROP 0.8ms instrumented + EfficiencyAnalyzer B4 cleanup + null-safe all + CriticalBugRegression 9/9 + CoreLogicTest 6 + Phase12Remaining 10/10 + ModuleRegistry 10/10 + Phase4BPredictorTest 38/38 + SwarmCoordinationTest 11/11 + parse_spark PASS + gate_all PASS (needs game run for live Spark p95, L12 harness proven)
-- **Git:** 28 commits, **Phase 1 100%** (P0-P8 DONE) + **Phase 2 100%** (E1-E5 DONE b42) + **Phase 4A 100%** (b54) + **Phase 4B 100%** (b56) + **Phase 4C 100%** (b58-b59) + **PH6 100%** (b61) + **PH7 34/34 modules** (b65) — all verifiable without game
-- **Next:** PH8 World Manipulation, PH9 Social, PH10 Performance, PH11 Integration, PH12 Testing — from roadmap_v4.md. Live Xvfb Spark p95 measurement (HUD 1.5ms / backdrop 0.8ms / menu 3ms) via qa/parse_spark.py + qa/gate_all.py, 10min Mineflayer bypass soak on Paper+Vulcan, 30fps clip capture 6 surfaces + /voidfall fx PLAY ALL — harnesses wired b44-b63.
+- **Git:** 32 commits, **Phase 1 100%** (P0-P8 DONE) + **Phase 2 100%** (E1-E5 DONE b42) + **Phase 4A 100%** (b54) + **Phase 4B 100%** (b56) + **Phase 4C 100%** (b58-b59) + **PH6 100%** (b61) + **PH7 34/34 modules** (b65) + **PH8 6/6 modules** (b67) + **PH9 5/5 modules** (b69) + **PH10 8/8 code complete** — live game verification still open
+- **Next:** run the documented 10-minute Mineflayer observer soak against the now-provisioned local Paper 1.21.1 + GrimAC fixture. Spark p95, 30fps clip capture, `/voidfall fx PLAY ALL`, and live Void GUI verification remain environment gates.
 
 ## Phase 4A — LLM-Enhanced Decision (roadmap_v4.md §4A)
 | # | Task | Status | File(s) |

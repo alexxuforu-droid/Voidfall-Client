@@ -1,8 +1,5 @@
 package com.voidclient.ui;
 
-import com.voidclient.VoidClientMod;
-import com.voidclient.module.Module;
-import com.voidclient.module.ModuleManager;
 import com.voidclient.preset.PresetManager;
 import com.voidclient.ui.render.VoidRender;
 import com.voidclient.ui.sound.SoundManager;
@@ -14,7 +11,6 @@ import java.util.List;
 
 public class PresetsUI extends VoidScreen {
 
-    private ModuleManager moduleManager;
     private PresetManager presetManager;
     private int savedMouseX, savedMouseY;
 
@@ -26,7 +22,6 @@ public class PresetsUI extends VoidScreen {
 
     public PresetsUI() {
         super(Text.of("Presets"));
-        moduleManager = ModuleManager.getInstance();
         presetManager = PresetManager.getInstance();
     }
 
@@ -45,7 +40,7 @@ public class PresetsUI extends VoidScreen {
         savedMouseY = mouseY;
         VoidRender.updateAnimTime(delta * 0.05f);
 
-        VoidRender.drawGradient(context, 0, 0, this.width, this.height, VoidRender.COLOR_PRIMARY, VoidRender.COLOR_BACKGROUND);
+        VoidRender.voidBackdrop(context, this.width, this.height);
         int overlayAlpha = (int) (200 * VoidRender.getCurrent().backgroundOpacity);
         context.fill(0, 0, this.width, this.height, (overlayAlpha << 24));
 
@@ -137,10 +132,16 @@ public class PresetsUI extends VoidScreen {
             int saveBtnWidth = 150;
             int saveBtnX = centerX - saveBtnWidth / 2;
             if (mouseX >= saveBtnX && mouseX <= saveBtnX + saveBtnWidth && mouseY >= 55 && mouseY <= 80) {
-                SoundManager.getInstance().playSuccess();
                 // Save current state
                 String profileName = "Profile " + (presetNames.size() + 1);
-                presetManager.savePreset(profileName);
+                if (!presetManager.savePreset(profileName)) {
+                    SoundManager.getInstance().playError();
+                    if (client.player != null) {
+                        client.player.sendMessage(Text.of("\u00a7c[Void] Could not save profile: " + profileName), false);
+                    }
+                    return true;
+                }
+                SoundManager.getInstance().playSuccess();
                 savedFlashAt = System.currentTimeMillis();   // X04
                 savedFlashName = profileName;
                 refreshPresets();
@@ -161,9 +162,9 @@ public class PresetsUI extends VoidScreen {
 
                 if (mouseX >= loadBtnX && mouseX <= loadBtnX + 60 && mouseY >= py + 5 && mouseY <= py + 28) {
                     SoundManager.getInstance().playClick();
-                    presetManager.loadPreset(presetNames.get(i));
+                    boolean loaded = presetManager.loadPreset(presetNames.get(i));
                     if (client.player != null) {
-                        client.player.sendMessage(Text.of("\u00a7a[Void] Profile loaded: " + presetNames.get(i)), false);
+                        client.player.sendMessage(Text.of((loaded ? "\u00a7a[Void] Profile loaded: " : "\u00a7c[Void] Could not load profile: ") + presetNames.get(i)), false);
                     }
                     return true;
                 }

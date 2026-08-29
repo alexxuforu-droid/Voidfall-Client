@@ -2,6 +2,11 @@
 > Generated via `design-taste-frontend` + `ui-ux-pro-max` + audit of existing code.
 > **This file is the single source of truth for ALL visual work.** Every UI file, texture, and launcher screen must conform.
 
+> **v4 redesign override:** The implementation now uses graphite/black surfaces,
+> ivory-white hero text and stars, and restrained signal cyan. The older v2.1
+> all-cyan examples below are historical; use the v4 tokens from
+> `UI_REDESIGN_PLAN.md` and the Java/resource-pack implementation.
+
 ---
 
 ## 0. AUDIT VERDICT (taste skill: audit-first protocol)

@@ -1,6 +1,5 @@
 package com.voidclient.ui;
 
-import com.voidclient.config.VoidConfig;
 import com.voidclient.module.Module;
 import com.voidclient.module.ModuleCategory;
 import com.voidclient.module.ModuleManager;
@@ -9,6 +8,9 @@ import com.voidclient.ui.render.VoidMotion;
 import com.voidclient.ui.render.VoidWidgets;
 import com.voidclient.ui.render.VoidRender;
 import com.voidclient.ui.sound.SoundManager;
+import com.voidclient.ui.application.ModuleCatalog;
+import com.voidclient.ui.application.ModuleFacade;
+import com.voidclient.ui.domain.ModuleSnapshot;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -27,9 +29,11 @@ import java.util.Map;
  */
 public class ModuleListUI extends VoidScreen {
 
-    private ModuleManager moduleManager;
+    private final ModuleFacade moduleFacade;
     private ModuleCategory category;
     private List<Module> modules;
+    private Map<String, ModuleSnapshot> viewsById = Map.of();
+    private int snapshotAge = Integer.MAX_VALUE;
 
     private int hoveredModule = -1;
     private int cardWidth, cardHeight = 65, cardSpacing = 8;
@@ -80,10 +84,14 @@ public class ModuleListUI extends VoidScreen {
     private int savedMouseX, savedMouseY;
 
     public ModuleListUI(ModuleCategory category) {
+        this(category, new ModuleCatalog(ModuleManager.getInstance()));
+    }
+
+    ModuleListUI(ModuleCategory category, ModuleFacade moduleFacade) {
         super(Text.of(category.getName()));
-        this.moduleManager = ModuleManager.getInstance();
+        this.moduleFacade = java.util.Objects.requireNonNull(moduleFacade, "moduleFacade");
         this.category = category;
-        this.modules = moduleManager.getModulesByCategory(category);
+        this.modules = ModuleManager.getInstance().getModulesByCategory(category);
     }
 
     @Override
@@ -91,6 +99,35 @@ public class ModuleListUI extends VoidScreen {
         super.init();
         cardWidth = this.width - 60;
         armCascade();
+        refreshViews();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (++snapshotAge >= 5) {
+            refreshViews();
+        }
+    }
+
+    private void refreshViews() {
+        Map<String, ModuleSnapshot> next = new HashMap<>();
+        for (ModuleSnapshot view : moduleFacade.snapshot()) {
+            if (view.category().equals(category.getName())) {
+                next.put(view.id(), view);
+            }
+        }
+        viewsById = Map.copyOf(next);
+        snapshotAge = 0;
+    }
+
+    private ModuleSnapshot viewFor(Module module) {
+        return viewsById.get(ModuleSnapshot.stableId(module.getName()));
+    }
+
+    private boolean hasSettings(Module module) {
+        ModuleSnapshot view = viewFor(module);
+        return view == null ? module.hasSettings() : view.hasSettings();
     }
 
     // ==================== helpers ====================
@@ -141,7 +178,9 @@ public class ModuleListUI extends VoidScreen {
     }
 
     private int settingsFullExtra(Module m) {
-        return 16 + m.getSettings().size() * 32;
+        ModuleSnapshot view = viewFor(m);
+        int count = view == null ? m.getSettings().size() : view.settingCount();
+        return 16 + count * 32;
     }
 
     private int settingsRevealExtra(Module m, float step) {
@@ -153,7 +192,7 @@ public class ModuleListUI extends VoidScreen {
         int y = ROWS_TOP - Math.round(scrollCur);
         for (int i = 0; i < index; i++) {
             Module m = modules.get(i);
-            int extra = (i == expandedModuleIndex && m.hasSettings())
+            int extra = (i == expandedModuleIndex && hasSettings(m))
                 ? settingsRevealExtra(m, expandStep(i, now)) : 0;
             y += Math.round((cardHeight + cardSpacing) * visPeek(m)) + extra;
         }
@@ -164,7 +203,7 @@ public class ModuleListUI extends VoidScreen {
         int hgt = 0;
         for (int i = 0; i < modules.size(); i++) {
             Module m = modules.get(i);
-            int extra = (i == expandedModuleIndex && m.hasSettings())
+            int extra = (i == expandedModuleIndex && hasSettings(m))
                 ? settingsFullExtra(m) : 0;
             hgt += Math.round((cardHeight + cardSpacing) * visPeek(m)) + extra;
         }
@@ -172,6 +211,15 @@ public class ModuleListUI extends VoidScreen {
     }
 
     private String chipKey(Module m) {
+        ModuleSnapshot view = viewFor(m);
+        if (view != null) {
+            return switch (view.lifecycle()) {
+                case BLOCKED, ERROR -> "DEPS";
+                case PAUSED -> "PAUSED";
+                case RUNNING -> "RUNNING";
+                default -> "OFF";
+            };
+        }
         if (m.wasAutoDisabledByDeps()) return "DEPS";
         if (m.isPaused()) return "PAUSED";
         return m.isEnabled() ? "RUNNING" : "OFF";
@@ -200,8 +248,7 @@ public class ModuleListUI extends VoidScreen {
         TextRenderer tr = this.textRenderer;
 
         // backdrop
-        VoidRender.drawGradient(context, 0, 0, this.width, this.height,
-            VoidRender.COLOR_PRIMARY, VoidRender.COLOR_BACKGROUND);
+        VoidRender.voidBackdrop(context, this.width, this.height);
         context.fill(0, 0, this.width, this.height,
             (int) (200 * VoidRender.getCurrent().backgroundOpacity) << 24);
 
@@ -220,9 +267,12 @@ public class ModuleListUI extends VoidScreen {
 
         // M06 — one visibility easing pass, in order (also counts matches: no render-time streams)
         int matchCount = 0;
+        int activeCount = 0;
         for (Module m : modules) {
             visEase(m);
             if (matchesQuery(m)) matchCount++;
+            ModuleSnapshot view = viewFor(m);
+            if (view == null ? m.isEnabled() : view.enabled()) activeCount++;
         }
 
         int centerX = this.width / 2;
@@ -232,7 +282,7 @@ public class ModuleListUI extends VoidScreen {
             category.getName().toUpperCase(), centerX, 20, VoidRender.ACCENT, true, 500L);
 
         context.drawCenteredTextWithShadow(tr,
-            Text.of("\u00a77" + matchCount + "/" + modules.size() + " active"), centerX, 36,
+            Text.of("\u00a77" + matchCount + "/" + modules.size() + " visible \u00a78· \u00a7a" + activeCount + " active"), centerX, 36,
             VoidRender.TEXT);
 
         // ===== search box =====
@@ -263,7 +313,7 @@ public class ModuleListUI extends VoidScreen {
             Module module = modules.get(i);
             float f = visPeek(module);
             float step = expandStep(i, now);
-            int extra = module.hasSettings() ? settingsRevealExtra(module, step) : 0;
+            int extra = hasSettings(module) ? settingsRevealExtra(module, step) : 0;
             int slotH = Math.round((cardHeight + cardSpacing) * f);
 
             if (f <= 0.02f && extra == 0) continue;           // fully filtered out
@@ -344,6 +394,10 @@ public class ModuleListUI extends VoidScreen {
                             int yBase, int cardH, float f, float step, int visibleIndex,
                             long now, int mouseX, int mouseY, boolean anyHover) {
         String n = module.getName();
+        ModuleSnapshot view = viewFor(module);
+        boolean enabled = view == null ? module.isEnabled() : view.enabled();
+        boolean dependenciesMet = view == null ? module.areDependenciesMet() : view.dependenciesMet();
+        boolean dependencyBlocked = view != null && view.lifecycle() == com.voidclient.ui.domain.ModuleLifecycle.BLOCKED;
 
         // ---- entrance stack: S-cascade · M01 drop · M02 sink ----
         long fdelay = VoidMotion.staggerDelay(visibleIndex);
@@ -369,7 +423,7 @@ public class ModuleListUI extends VoidScreen {
 
         boolean hover = mouseX >= 30 && mouseX <= 30 + cardWidth
             && mouseY >= yBase && mouseY <= yBase + cardHeight;
-        boolean expanded = index == expandedModuleIndex && module.hasSettings();
+        boolean expanded = index == expandedModuleIndex && hasSettings(module);
         // HV05 neighbor parallax — siblings shift 1px away from hovered element (spatial pressure)
         float neighborParallax = 0f;
         if (anyHover && index != hoveredModule) {
@@ -397,13 +451,13 @@ public class ModuleListUI extends VoidScreen {
 
         // ---- card chrome ----
         int bg = hover ? VoidRender.SURFACE_2 : VoidRender.SURFACE;
-        int border = module.isEnabled() ? VoidRender.ACCENT : VoidRender.LINE;
+        int border = enabled ? VoidRender.ACCENT : VoidRender.LINE;
         if (a < 8) return;
         // apply HV01 magnetic + HV05 neighbor parallax
         int mx = Math.round(magX + neighborParallax), my = Math.round(magY);
         VoidRender.chamferPanel(ctx, 30 + mx, y + my, cardWidth, cardH, 5,
             VoidRender.withAlpha(bg, a),
-            VoidRender.withAlpha(border, expanded || module.isEnabled() ? Math.min(255, a + 40) : a));
+            VoidRender.withAlpha(border, expanded || enabled ? Math.min(255, a + 40) : a));
         // HV03 bracket orbit — draw order TL→TR→BR→BL rotated by bracketOrbit (anchor: HV03)
         if (hover) {
             int bCol = VoidRender.ACCENT;
@@ -443,9 +497,9 @@ public class ModuleListUI extends VoidScreen {
         if (module.hasDependencies()) {
             String g;
             int gc;
-            if (module.isEnabled()) { g = "\u00a7a\u2714"; gc = VoidRender.OK; }
-            else if (module.wasAutoDisabledByDeps()) { g = "\u00a7c\u2718"; gc = VoidRender.ERROR; }
-            else if (!module.areDependenciesMet()) {
+            if (enabled) { g = "\u00a7a\u2714"; gc = VoidRender.OK; }
+            else if (dependencyBlocked || module.wasAutoDisabledByDeps()) { g = "\u00a7c\u2718"; gc = VoidRender.ERROR; }
+            else if (!dependenciesMet) {
                 float pulse = 0.5f + 0.5f * (float) Math.sin(now * (2.0 * Math.PI / 1500.0));
                 gc = VoidRender.withAlpha(VoidRender.WARN, (int) (255 * (0.5f + 0.5f * pulse)));
                 g = "\u00a7e\u26a0";
@@ -467,9 +521,14 @@ public class ModuleListUI extends VoidScreen {
             List<String> tooltip = new java.util.ArrayList<>();
             tooltip.add("\u00a7f\u00a7l" + n);
             tooltip.add("\u00a77" + module.getDescription());
-            if (module.hasSettings()) tooltip.add("\u00a75⚙ " + module.getSettings().size() + " settings");
+            tooltip.add("\u00a78/voidfall enable " + n.toLowerCase().replace(" ", "_"));
+            if (hasSettings(module)) {
+                ModuleSnapshot settingsView = viewFor(module);
+                int count = settingsView == null ? module.getSettings().size() : settingsView.settingCount();
+                tooltip.add("[CFG] " + count + " settings");
+            }
             if (module.hasDependencies()) {
-                tooltip.add(module.areDependenciesMet()
+                tooltip.add(dependenciesMet
                     ? "\u00a7a✔ Dependencies met"
                     : "\u00a7c⚠ " + module.getFailedDependencyDesc());
             }
@@ -477,22 +536,22 @@ public class ModuleListUI extends VoidScreen {
         }
 
         // gear
-        if (module.hasSettings()) {
+        if (hasSettings(module)) {
             ctx.drawTextWithShadow(tr, Text.of(index == expandedModuleIndex ? "\u00a7c\u2699" : "\u00a77\u2699"),
                 30 + cardWidth - 80, y + 12, VoidRender.withAlpha(VoidRender.TEXT_2, a));
         }
 
         // toggle — T07 disabled state when deps unmet
-        boolean disabled = module.hasDependencies() && !module.areDependenciesMet() && !module.isEnabled();
+        boolean disabled = module.hasDependencies() && !dependenciesMet && !enabled;
         if (disabled) {
             VoidRender.toggleDisabled("ml:" + n, ctx, 30 + cardWidth - 55, y + (cardHeight - 20) / 2);
         } else {
             VoidRender.toggle("ml:" + n, ctx, 30 + cardWidth - 55, y + (cardHeight - 20) / 2,
-                module.isEnabled());
+                enabled);
         }
 
         // settings panel — M11 4-step unfold / M12 collapse
-        if (step > 0f && module.hasSettings()) {
+        if (step > 0f && hasSettings(module)) {
             renderSettingsPanel(ctx, module, 35, y + cardHeight + 4, cardWidth - 10, step, a);
         }
     }
@@ -572,7 +631,7 @@ public class ModuleListUI extends VoidScreen {
             VoidRender.withAlpha(VoidRender.BG, Math.min(255, a + 20)),
             VoidRender.withAlpha(VoidRender.ACCENT_DIM, a));
         if (revH > 14) {
-            ctx.drawTextWithShadow(tr, Text.of("\u00a75\u00a7lSettings"), x + 8, y + 4, VoidRender.ACCENT);
+            ctx.drawTextWithShadow(tr, Text.of("\u00a7lSettings"), x + 8, y + 4, VoidRender.ACCENT);
         }
 
         int sy = y + 18;
@@ -594,8 +653,7 @@ public class ModuleListUI extends VoidScreen {
                         float ratio = (savedMouseX - controlX) / (float) controlW;
                         float nv = setting.getSliderMin() + ratio * (setting.getSliderMax() - setting.getSliderMin());
                         nv = Math.round(nv / setting.getSliderStep()) * setting.getSliderStep();
-                        setting.setSlider(nv);
-                        VoidConfig.getInstance().onModuleSettingChanged(module);
+                        moduleFacade.setSlider(module.getName(), setting.getId(), nv);
                     }
                     VoidWidgets.slider("mlset:" + setting.getId(), ctx, tr, controlX, sy, controlW,
                         setting.getSlider(), setting.getSliderMin(), setting.getSliderMax(),
@@ -674,14 +732,14 @@ public class ModuleListUI extends VoidScreen {
             if (mouseX >= centerX - 50 && mouseX <= centerX + 50 && mouseY >= btnY && mouseY <= btnY + 25) {
                 SoundManager.getInstance().playClick();
                 for (Module m : modules) {
-                    if (!m.isEnabled()) { m.enable(); markEnabled(m, now); }
+                    if (!m.isEnabled()) { moduleFacade.enable(m.getName()); markEnabled(m, now); }
                 }
                 return true;
             }
             if (mouseX >= centerX + 60 && mouseX <= centerX + 160 && mouseY >= btnY && mouseY <= btnY + 25) {
                 SoundManager.getInstance().playClick();
                 for (Module m : modules) {
-                    if (m.isEnabled()) { m.disable(); markDisabled(m, now); }
+                    if (m.isEnabled()) { moduleFacade.disable(m.getName()); markDisabled(m, now); }
                 }
                 return true;
             }
@@ -689,7 +747,7 @@ public class ModuleListUI extends VoidScreen {
             // expanded settings panel interactions
             if (expandedModuleIndex >= 0 && expandedModuleIndex < modules.size()) {
                 Module em = modules.get(expandedModuleIndex);
-                if (em.hasSettings() && handleSettingsClick(em, mouseX, mouseY)) return true;
+                if (hasSettings(em) && handleSettingsClick(em, mouseX, mouseY)) return true;
             }
 
             // cards
@@ -698,7 +756,7 @@ public class ModuleListUI extends VoidScreen {
                 int cardY = rowY(hoveredModule, now);
 
                 // gear — M11/M12 expand toggle
-                if (module.hasSettings()
+                if (hasSettings(module)
                     && mouseX >= 30 + cardWidth - 90 && mouseX <= 30 + cardWidth - 70
                     && mouseY >= cardY + 8 && mouseY <= cardY + 24) {
                     SoundManager.getInstance().playClick();
@@ -715,7 +773,7 @@ public class ModuleListUI extends VoidScreen {
                         return true;
                     }
                     SoundManager.getInstance().playClick();
-                    module.toggle();
+                    moduleFacade.toggle(module.getName());
                     if (module.isEnabled()) {
                         markEnabled(module, now);
                         SoundManager.getInstance().playToggleOn();
@@ -759,8 +817,7 @@ public class ModuleListUI extends VoidScreen {
                 case TOGGLE -> {
                     if (mouseX >= controlX && mouseX <= controlX + 40 && mouseY >= sy && mouseY <= sy + 20) {
                         SoundManager.getInstance().playToggle();
-                        setting.increment();
-                        VoidConfig.getInstance().onModuleSettingChanged(module);
+                        moduleFacade.incrementSetting(module.getName(), setting.getId(), 1);
                         return true;
                     }
                 }
@@ -771,8 +828,7 @@ public class ModuleListUI extends VoidScreen {
                         float ratio = (float) Math.max(0, Math.min(1, (mouseX - controlX) / controlW));
                         float newValue = setting.getSliderMin() + ratio * (setting.getSliderMax() - setting.getSliderMin());
                         newValue = Math.round(newValue / setting.getSliderStep()) * setting.getSliderStep();
-                        setting.setSlider(newValue);
-                        VoidConfig.getInstance().onModuleSettingChanged(module);
+                        moduleFacade.setSlider(module.getName(), setting.getId(), newValue);
                         SoundManager.getInstance().playClick();
                         return true;
                     }
@@ -780,14 +836,12 @@ public class ModuleListUI extends VoidScreen {
                 case NUMBER -> {
                     if (mouseX >= controlX && mouseX <= controlX + 26 && mouseY >= sy && mouseY <= sy + 18) {
                         SoundManager.getInstance().playClick();
-                        setting.decrement();
-                        VoidConfig.getInstance().onModuleSettingChanged(module);
+                        moduleFacade.incrementSetting(module.getName(), setting.getId(), -1);
                         return true;
                     }
                     if (mouseX >= controlX + controlW - 26 && mouseX <= controlX + controlW && mouseY >= sy && mouseY <= sy + 18) {
                         SoundManager.getInstance().playClick();
-                        setting.increment();
-                        VoidConfig.getInstance().onModuleSettingChanged(module);
+                        moduleFacade.incrementSetting(module.getName(), setting.getId(), 1);
                         return true;
                     }
                 }
@@ -801,9 +855,7 @@ public class ModuleListUI extends VoidScreen {
                         for (int i = 0; i < opts.length; i++) {
                             if (mouseX >= controlX && mouseX <= controlX + controlW
                                 && mouseY >= oy && mouseY <= oy + rowH) {
-                                int delta = (i - setting.getDropdownIndex() + opts.length) % opts.length;
-                                for (int k = 0; k < delta; k++) setting.increment();
-                                VoidConfig.getInstance().onModuleSettingChanged(module);
+                                moduleFacade.selectDropdown(module.getName(), setting.getId(), i);
                                 openDropdown = null;
                                 SoundManager.getInstance().playClick();
                                 return true;

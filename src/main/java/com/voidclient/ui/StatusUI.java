@@ -1,25 +1,29 @@
 package com.voidclient.ui;
 
-import com.voidclient.VoidClientMod;
-import com.voidclient.module.Module;
 import com.voidclient.module.ModuleManager;
 import com.voidclient.stats.Statistics;
+import com.voidclient.ui.application.ModuleCatalog;
+import com.voidclient.ui.application.ModuleFacade;
+import com.voidclient.ui.domain.ModuleSnapshot;
 import com.voidclient.ui.render.VoidRender;
 import com.voidclient.ui.sound.SoundManager;
-import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
 import java.util.List;
 
 public class StatusUI extends VoidScreen {
 
-    private ModuleManager moduleManager;
+    private final ModuleFacade moduleFacade;
     private int savedMouseX, savedMouseY;
     private long sessionStart;
 
     public StatusUI() {
+        this(new ModuleCatalog(ModuleManager.getInstance()));
+    }
+
+    StatusUI(ModuleFacade moduleFacade) {
         super(Text.of("Status"));
-        moduleManager = ModuleManager.getInstance();
+        this.moduleFacade = java.util.Objects.requireNonNull(moduleFacade, "moduleFacade");
         sessionStart = System.currentTimeMillis();
     }
 
@@ -28,7 +32,7 @@ public class StatusUI extends VoidScreen {
         savedMouseY = mouseY;
         VoidRender.updateAnimTime(delta * 0.05f);
 
-        VoidRender.drawGradient(context, 0, 0, this.width, this.height, VoidRender.COLOR_PRIMARY, VoidRender.COLOR_BACKGROUND);
+        VoidRender.voidBackdrop(context, this.width, this.height);
         int overlayAlpha = (int) (200 * VoidRender.getCurrent().backgroundOpacity);
         context.fill(0, 0, this.width, this.height, (overlayAlpha << 24));
 
@@ -45,15 +49,15 @@ public class StatusUI extends VoidScreen {
         // Left panel - Session Info (P3 rollout: chamfer + fall, VoidWidgets-adjacent)
         int leftDy = com.voidclient.ui.render.VoidMotion.fallOffsetY("status:left", 40L, 200L, 14f);
         VoidRender.chamferPanel(context, leftX, y + leftDy, panelWidth, 200, 5, VoidRender.SURFACE, VoidRender.LINE);
-        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a75\u00a7lSession Info"), leftX + 10, y + 8 + leftDy, VoidRender.COLOR_ACCENT);
+        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a7lSession Info"), leftX + 10, y + 8 + leftDy, VoidRender.COLOR_ACCENT);
 
         int sy = y + 25;
         long uptime = System.currentTimeMillis() - sessionStart;
         String uptimeStr = String.format("%02d:%02d:%02d", uptime / 3600000, (uptime % 3600000) / 60000, (uptime % 60000) / 1000);
         drawStat(context, leftX + 10, sy, "Uptime", uptimeStr); sy += 16;
-        drawStat(context, leftX + 10, sy, "Active Modules", String.valueOf(moduleManager.getActiveCount())); sy += 16;
-        drawStat(context, leftX + 10, sy, "Paused Modules", String.valueOf(moduleManager.getPausedCount())); sy += 16;
-        drawStat(context, leftX + 10, sy, "Total Modules", String.valueOf(moduleManager.getModules().size())); sy += 16;
+        drawStat(context, leftX + 10, sy, "Active Modules", String.valueOf(moduleFacade.activeCount())); sy += 16;
+        drawStat(context, leftX + 10, sy, "Paused Modules", String.valueOf(moduleFacade.pausedCount())); sy += 16;
+        drawStat(context, leftX + 10, sy, "Total Modules", String.valueOf(moduleFacade.totalCount())); sy += 16;
 
         // Player stats
         if (client.player != null) {
@@ -68,7 +72,7 @@ public class StatusUI extends VoidScreen {
         Statistics stats = Statistics.getInstance();
         int rightDy = com.voidclient.ui.render.VoidMotion.fallOffsetY("status:right", 80L, 200L, 14f);
         VoidRender.chamferPanel(context, rightX, y + rightDy, panelWidth, 200, 5, VoidRender.SURFACE, VoidRender.LINE);
-        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a75\u00a7lStatistics"), rightX + 10, y + 8 + rightDy, VoidRender.COLOR_ACCENT);
+        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a7lStatistics"), rightX + 10, y + 8 + rightDy, VoidRender.COLOR_ACCENT);
 
         sy = y + 25;
         drawStat(context, rightX + 10, sy, "Crops Harvested", String.valueOf(stats.cropsHarvested)); sy += 16;
@@ -82,20 +86,20 @@ public class StatusUI extends VoidScreen {
 
         // Active modules list (tabular numbers P7, NV01 odometer-ready)
         y = 260;
-        List<Module> activeModules = moduleManager.getActiveModules();
+        List<ModuleSnapshot> activeModules = moduleFacade.activeSnapshot();
         int listHeight = Math.min(activeModules.size() * 16 + 30, this.height - y - 60);
         int listDy = com.voidclient.ui.render.VoidMotion.fallOffsetY("status:list", 120L, 200L, 14f);
         VoidRender.chamferPanel(context, leftX, y + listDy, this.width - 60, listHeight, 5, VoidRender.SURFACE, VoidRender.LINE);
-        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a75\u00a7lActive Modules (" + activeModules.size() + ")"), leftX + 10, y + 8 + listDy, VoidRender.COLOR_ACCENT);
+        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a7lActive Modules (" + activeModules.size() + ")"), leftX + 10, y + 8 + listDy, VoidRender.COLOR_ACCENT);
         // P7 tabular number for count
         VoidRender.drawTabular(context, this.textRenderer, String.valueOf(activeModules.size()), leftX + 140, y + 8 + listDy, VoidRender.ACCENT);
 
         int my = y + 25;
-        for (Module module : activeModules) {
+        for (ModuleSnapshot module : activeModules) {
             if (my > y + listHeight - 15) break;
-            String status = module.isPaused() ? "\u00a7e\u23f8" : "\u00a7a\u25b6";
-            context.drawTextWithShadow(this.textRenderer, Text.of(status + " \u00a7f" + module.getName()), leftX + 10, my, VoidRender.COLOR_TEXT);
-            context.drawTextWithShadow(this.textRenderer, Text.of("\u00a77" + module.getCategory().getName()), leftX + panelWidth - 50, my, VoidRender.COLOR_TEXT_SECONDARY);
+            String status = module.paused() ? "\u00a7e\u23f8" : "\u00a7a\u25b6";
+            context.drawTextWithShadow(this.textRenderer, Text.of(status + " \u00a7f" + module.name()), leftX + 10, my, VoidRender.COLOR_TEXT);
+            context.drawTextWithShadow(this.textRenderer, Text.of("\u00a77" + module.category()), leftX + panelWidth - 50, my, VoidRender.COLOR_TEXT_SECONDARY);
             my += 16;
         }
 

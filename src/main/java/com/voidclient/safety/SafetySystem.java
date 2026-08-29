@@ -180,7 +180,11 @@ public class SafetySystem {
             case LAVA -> handleLava(player);
             case FIRE -> moveAwayFromDanger(player);
             case CACTUS, BERRY_BUSH, MAGMA_BLOCK -> moveAwayFromDanger(player);
-            case FALL -> VoidClientMod.LOGGER.warn("Fall detected!");
+            case FALL -> {
+            if (currentHazardLevel == HazardLevel.SAFE) {
+                VoidClientMod.LOGGER.warn("Fall detected!");
+            }
+        }
             case HOSTILE_MOB, CREEPER, WARDEN -> moveAwayFromDanger(player);
             case POISON -> VoidClientMod.LOGGER.warn("Poison detected!");
             case DROWNING -> {

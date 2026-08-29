@@ -23,7 +23,7 @@ public class HelpUI extends VoidScreen {
         savedMouseY = mouseY;
         VoidRender.updateAnimTime(delta * 0.05f);
         
-        VoidRender.drawGradient(context, 0, 0, this.width, this.height, VoidRender.COLOR_PRIMARY, VoidRender.COLOR_BACKGROUND);
+        VoidRender.voidBackdrop(context, this.width, this.height);
         int overlayAlpha = (int) (200 * VoidRender.getCurrent().backgroundOpacity);
         context.fill(0, 0, this.width, this.height, (overlayAlpha << 24));
         int centerX = this.width / 2;
@@ -135,7 +135,7 @@ public class HelpUI extends VoidScreen {
     }
     
     private void drawSectionHeader(net.minecraft.client.gui.DrawContext c, int x, int y, String text) {
-        c.drawCenteredTextWithShadow(this.textRenderer, Text.of("§l§5" + text), x + 150, y, VoidRender.COLOR_ACCENT);
+        c.drawCenteredTextWithShadow(this.textRenderer, Text.of("§l" + text), x + 150, y, VoidRender.COLOR_ACCENT);
     }
     
     private void drawKB(net.minecraft.client.gui.DrawContext c, int x, int y, String key, String desc) {

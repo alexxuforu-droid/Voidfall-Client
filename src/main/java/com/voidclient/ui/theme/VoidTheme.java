@@ -39,24 +39,24 @@ public class VoidTheme {
     public float backgroundOpacity;
     public float glowIntensity;
     
-    // Default theme — "Deep Void Terminal" (THEME.md v2.1 BLACK LOCK tokens)
+    // Default theme — "Deep Void Terminal" (v4 graphite / ivory / signal tokens)
     public static VoidTheme createDefault() {
         VoidTheme theme = new VoidTheme();
 
         // Colors
         theme.primary = 0xFF000000;      // VOID deepest layer — black means black
-        theme.secondary = 0xFF0C0C10;    // SURFACE
-        theme.accent = 0xFF00D4AA;       // brand cyan-teal (the only color)
-        theme.accent2 = 0xFF9BA6C2;      // INFO neutral gray (sky-blue killed)
+        theme.secondary = 0xFF0F1115;    // graphite surface
+        theme.accent = 0xFF63D8D2;       // restrained signal cyan
+        theme.accent2 = 0xFFB7BCC5;      // neutral information tone
         theme.success = 0xFF00E676;
         theme.warning = 0xFFFFB300;
         theme.error = 0xFFFF3B5C;
-        theme.text = 0xFFF2F2F2;
-        theme.textSecondary = 0xFF9A9AA2;
-        theme.background = 0xFF050507;
-        theme.surface = 0xFF0C0C10;
-        theme.border = 0xFF26262E;
-        theme.hover = 0xFF141419;
+        theme.text = 0xFFF7F8FA;
+        theme.textSecondary = 0xFFADB3BC;
+        theme.background = 0xFF050608;
+        theme.surface = 0xFF0F1115;
+        theme.border = 0xFF2C3038;
+        theme.hover = 0xFF171A20;
 
         // Settings
         theme.enableAnimations = true;
@@ -70,28 +70,19 @@ public class VoidTheme {
     
     // Light theme
     public static VoidTheme createLight() {
-        VoidTheme theme = createDefault();
-        
-        theme.primary = 0xFFe8e0f0;
-        theme.secondary = 0xFFd0c8e0;
-        theme.background = 0xFFf5f0fa;
-        theme.surface = 0xFFffffff;
-        theme.border = 0xFFc0b8d0;
-        theme.hover = 0xFFe0d8f0;
-        theme.text = 0xFF1a1a2e;
-        theme.textSecondary = 0xFF6a6a8a;
-        
-        return theme;
+        // Legacy factory retained for config compatibility. THEME.md is
+        // intentionally OLED-only; never reintroduce the retired purple UI.
+        return createDefault();
     }
     
     // Neon theme
     public static VoidTheme createNeon() {
         VoidTheme theme = createDefault();
         
-        theme.primary = 0xFF050507;   // neutral dark (navy killed by BLACK LOCK)
-        theme.secondary = 0xFF1A1A20;
-        theme.accent = 0xFF00D4AA;
-        theme.accent2 = 0xFF9BA6C2;   // INFO neutral gray
+        theme.primary = 0xFF050608;
+        theme.secondary = 0xFF20242C;
+        theme.accent = 0xFF63D8D2;
+        theme.accent2 = 0xFFB7BCC5;
         theme.glowIntensity = 0.6f;
         
         return theme;
@@ -144,10 +135,8 @@ public class VoidTheme {
             int rgb = c & 0xFFFFFF;
             if (rgb == ((0x0A<<16)|(0x0A<<8)|0x1E) || rgb == ((0x10<<16)|(0x12<<8)|0x2A) || rgb == ((0x16<<16)|(0x19<<8)|0x36) || rgb == ((0x1E<<16)|(0x22<<8)|0x44) || rgb == ((0x23<<16)|(0x27<<8)|0x48)) return false;
         }
-        // accent must be cyan #00D4AA family
-        if (accent != 0xFF00D4AA && accent != 0xFF00806A && accent != 0xFFB8FFF2) {
-            // allow any but log — not reject
-        }
+        // Signal is intentionally restrained; the validator keeps dark
+        // surfaces neutral while allowing custom semantic accents.
         return true;
     }
     

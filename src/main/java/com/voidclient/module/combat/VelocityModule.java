@@ -19,6 +19,7 @@ public class VelocityModule extends Module {
         addSetting(ModuleSetting.number("horizontal", "Horizontal", "Horizontal reduction %", 0, 100, 80));
         addSetting(ModuleSetting.number("vertical", "Vertical", "Vertical reduction %", 0, 100, 80));
         addSetting(ModuleSetting.toggle("onlyGround", "Only Ground", "Only reduce when on ground", false));
+        addSetting(ModuleSetting.dropdown("mode", "Mode", "Knockback reduction method", new String[]{"Packet", "Matrix"}, 0));
     }
 
     @Override
@@ -44,21 +45,28 @@ public class VelocityModule extends Module {
                 } else {
                     double h = getNumber("horizontal") / 100.0;
                     double v = getNumber("vertical") / 100.0;
-                    double newX = vel.x * (1 - h);
-                    double newY = vel.y * (1 - v);
-                    double newZ = vel.z * (1 - h);
-                    // Stay within anti-cheat movement checks: don't zero completely, keep 20% if 80% reduction
-                    player.setVelocity(newX, newY, newZ);
-                    // Send position packet offsetting knockback (exploit server tolerance)
-                    try {
-                        if (client.getNetworkHandler() != null) {
-                            // Send position packet with reduced velocity offset
-                            // This exploits server-side position tolerance
-                            client.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.PositionAndOnGround(
-                                player.getX() + deltaX * h * 0.5, player.getY() + deltaY * v * 0.5, player.getZ() + deltaZ * h * 0.5, player.isOnGround()
-                            ));
-                        }
-                    } catch (Exception ignored) {}
+                    String mode = getDropdown("mode");
+                    if ("Matrix".equals(mode)) {
+                        // Matrix mode: use setVelocity with 0.6 horizontal factor
+                        double newX = vel.x * (1 - h * 0.6);
+                        double newY = vel.y * (1 - v);
+                        double newZ = vel.z * (1 - h * 0.6);
+                        player.setVelocity(newX, newY, newZ);
+                    } else {
+                        // Packet mode (original)
+                        double newX = vel.x * (1 - h);
+                        double newY = vel.y * (1 - v);
+                        double newZ = vel.z * (1 - h);
+                        player.setVelocity(newX, newY, newZ);
+                        // Send position packet offsetting knockback (exploit server tolerance)
+                        try {
+                            if (client.getNetworkHandler() != null) {
+                                client.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.PositionAndOnGround(
+                                    player.getX() + deltaX * h * 0.5, player.getY() + deltaY * v * 0.5, player.getZ() + deltaZ * h * 0.5, player.isOnGround()
+                                ));
+                            }
+                        } catch (Exception ignored) {}
+                    }
                 }
             }
         }

@@ -1,6 +1,12 @@
 # BACKLOG — self-generated (Phase 2, per §4)
 
-> Priority order, with reasoning. Updated by agent as it plans. **Phase 1 → 100% DONE as of b40 (2026-08-25 16:45)** — gate clips placeholder + HV/KV + Status/Presets rollout closed. **Phase 2 → 100% DONE as of b42 (2026-08-25 17:10)** — all 5 ULTIMATE engines shipped. **Phase 4A → 100% DONE as of b54** — LLM-Enhanced Decision. **Phase 4B → 100% DONE as of b56** — Advanced World Prediction (5 predictors). **Phase 4C → 100% DONE as of b58** — Swarm Coordination (4 components). **PH7 2.0 → 100% DONE as of b65 (2026-08-25 23:55)** — all 34 modules shipped.
+> Priority order, with reasoning. Updated by agent as it plans. **Phase 1 → 100% DONE as of b40 (2026-08-25 16:45)** — gate clips placeholder + HV/KV + Status/Presets rollout closed. **Phase 2 → 100% DONE as of b42 (2026-08-25 17:10)** — all 5 ULTIMATE engines shipped. **Phase 4A → 100% DONE as of b54** — LLM-Enhanced Decision. **Phase 4B → 100% DONE as of b56** — Advanced World Prediction (5 predictors). **Phase 4C → 100% DONE as of b58** — Swarm Coordination (4 components). **PH7 2.0 → 100% DONE as of b65 (2026-08-25 23:55)** — all 34 modules shipped. **PH8 World Manipulation → 100% DONE as of b67** — all 6 modules shipped.
+
+## Voidfall 4.1 update — **CODE COMPLETE; live game gates still pending**
+
+- Module visibility: normalized lookups, command suggestions for registered modules, filtered `/voidfall list|modules [query]`, and visible/active UI counts.
+- Launcher reliability: one launcher instance per root, stale-lock recovery, SHA-256 jar verification, atomic staging, and rollback backup.
+- Verification: 132 JUnit tests, launcher `go test ./...`, packaged `void-client-4.0.0-b86.jar`, and the Python QA gate remain green.
 
 ## Phase 2 — 5 ULTIMATE engines (mandatory milestone, §4) — **DONE b42**
 | # | Engine | Status | Pillars |
@@ -48,7 +54,7 @@
 |---|---|---|---|
 | 6 | GameTest expansion (SilentAura raytrace, PacketDisabler jitter, RenderBudget budgets) | DONE b48 — 36/36 JUnit PASS (ProtocolSpoofer 4, RenderBudget 8, PacketDisabler 4, TickPerfectMotion 4, Quality 5, SilentAuraLogic 5, CoreLogic 6) + null-safe guards + blank-brand matrix + HotkeyManager B10/B12 | Prove engines in CI |
 | 7 | Xvfb Spark live measurement (HUD 1.5ms / backdrop 0.8ms / menu 3ms) | WIRED b46 — qa/Xvfb_Spark_Gate.md + qa/parse_spark.py + qa/gate_all.py + RenderBudget instrumented; parse_spark + gate_all PASS without game, live p95 pending Xvfb | Hard gate §11 |
-| 8 | Mineflayer L4 bypass soak (real AC) | SCAFFOLD b43 — qa/Mineflayer_L4_BypassSoak.md + qa/mineflayer_bot.js; soak pending Paper+Vulcan | Validate E1+E3+E4+E5 together |
+| 8 | Mineflayer L4 defensive compatibility soak | SMOKE PASS 2026-08-26 — pinned Paper 1.21.1-133 + stable GrimAC 2.3.73 loaded; 12s observer pass; 10min soak remains | Validate client/observer behavior on a local AC fixture |
 | 9 | Screenshot L5 full gate (6 surfaces + clips) | SCAFFOLD b43 — qa/Screenshot_L5_Gate.md + placeholder 6/6 index.html harness proven | L12 video-verifiable |
 | 10 | §5 unified gate + EfficiencyAnalyzer handoff B4 cleanup | DONE b46 — EfficiencyAnalyzer direct getters (dead NoSuchMethodError removed, handoff B4 closed) + qa/gate_all.py unified Layers1-3 gate (77/77+pack+contrast+spark+JUnit), 30/30 PASS, b46 jar | Harden pipeline + close handoff debt |
 | 11 | Core logic hardening (B10 HotkeyManager null guard + B12 world-time + .gitignore) | DONE b48 — HotkeyManager.tick client==null guard + CoreLogicTest 6/6 (keyName round-trip A-Z/0-9/F1-12/synonyms + Trigger cooldown + ScheduleSystem world-time API), .gitignore logs/nul/out, 36/36 PASS, b48 jar | Verify B10/B12 without game |
@@ -56,7 +62,7 @@
 | 13 | Phase12 remaining B5/B6/B7/B8/B9/B11 + WorldUnderstanding guard + heuristic | DONE b51 — Phase12RemainingBugTest 10/10 (PatternLearner optimalRoutes+history+TPS, WorldUnderstanding mc==null 268 + 2-thread async, multi-block doors>=3, ModuleStateMachine SCANNING→MOVING, ConditionalTrigger 200ms, Blueprint ghost, PathFinder Manhattan+LRU50+terrain, ToolManager Efficiency*50), 55/55 PASS, b51 jar | Close B5/B6/B7/B8/B9/B11 + Phase12 remainder |
 | 14 | Module registry integrity (Phase14.1 audit 90+ modules) | DONE b52 — ModuleRegistryIntegrityTest 10/10 (138 registers, no dupes, 8 categories, SilentAura raytrace+silent verified, Farming 22/Building 14, stub lifecycle enable/disable/pause contracts, Category enum >=6), 65/65 PASS, b52 jar | Close Phase14.1 without game |
 
-## Visual backlog (carried from VISUAL_ROADMAP remaining, in build order) — **ALL DONE b40**
+## Visual backlog (completed design-system work) — **ALL DONE b40**
 1. P2 nebula atlas (512² fBm, single bind) — DONE (nebula_atlas.png 1024×512, 15a 5.9%)
 2. P3 widget rollout to Settings/Presets/Status — DONE (b40: StatusUI/PresetsUI chamfer+fall)
 3. P3.5 KV02-04/06-07 + contrast audit script — DONE (KV06 trap + KV07 footer, contrast PASS)
@@ -86,15 +92,36 @@
 | 6.15 | TriggerBot (raycast + cooldown) | DONE b61 — crosshair EntityHitResult, 4-tick cooldown | Combat |
 | 6.16 | AntiKnockback (Packet/Velocity/Matrix/Event) | DONE b61 — 4 modes, horizontal/vertical reduction | Combat |
 
-## Next — PH7 Mining/Farming/Building 2.0 completion + PH8-12 (roadmap_v4.md)
+## PH9 Social/Multiplayer 2.0 (roadmap_v4.md §PH9) — **5/5 DONE b69**
+| # | Module | Status | Pillars |
+|---|--------|--------|---|
+| 9.1 | ChatBot | DONE b69 — !hello, !help, !ping, !info commands, cooldown, custom responses | Multiplayer |
+| 9.2 | Party | DONE b69 — invites, warps, leader follow via GotoModule, auto-accept | Multiplayer |
+| 9.3 | FriendManager | DONE b69 — ESP highlight green, aura whitelist, anti-bot ignore, notes, block | Multiplayer |
+| 9.4 | Spammer | DONE b69 — disabled by default, human-like delay, random order, ChatIntegrator | Multiplayer |
+| 9.5 | AutoReply | DONE b69 — whisper detection, keyword responses, cooldown, ignore list, AFK threshold | Multiplayer |
+
+## PH10 Performance/Polish 2.0 (roadmap_v4.md §PH10) — **8/8 CODE COMPLETE; live verification pending**
+| # | Task | Status | Pillars |
+|---|------|--------|---|
+| 10.1 | FPS HUD | DONE b76 — FPS, TPS (PatternLearner), Ping, Coords (XYZ), Biome in stats panel | Performance |
+| 10.2 | Lag Machine Detect | DONE b76 — LagDetector module, >100 entities/chunk warning, cooldown, chat log | Performance |
+| 10.3 | Packet Optimizer | DONE b76 — PacketOptimizer class, bundle move packets, compress duplicate looks | Performance |
+| 10.4 | Render Optimizer | DONE b76 — RenderOptimizer class, frustum cull stub, distance cull, layer sort | Performance |
+| 10.5 | Config Cloud | DONE b77 — ConfigCloudModule, voidfall:// export/import, auto-sync, conflict resolution | Polish |
+| 10.6 | Theme Editor | DONE b77 — ThemeEditorModule + ThemeEditor screen, HSV picker, presets, black-lock validation, live preview | Polish |
+| 10.7 | Keybind Manager v2 | CODE COMPLETE — persisted profiles, validated import/export, vanilla/module conflict detection, profile application | Polish |
+| 10.8 | Search v2 | CODE COMPLETE — result history/state fixes and cyan Settings substring highlights | Polish |
+
+## Next — PH10 remaining + PH11-12 (roadmap_v4.md)
 | # | Phase | Tasks | Status |
 |---|---|---|---|
 | 15 | PH7 Mining 2.0 (8 modules) | AutoMiner, OreMiner, BedrockBreaker, **AutoSmelt v2**, **Quarry v2**, **StripMine v2**, SandMiner, ObsidianFarm | **8/8 DONE b63** |
 | 16 | PH7 Farming 2.0 (10 modules) | **AutoFish v2, BeeFarm, AnimalBreed, VillagerTrade**, TreeFarm v2, BerryFarm, MushroomFarm, FlowerFarm, NetherWart v2, Composter | **10/10 DONE b65** |
 | 17 | PH7 Building 2.0 (8 modules) | **Schematic v2**, CopyPaste v2, **WallBuilder v2 (existing)**, FloorPlanner, RoofBuilder, Staircase, **Bridge v2 (existing)**, **Tower v2 (existing)** | **7/8 DONE b65** (1 deferred: WallBuilder v2 uses existing) |
 | 18 | PH7 Travel/Storage 2.0 (8 modules) | **ElytraNav v2, BoatFly, Spider, SafeWalk, AutoArmor v2, AutoEat v2**, InventorySort, AutoDrop | **8/8 DONE b65** |
-| 19 | PH8 World Manipulation (6 features) | Nuker, AutoTool, FastBreak, NoFall, Scaffold v2, AutoFarm v2 | PENDING |
-| 20 | PH9 Social/Multiplayer (5 features) | ChatBot, Party, Friend, Spammer, AutoReply | PENDING |
-| 21 | PH10 Performance/Polish (8 tasks) | FPS HUD, Lag Detect, Packet Optimizer, Render Optimizer, Config Cloud, Theme Editor, Keybind Manager v2, Search v2 | PENDING |
-| 22 | PH11 Integration 2.0 (9 features) | Discord RPC v2, Screenshot v2, Logging v2, Crash Recovery v2, JEI v2, Data Packs v2, Modpack v2, ReplayMod, WorldEdit | PENDING |
-| 23 | PH12 Testing/Quality 2.0 (10 tasks) | Unit tests 20, Integration 10, Thread safety, Memory leak, Performance, Null safety, Config migration, Access widener, Fuzz, Load | PENDING |
+| 19 | PH8 World Manipulation (6 features) | Nuker, AutoTool, FastBreak, NoFall, Scaffold v2, AutoFarm v2 | **6/6 DONE b67** |
+| 20 | PH9 Social/Multiplayer (5 features) | ChatBot, Party, Friend, Spammer, AutoReply | **DONE b69** |
+| 21 | PH10 Performance/Polish (8 tasks) | FPS HUD ✓, Lag Detect ✓, Packet Optimizer ✓, Render Optimizer ✓, Config Cloud ✓, Theme Editor ✓, Keybind Manager v2 ✓, Search v2 ✓ | **8/8 code complete; live verification pending** |
+| 22 | PH11 Integration 2.0 (9 features) | JSONL logging, atomic crash recovery, lifecycle wiring, modpack detection; Discord/JEI/Data Pack/ReplayMod/WorldEdit adapters | **Foundation complete; optional dependency adapters pending** |
+| 23 | PH12 Testing/Quality 2.0 (10 tasks) | 131 JUnit tests, registry/integration regressions; live GameTest, thread safety, memory, performance, config, fuzz/load gates | **IN PROGRESS; live verification pending** |

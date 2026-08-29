@@ -1,0 +1,11 @@
+{
+  "accounts": [
+    {
+      "type": "offline",
+      "name": "VoidTester",
+      "uuid": "2685421e-1479-3db3-8fc6-e709d1761715",
+      "createdAt": "2026-08-25T22:56:35+03:00"
+    }
+  ],
+  "selected": "2685421e-1479-3db3-8fc6-e709d1761715"
+}
