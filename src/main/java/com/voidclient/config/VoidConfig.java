@@ -56,6 +56,12 @@ public class VoidConfig {
     // Per-module hotkeys: moduleName -> GLFW keycode (Phase 1.3)
     public Map<String, Integer> moduleHotkeys = new HashMap<>();
 
+    // Browser panel persisted state: [x, y, w, h]
+    public int[] browserPanel = null;
+
+    // Browser quality mode 0..2 (360p/480p/720p)
+    public int browserQualityMode = 1;
+
     // Per-module power levels: moduleName -> level (0-5)
     public Map<String, Integer> modulePowerLevels = new HashMap<>();
     

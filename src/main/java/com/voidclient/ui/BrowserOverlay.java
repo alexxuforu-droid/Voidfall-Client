@@ -34,6 +34,16 @@ public class BrowserOverlay {
     private int panelW = 854;  // 480p default
     private int panelH = 480;
 
+    // Drag-to-move state (title bar)
+    private boolean dragging = false;
+    private int dragStartX = 0;
+    private int dragStartY = 0;
+    private int dragOriginX = 0;
+    private int dragOriginY = 0;
+
+    // Fade-in animation
+    private static final long FADE_IN_MS = 220L;
+
     // UI constants
     private static final int ADDRESS_BAR_HEIGHT = 24;
     private static final int NAV_BUTTON_SIZE = 20;
@@ -67,7 +77,34 @@ public class BrowserOverlay {
         Map.entry("startpage","https://www.startpage.com")
     );
 
-    private BrowserOverlay() {}
+    private BrowserOverlay() {
+        // Restore persisted panel state from config (best-effort)
+        try {
+            var config = com.voidclient.config.VoidConfig.getInstance();
+            if (config != null && config.browserPanel != null) {
+                int[] pos = config.browserPanel;
+                if (pos.length >= 2) { panelX = pos[0]; panelY = pos[1]; }
+                if (pos.length >= 4) { panelW = pos[2]; panelH = pos[3]; }
+            }
+            if (config != null && config.browserQualityMode >= 0 && config.browserQualityMode <= 2) {
+                qualityMode = config.browserQualityMode;
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /** Persist current panel position and size to config. */
+    private void savePanelState() {
+        try {
+            var config = com.voidclient.config.VoidConfig.getInstance();
+            if (config != null) {
+                config.browserPanel = new int[]{panelX, panelY, panelW, panelH};
+                config.browserQualityMode = qualityMode;
+                config.save();
+            }
+        } catch (Exception e) {
+            VoidClientMod.LOGGER.debug("[BrowserOverlay] savePanelState failed: " + e.getMessage());
+        }
+    }
 
     public static BrowserOverlay getInstance() {
         if (instance == null) instance = new BrowserOverlay();
@@ -213,23 +250,42 @@ public class BrowserOverlay {
         panelW = Math.min(panelW, sw - panelX);
         panelH = Math.min(panelH, sh - panelY);
 
+        // Fade-in animation (0..1 over FADE_IN_MS)
+        float fadeIn = 1f;
+        if (openedAt > 0) {
+            long dt = System.currentTimeMillis() - openedAt;
+            if (dt < FADE_IN_MS) {
+                fadeIn = (float) dt / FADE_IN_MS;
+                // Ease-out
+                fadeIn = 1f - (1f - fadeIn) * (1f - fadeIn);
+            } else {
+                fadeIn = 1f;
+            }
+        }
+
         int contentX = panelX;
         int contentY = panelY + ADDRESS_BAR_HEIGHT;
         int contentW = panelW;
         int contentH = panelH - ADDRESS_BAR_HEIGHT;
 
+        // Apply fade-in alpha to all panel surfaces
+        int panelAlpha = Math.round(240 * fadeIn);
+        int ringAlpha = Math.round(255 * fadeIn);
+        int addrBarAlpha = Math.round(220 * fadeIn);
+        int textAlpha = Math.round(220 * fadeIn);
+
         // Draw soft void panel background
         VoidRender.softPanel(ctx, panelX, panelY, panelW, panelH, BORDER_RADIUS,
-            VoidRender.withAlpha(VoidRender.SURFACE, 240),
+            VoidRender.withAlpha(VoidRender.SURFACE, panelAlpha),
             VoidRender.mix(VoidRender.LINE, VoidRender.ACCENT, 0.30f));
 
         // Draw focus ring
         VoidRender.softFocusRing(ctx, panelX - 1, panelY - 1, panelW + 2, panelH + 2, BORDER_RADIUS + 1,
-            VoidRender.ACCENT, 1.0f);
+            VoidRender.ACCENT, ringAlpha / 255f);
 
         // Address bar background
         VoidRender.softFill(ctx, panelX + 4, panelY + 4, panelW - 8, ADDRESS_BAR_HEIGHT - 4, 6,
-            VoidRender.withAlpha(VoidRender.SURFACE_2, 220));
+            VoidRender.withAlpha(VoidRender.SURFACE_2, addrBarAlpha));
 
         // Address bar text (read-only)
         String displayUrl = currentUrl != null ? currentUrl : "";
@@ -238,7 +294,7 @@ public class BrowserOverlay {
             ? "..." + displayUrl.substring(displayUrl.length() - maxUrlWidth / tr.getWidth("x"))
             : displayUrl;
         ctx.drawTextWithShadow(tr, trimmed, panelX + 10, panelY + 8,
-            VoidRender.withAlpha(VoidRender.TEXT, 220));
+            VoidRender.withAlpha(VoidRender.TEXT, textAlpha));
 
         // Nav buttons: back, forward, close
         int btnY = panelY + 4;
@@ -356,6 +412,16 @@ public class BrowserOverlay {
             return true;
         }
 
+        // Address bar drag (left-click on empty address bar area starts drag)
+        if (isOverAddressBar(x, y) && !isOverNavButton(x, y) && button == 0) {
+            dragging = true;
+            dragStartX = (int) x;
+            dragStartY = (int) y;
+            dragOriginX = panelX;
+            dragOriginY = panelY;
+            return true;
+        }
+
         // Resize grip
         if (isOverResizeGrip(x, y)) {
             resizing = true;
@@ -374,21 +440,26 @@ public class BrowserOverlay {
             return true;
         }
 
-        // Address bar click - focus browser
-        if (isOverAddressBar(x, y)) {
-            browser.setFocus(true);
-            return true;
-        }
-
         return false;
+    }
+
+    /** Check if a point is over any of the 3 nav buttons (close/back/forward). */
+    private boolean isOverNavButton(double x, double y) {
+        return isOverCloseButton(x, y) || isOverBackButton(x, y) || isOverForwardButton(x, y);
     }
 
     /** Handle mouse release. */
     public boolean onMouseRelease(double x, double y, int button) {
         if (!isAlive()) return false;
 
+        if (dragging) {
+            dragging = false;
+            savePanelState();
+            return true;
+        }
         if (resizing) {
             resizing = false;
+            savePanelState();
             return true;
         }
 
@@ -403,6 +474,14 @@ public class BrowserOverlay {
     /** Handle mouse move/drag. */
     public boolean onMouseMove(double x, double y) {
         if (!isAlive()) return false;
+
+        if (dragging) {
+            int dx = (int) x - dragStartX;
+            int dy = (int) y - dragStartY;
+            panelX = dragOriginX + dx;
+            panelY = dragOriginY + dy;
+            return true;
+        }
 
         if (resizing) {
             int dx = (int) x - resizeStartX;
@@ -482,6 +561,7 @@ public class BrowserOverlay {
         }
         panelW = sz[0];
         panelH = sz[1];
+        savePanelState();
         String[] labels = {"360p", "480p", "720p"};
         NotificationManager.getInstance().info("Browser quality: " + labels[qualityMode]);
     }
@@ -499,6 +579,24 @@ public class BrowserOverlay {
             case 2 -> "720p";
             default -> "480p";
         };
+    }
+
+    /** Navigate to a URL or bookmark name. Bookmark names like "youtube" are resolved via BOOKMARKS. */
+    public boolean navigateTo(String urlOrBookmark) {
+        if (!isAlive()) return false;
+        if (urlOrBookmark == null || urlOrBookmark.isBlank()) return false;
+        String resolved = BOOKMARKS.getOrDefault(urlOrBookmark.toLowerCase(), urlOrBookmark);
+        if (!resolved.startsWith("http://") && !resolved.startsWith("https://")) {
+            resolved = "https://" + resolved;
+        }
+        browser.loadURL(resolved);
+        currentUrl = resolved;
+        return true;
+    }
+
+    /** Get a copy of all available bookmark names. */
+    public static java.util.Set<String> getBookmarkNames() {
+        return BOOKMARKS.keySet();
     }
 
     /** Get current URL. */
