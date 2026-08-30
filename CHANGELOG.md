@@ -1,5 +1,42 @@
 # Changelog
 
+## [4.0.3] — Schematic Bundle
+
+### Added
+
+20 hand-authored schematics now ship with the mod, totaling **~13,500 blocks / ~1.2 MB** in the JAR. All procedurally generated via `scripts/gen_schematics*.py`; no third-party downloads.
+
+**Tier 1 — Big builds (the centerpiece structures):**
+- `castle` (32×24×32): 4 corner towers with ladders, central courtyard with fountain, throne room with red banners, gatehouse doorway, arrow slits — **4815 blocks / 440 KB**
+- `manor` (21×10×21): 4 wings (dining/study/bedroom/storage), cross-shaped grand hall, stone brick exterior — 1835 blocks / 166 KB
+- `large_house` (13×9×13): two-story villa, 4 rooms, glass windows, peaked roof — 752 blocks / 75 KB
+- `medium_house` (9×7×9): family home with bed/crafting/furnace/chest — 342 blocks / 30 KB
+- `cottage` (8×6×8): spruce planks, cobblestone chimney, peaked thatch roof — 284 blocks / 25 KB
+- `fort` (17×5×17): star fort with 4 corner bastions (taller), arrow slits, battlements — 807 blocks / 78 KB
+
+**Tier 2 — Defensive:**
+- `gate` (7×6×5): fortified gatehouse with iron-bar portcullis — 188 blocks
+- `drawbridge` (5×3×7): over a water-filled moat with oak fence winch posts — 64 blocks
+- `bunker` (9×5×9): underground reinforced bunker with iron door + bunk beds — 296 blocks
+
+**Tier 3 — Functional:**
+- `farm_wheat` / `farm_carrot` / `farm_potato` (9×3×9): automated farms with central water + hopper row — 228 blocks each
+- `farm_sugar_cane` (5×8×5): stacked auto-harvester with observers + pistons + glass roof — 100 blocks
+- `mob_farm` (15×12×15): dark-room mob farm with spawner, water channel kill chamber, exterior ladder — 1187 blocks
+- `enchanting_room` (7×5×7): 15 bookshelves + enchanting table + anvil — 206 blocks
+
+**Tier 4 — Storage:**
+- `large_chest_room` (9×4×9): warehouse with 32 double chests lining east/west walls — 279 blocks
+- `library` (11×7×11): two-floor library with bookshelves + reading tables + ladders — 620 blocks
+
+All block coordinates verified in-bounds via `scripts/verify_schematics.py`. BlueprintPlacer skips out-of-range blocks gracefully as a defense in depth.
+
+### Tests
+
+`SchematicLibraryTest` expanded: `catalogHasAtLeastTwentySchematics`, `atLeastTwentySchematicsShipWithBlockData`, `allShippedSchematicsAreInBounds`. 9 tests total for the schematic library.
+
+---
+
 ## [4.0.2] — Voidfall Polish
 
 ### Added
