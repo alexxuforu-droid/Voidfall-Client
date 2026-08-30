@@ -1,17 +1,22 @@
 package com.voidclient.ai;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.voidclient.VoidClientMod;
 
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Schematic library: 30+ schematics ship with the mod at
- * src/main/resources/voidclient/schematics/.
- *
- * Each schematic has a metadata file (.json) describing its name, category,
- * materials, and size. Full .schem block data is loaded on-demand from the
- * classpath at runtime.
+ * Schematic library: ships with metadata for 30+ structures and JSON block
+ * data for a few starter structures (small_house, watchtower, wall).
+ * Block data files live in src/main/resources/voidclient/schematics/*.json.
  */
 public class SchematicLibrary {
 
@@ -39,10 +44,21 @@ public class SchematicLibrary {
         }
     }
 
-    /** Hardcoded catalog of 30+ schematics. Real .schem files live in resources. */
+    /** A single block placement entry loaded from JSON. */
+    public static class BlockEntry {
+        public final int x, y, z;
+        public final String block;
+
+        public BlockEntry(int x, int y, int z, String block) {
+            this.x = x; this.y = y; this.z = z;
+            this.block = block;
+        }
+    }
+
+    /** Catalog of all known schematics (metadata). */
     private static final Schematic[] CATALOG = new Schematic[]{
         // Shelters (8)
-        new Schematic("small_house",  "Small House",   "shelters",  "A compact 5x5x5 starter home.",          7, 6, 7),
+        new Schematic("small_house",  "Small House",   "shelters",  "A compact 7x6x7 starter home.",          7, 6, 7),
         new Schematic("medium_house", "Medium House",  "shelters",  "A roomy 9x7x9 family home.",            9, 7, 9),
         new Schematic("large_house",  "Large House",   "shelters",  "A spacious two-story villa.",          13, 9, 13),
         new Schematic("cottage",      "Cottage",       "shelters",  "A cozy thatched cottage with chimney.", 8, 6, 8),
@@ -84,13 +100,56 @@ public class SchematicLibrary {
         new Schematic("end_portal_frame",    "End Portal Frame",    "special", "An end portal frame (12 eyes).",       5, 1, 5)
     };
 
+    /** Schematics that ship with full JSON block data in resources. */
+    private static final String[] WITH_BLOCKS = {
+        "small_house", "watchtower", "wall"
+    };
+
     private final List<Schematic> schematics = new ArrayList<>();
+    private final Map<String, List<BlockEntry>> blockData = new HashMap<>();
 
     private SchematicLibrary() {
         for (Schematic s : CATALOG) {
             schematics.add(s);
         }
-        VoidClientMod.LOGGER.info("[SchematicLibrary] Loaded " + schematics.size() + " schematic metadata entries");
+        // Load block data for schematics that have it
+        for (String name : WITH_BLOCKS) {
+            List<BlockEntry> blocks = loadBlockDataFromResource(name);
+            if (blocks != null) blockData.put(name, blocks);
+        }
+        VoidClientMod.LOGGER.info("[SchematicLibrary] Loaded " + schematics.size()
+            + " metadata entries, " + blockData.size() + " with block data");
+    }
+
+    /**
+     * Load block data from a classpath resource: /voidclient/schematics/{name}.json
+     */
+    private List<BlockEntry> loadBlockDataFromResource(String name) {
+        String path = "/voidclient/schematics/" + name + ".json";
+        try (InputStream in = SchematicLibrary.class.getResourceAsStream(path)) {
+            if (in == null) {
+                VoidClientMod.LOGGER.warn("[SchematicLibrary] No resource: " + path);
+                return null;
+            }
+            JsonObject root = new Gson().fromJson(
+                new InputStreamReader(in, StandardCharsets.UTF_8), JsonObject.class);
+            if (root == null || !root.has("blocks")) return null;
+            JsonArray blocks = root.getAsJsonArray("blocks");
+            List<BlockEntry> entries = new ArrayList<>();
+            for (int i = 0; i < blocks.size(); i++) {
+                JsonObject b = blocks.get(i).getAsJsonObject();
+                entries.add(new BlockEntry(
+                    b.get("x").getAsInt(),
+                    b.get("y").getAsInt(),
+                    b.get("z").getAsInt(),
+                    b.get("block").getAsString()
+                ));
+            }
+            return entries;
+        } catch (Exception e) {
+            VoidClientMod.LOGGER.warn("[SchematicLibrary] Failed to load " + name + ": " + e.getMessage());
+            return null;
+        }
     }
 
     public static SchematicLibrary getInstance() {
@@ -122,5 +181,15 @@ public class SchematicLibrary {
 
     public int getCount() {
         return schematics.size();
+    }
+
+    /** Returns the block data for a schematic if available, null if not. */
+    public List<BlockEntry> getBlockData(String name) {
+        return blockData.get(name);
+    }
+
+    /** Whether this schematic has actual block data (vs metadata only). */
+    public boolean hasBlockData(String name) {
+        return blockData.containsKey(name);
     }
 }

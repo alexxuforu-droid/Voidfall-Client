@@ -138,9 +138,10 @@ public class AiOrchestrator {
                 }
                 break;
             case BUILDING:
-                // Scaffold keeps running; transition after a fixed duration so the AI doesn't idle forever
-                if (System.currentTimeMillis() - stateEnteredAt > 30000L) {
-                    injectChat("Building complete (timeout).");
+                // Drive BlueprintPlacer; transition when it finishes
+                BlueprintPlacer placer = BlueprintPlacer.getInstance();
+                if (!placer.isRunning()) {
+                    injectChat("Build complete: " + placer.getStats());
                     transitionTo(State.DONE);
                 }
                 break;
@@ -224,12 +225,29 @@ public class AiOrchestrator {
 
     private void executeCommand(AiCommand cmd) {
         switch (cmd.action) {
-            case BUILD_STRUCTURE:
+            case BUILD_STRUCTURE: {
                 transitionTo(State.BUILDING);
-                injectChat("Building " + cmd.structure + " via Scaffold...");
-                // H.9: Enable Scaffold at level 1 to walk-and-place
-                enableModuleAtCapLevel("Scaffold");
+                SchematicLibrary.Schematic schem = SchematicLibrary.getInstance().findByName(cmd.structure);
+                if (schem == null) {
+                    injectChat("Unknown structure: " + cmd.structure + ". Try one of: "
+                        + SchematicLibrary.getInstance().getNamesForPrompt());
+                    transitionTo(State.DONE);
+                    break;
+                }
+                if (!SchematicLibrary.getInstance().hasBlockData(cmd.structure)) {
+                    injectChat("I know what a " + cmd.structure + " is, but I don't have block data for it yet. Metadata-only.");
+                    transitionTo(State.DONE);
+                    break;
+                }
+                if (BlueprintPlacer.getInstance().start(cmd.structure)) {
+                    int blocks = SchematicLibrary.getInstance().getBlockData(cmd.structure).size();
+                    injectChat("Building " + cmd.structure + " (" + blocks + " blocks)...");
+                } else {
+                    injectChat("Failed to start building " + cmd.structure + ".");
+                    transitionTo(State.DONE);
+                }
                 break;
+            }
             case GATHER_RESOURCE:
                 gatherTarget = cmd;
                 transitionTo(State.GATHERING);
