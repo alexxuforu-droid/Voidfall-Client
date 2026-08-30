@@ -71,6 +71,7 @@ public class VoidClientMod implements ClientModInitializer {
     private KeyBinding toggleBrowserKey;
     private KeyBinding closeBrowserKey;
     private KeyBinding qualityModeKey;
+    private KeyBinding aiChatKey;
     
     private VoidConfig config;
     private ModuleManager moduleManager;
@@ -147,6 +148,8 @@ public class VoidClientMod implements ClientModInitializer {
         toggleBrowserKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.togglebrowser", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.voidclient"));
         closeBrowserKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.closebrowser", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_X, "category.voidclient"));
         qualityModeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.qualitymode", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.voidclient"));
+        // AI chat overlay
+        aiChatKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.aichat", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_SEMICOLON, "category.voidclient"));
     }
     
     private void registerEvents() {
@@ -183,6 +186,7 @@ public class VoidClientMod implements ClientModInitializer {
             while (toggleBrowserKey.wasPressed()) handleToggleBrowser();
             while (closeBrowserKey.wasPressed()) handleCloseBrowser();
             while (qualityModeKey.wasPressed()) handleCycleQuality();
+            while (aiChatKey.wasPressed()) handleToggleAiChat();
             com.voidclient.visual.render.WaypointManager.getInstance().tick();
             
             // Browser tick
@@ -304,6 +308,15 @@ public class VoidClientMod implements ClientModInitializer {
 
     private void handleCycleQuality() {
         BrowserOverlay.getInstance().cycleQuality();
+    }
+
+    private void handleToggleAiChat() {
+        var mc = MinecraftClient.getInstance();
+        if (mc.currentScreen instanceof com.voidclient.ui.AiChatScreen) {
+            mc.setScreen(null);
+        } else {
+            mc.setScreen(new com.voidclient.ui.AiChatScreen());
+        }
     }
 
     public void toggleQuickStart() {

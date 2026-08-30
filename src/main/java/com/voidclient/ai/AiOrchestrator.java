@@ -260,16 +260,20 @@ public class AiOrchestrator {
 
     /**
      * Inject a chat message as if from the player named "Voidfall".
-     * This uses the vanilla chat system to display the message.
+     * This uses the vanilla chat system to display the message, and also
+     * pushes to the AI chat screen's history if it's open.
      */
     private void injectChat(String message) {
+        String fullMessage = "\u00a7b[Voidfall] \u00a7f" + message;
         try {
             var mc = net.minecraft.client.MinecraftClient.getInstance();
-            if (mc == null || mc.player == null) return;
-            mc.player.sendMessage(
-                net.minecraft.text.Text.of("\u00a7b[Voidfall] \u00a7f" + message),
-                false  // not a system message
-            );
+            if (mc != null && mc.player != null) {
+                mc.player.sendMessage(net.minecraft.text.Text.of(fullMessage), false);
+            }
+            // Push to AI chat screen if open
+            if (mc != null && mc.currentScreen instanceof com.voidclient.ui.AiChatScreen aiChat) {
+                aiChat.addHistory(fullMessage);
+            }
         } catch (Exception e) {
             VoidClientMod.LOGGER.debug("[AiOrchestrator] injectChat failed: " + e.getMessage());
         }

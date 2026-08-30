@@ -313,6 +313,12 @@ public class BrowserOverlay {
         return x >= gripX && x < gripX + RESIZE_GRIP_SIZE && y >= gripY && y < gripY + RESIZE_GRIP_SIZE;
     }
 
+    /** Check if point is over the browser panel (full bounds, chrome + content). */
+    public boolean isOverPanel(double x, double y) {
+        return x >= panelX && x < panelX + panelW &&
+               y >= panelY && y < panelY + panelH;
+    }
+
     /** Check if point is over the browser content area. */
     public boolean isOverContent(double x, double y) {
         return x >= panelX && x < panelX + panelW &&
@@ -420,7 +426,7 @@ public class BrowserOverlay {
         return onMouseMove(x, y);
     }
 
-    /** Handle key press. */
+    /** Handle key press. Synthesizes char input from GLFW key code for printable keys. */
     public boolean onKeyPress(int keyCode, int scanCode, int modifiers) {
         if (!isAlive()) return false;
 
@@ -431,6 +437,12 @@ public class BrowserOverlay {
 
         browser.sendKeyPress(keyCode, scanCode, modifiers);
         browser.setFocus(true);
+
+        // Synthesize typed character for printable ASCII keys
+        char typed = glfwKeyToChar(keyCode, modifiers);
+        if (typed != 0) {
+            browser.sendKeyTyped(typed, modifiers);
+        }
         return true;
     }
 
@@ -510,6 +522,40 @@ public class BrowserOverlay {
         if (instance != null) {
             instance.close();
             MCEF.shutdown();
+        }
+    }
+
+    /**
+     * Map GLFW printable key code to a char for sendKeyTyped(). Handles
+     * letters, digits, common punctuation, and space. Returns 0 for
+     * non-printable keys (the caller should skip sendKeyTyped in that case).
+     */
+    private static char glfwKeyToChar(int keyCode, int modifiers) {
+        boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+        // Letters
+        if (keyCode >= GLFW.GLFW_KEY_A && keyCode <= GLFW.GLFW_KEY_Z) {
+            return (char) (shift ? 'A' + (keyCode - GLFW.GLFW_KEY_A) : 'a' + (keyCode - GLFW.GLFW_KEY_A));
+        }
+        // Digits
+        if (keyCode >= GLFW.GLFW_KEY_0 && keyCode <= GLFW.GLFW_KEY_9) {
+            return (char) ('0' + (keyCode - GLFW.GLFW_KEY_0));
+        }
+        switch (keyCode) {
+            case GLFW.GLFW_KEY_SPACE: return ' ';
+            case GLFW.GLFW_KEY_MINUS: return shift ? '_' : '-';
+            case GLFW.GLFW_KEY_EQUAL: return shift ? '+' : '=';
+            case GLFW.GLFW_KEY_LEFT_BRACKET:  return shift ? '{' : '[';
+            case GLFW.GLFW_KEY_RIGHT_BRACKET: return shift ? '}' : ']';
+            case GLFW.GLFW_KEY_BACKSLASH:     return shift ? '|' : '\\';
+            case GLFW.GLFW_KEY_SEMICOLON:     return shift ? ':' : ';';
+            case GLFW.GLFW_KEY_APOSTROPHE:    return shift ? '"' : '\'';
+            case GLFW.GLFW_KEY_GRAVE_ACCENT:  return shift ? '~' : '`';
+            case GLFW.GLFW_KEY_COMMA:         return shift ? '<' : ',';
+            case GLFW.GLFW_KEY_PERIOD:        return shift ? '>' : '.';
+            case GLFW.GLFW_KEY_SLASH:          return shift ? '?' : '/';
+            case GLFW.GLFW_KEY_TAB:           return '\t';
+            case GLFW.GLFW_KEY_ENTER:         return '\n';
+            default: return 0;
         }
     }
 }
