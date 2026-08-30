@@ -1,5 +1,39 @@
 # Changelog
 
+## [4.0.0] — Voidfall Final
+
+### Added
+
+- **Browser overlay (MCEF 2.2.0-1.21.1).** Press `B` to open an in-game Chromium-backed browser panel (854×480 default). Powered by [MCEF (Keksuccino's fork)](https://modrinth.com/mod/mcef-keksuccino) which embeds Chromium 151 and handles the runtime download automatically. Press `X` / `Esc` / click ✕ to close. `G` cycles quality: 360p / 480p / 720p. Address bar, back/forward/close buttons, resize grip. Bookmarks: YouTube, Pollinations, GitHub, Startpage.
+- **Per-module power levels (0–5).** Each module now has a configurable power level: 0=off, 1=assist, 2=semi-auto, 3=current (default), 4=strong, 5=godlike. Global default in `VoidConfig.AutomationConfig.defaultPowerLevel`. Effective level is capped at 1 on multiplayer servers when anti-detection is enabled. Persisted per-module in `config.json#modulePowerLevels`.
+- **AI orchestrator (Ollama-only, off by default).** Natural-language commands via `/voidfall ai ask <message>`. State machine: IDLE → PLANNING → (GATHERING | BUILDING | FIGHTING | MOVING | IDLE_WAIT) → DONE. Action vocabulary: BUILD_STRUCTURE, GATHER_RESOURCE, PATHFIND_TO, ENGAGE_TARGET, GUARD_AREA, ASK_CLARIFY, NO_OP. Throttled to 1 action per 5 ticks on servers. 30-second timeout. Responds via injected chat messages.
+- **Schematic library (30 entries).** Metadata catalog for shelters, defensive, functional, storage, decoration, and special structures (castle, mob farm, enchanting room, nether portal, etc.). Real block data ships via classpath resources.
+- **STOP ALL button works in-game.** New `MinecraftClientMixin` intercepts `doAttack` and forwards to `HudOverlay.onClickStopButton`. Previously the button only worked in the HUD editor screen.
+- **SettingsUI: VisualConfig controls surfaced.** Background intensity slider, starfield intensity slider, high-contrast toggle — previously existed in code but had no UI.
+- **CI workflow.** `.github/workflows/build.yml` runs `./gradlew clean build` on every push/PR with Java 21 (Temurin). Uploads the built JAR and test reports as artifacts.
+- **Real README.** What Voidfall is, requirements, build, install (manual + launcher), hotkeys, limitations, project structure.
+
+### Fixed
+
+- `VoidConfig.load()` now drops hotkey entries and per-module setting blocks whose module name no longer exists in `ModuleManager.getModuleNames()`. Prevents silent no-op hotkeys after refactors. Also drops out-of-range power-level entries.
+- `VisualConfig.backgroundIntensity`, `starfieldIntensity`, and `highContrast` are now user-controllable (previously config-only, never surfaced).
+- `BrowserOverlay.close()` guarantees full resource reset: browser, texture, URL, panel size — no orphan references across reopens.
+
+### Removed
+
+- 12 root `.md` files: `BACKLOG.md`, `DEVLOG.md`, `longtermgoal.md`, `roadmap_v4.md`, `ROADMAP_STATUS.md`, `VOIDFALL_MASTER_PLAN.md`, `PROJECT_STATE.md`, `THEME.md`, `STYLE_GUIDE.md`, `UI_REDESIGN_PLAN.md`, `TEST_RESULTS.md`, `OPENCODE.md`.
+- `.agents/` (24 skills × ~100 files, ~250 KB) and `skills-lock.json`.
+- `.gitignore` updated to prevent re-creation.
+
+### Known limitations
+
+- **YouTube premium content does not play.** YouTube Music, YouTube Originals, rented movies, and pay-per-view require Widevine L1 hardware DRM. Free YouTube works at the chosen resolution.
+- **Browser requires MCEF.** Must install [MCEF 2.2.0 for 1.21.1](https://modrinth.com/mod/mcef-keksuccino) separately. On first browser open, MCEF downloads the Chromium 151 runtime (~150 MB).
+- **AI assistant requires Ollama.** Off by default. Must be running at `http://localhost:11434` with a compatible model (default `qwen2.5:1.5b`).
+- **God-class refactors deliberately out of scope.** ESPRenderer (955 lines), WorldUnderstanding (52 KB), AIDecisionEngine (42 KB) are working and untouched.
+
+---
+
 ## [Unreleased] — Voidfall 4.1
 
 ### Added
