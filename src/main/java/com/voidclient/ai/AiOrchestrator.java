@@ -4,6 +4,10 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.voidclient.VoidClientMod;
 import com.voidclient.config.VoidConfig;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -17,7 +21,8 @@ public class AiOrchestrator {
     private static AiOrchestrator instance;
 
     public enum State {
-        IDLE, CLARIFYING, PLANNING, GATHERING, BUILDING, MINING, FIGHTING, MOVING, IDLE_WAIT, DONE
+        IDLE, CLARIFYING, PLANNING, PLANNING_STEP, GATHERING, BUILDING, MINING, FIGHTING, MOVING,
+        IDLE_WAIT, CRAFTING, SURVIVAL, DONE
     }
 
     private State currentState = State.IDLE;
@@ -26,6 +31,9 @@ public class AiOrchestrator {
     private long stateEnteredAt = 0L;
     private String lastChatMessage = null;
     private AiCommand gatherTarget = null;  // tracks the current gather goal
+    private java.util.Deque<AiCommand> planQueue = null;  // PLAN sub-actions, FIFO
+    private int totalPlanPlanSteps = 0;
+    private int planPlanStepIndex = 0;
 
     // Settings (off by default)
     private boolean enabled = false;
@@ -120,15 +128,19 @@ public class AiOrchestrator {
      * PathFinder, clears pending state. Safe to call from any state.
      */
     public void cancel() {
-        if (currentState == State.IDLE) return;
+        if (currentState == State.IDLE && planQueue == null) return;
         BlueprintPlacer.getInstance().cancel();
         BlueprintPlacer.getInstance().clearUndo();
         com.voidclient.core.PathFinder.getInstance().stopPathing();
+        FollowService.getInstance().stopFollowing();
+        FishService.getInstance().stopFishing();
         pendingFuture = null;
         pendingCommand = null;
         gatherTarget = null;
+        planQueue = null;
+        totalPlanPlanSteps = 0;
+        planPlanStepIndex = 0;
         lastChatMessage = null;
-        // Stop any modules that may have been enabled for this task
         stopOrchestratorModules();
         transitionTo(State.IDLE);
         VoidClientMod.LOGGER.info("[AiOrchestrator] Cancelled, returning to IDLE");
@@ -183,16 +195,27 @@ public class AiOrchestrator {
                 }
                 break;
             case MINING:
+                // Active module (Nuker/VeinMiner) keeps running; transition when no targets left
+                if (System.currentTimeMillis() - stateEnteredAt > 30000L) {
+                    injectChat("Mining done (timeout).");
+                    transitionTo(State.DONE);
+                }
+                break;
             case FIGHTING:
-                // Active modules keep running; transition after a fixed duration
+                // Active module (KillAura) keeps running; timeout after 20s
                 if (System.currentTimeMillis() - stateEnteredAt > 20000L) {
-                    injectChat("Action complete (timeout).");
+                    injectChat("Combat ended (timeout).");
                     transitionTo(State.DONE);
                 }
                 break;
             case MOVING:
-                // Check if PathFinder finished
-                if (!com.voidclient.core.PathFinder.getInstance().isPathing()) {
+                if (FollowService.getInstance().isFollowing()) {
+                    if (System.currentTimeMillis() - stateEnteredAt > 600000L) {
+                        injectChat("Stopped following after 10 minutes.");
+                        FollowService.getInstance().stopFollowing();
+                        transitionTo(State.DONE);
+                    }
+                } else if (!com.voidclient.core.PathFinder.getInstance().isPathing()) {
                     injectChat("Arrived at destination.");
                     transitionTo(State.DONE);
                 }
@@ -200,10 +223,28 @@ public class AiOrchestrator {
             case IDLE_WAIT:
                 // No-op state; user can interrupt with new command
                 break;
+            case CRAFTING:
+            case SURVIVAL:
+                // These are immediate-transition actions; if we somehow end up here, finish fast
+                if (System.currentTimeMillis() - stateEnteredAt > 500L) {
+                    transitionTo(State.DONE);
+                }
+                break;
+            case PLANNING_STEP:
+                // Wait for the current sub-action to complete (it transitions to DONE on its own).
+                // DONE handler below will pop the next step from planQueue if any remain.
+                break;
             case DONE:
                 gatherTarget = null;
                 pendingCommand = null;
-                transitionTo(State.IDLE);
+                // If we were running a plan, advance to the next step
+                if (planQueue != null && !planQueue.isEmpty()) {
+                    transitionTo(State.PLANNING_STEP);
+                    executeNextPlanStep();
+                } else {
+                    planQueue = null;
+                    transitionTo(State.IDLE);
+                }
                 break;
         }
     }
@@ -260,7 +301,7 @@ public class AiOrchestrator {
         });
     }
 
-    private void executeCommand(AiCommand cmd) {
+private void executeCommand(AiCommand cmd) {
         switch (cmd.action) {
             case BUILD_STRUCTURE: {
                 transitionTo(State.BUILDING);
@@ -285,19 +326,120 @@ public class AiOrchestrator {
                 }
                 break;
             }
+            case PLACE_BLOCK: {
+                transitionTo(State.BUILDING);
+                if (cmd.pblock == null) {
+                    injectChat("Missing block id for place place.");
+                    transitionTo(State.DONE);
+                    break;
+                }
+                injectChat("Placing " + cmd.pblock + " at " + cmd.px + "," + cmd.py + "," + cmd.pz);
+                // Hand off to a single-block placer path
+                BlueprintPlacer.getInstance().placeSingle(cmd.px, cmd.py, cmd.pz, cmd.pblock);
+                transitionTo(State.DONE);
+                break;
+            }
             case GATHER_RESOURCE:
                 gatherTarget = cmd;
                 transitionTo(State.GATHERING);
                 injectChat("Gathering " + cmd.amount + " " + cmd.resource + "...");
-                // H.9: Enable Nuker for resource collection
                 enableModuleAtCapLevel("Nuker");
                 break;
+            case MINE_BLOCK: {
+                transitionTo(State.MINING);
+                int count = cmd.amount != null ? cmd.amount : 1;
+                int radius = 32;
+                BlockPos target = findNearestBlockOfType(cmd.mblock, cmd.mx, cmd.my, cmd.mz, radius);
+                if (target == null) {
+                    injectChat("Could not find " + cmd.mblock + " within " + radius + " blocks.");
+                    transitionTo(State.DONE);
+                    break;
+                }
+                injectChat("Mining " + cmd.mblock + " x" + count + " near " + target.toShortString());
+                enableModuleAtCapLevel("Nuker");
+                break;
+            }
+            case MINE_TREE: {
+                transitionTo(State.MINING);
+                int radius = cmd.mtreeRadius != null ? cmd.mtreeRadius : 32;
+                int count = cmd.mtreeCount != null ? cmd.mtreeCount : 1;
+                BlockPos tree = findNearestTree(radius);
+                if (tree == null) {
+                    injectChat("No trees found within " + radius + " blocks.");
+                    transitionTo(State.DONE);
+                    break;
+                }
+                injectChat("Found tree at " + tree.toShortString() + " — chopping x" + count + "...");
+                enableModuleAtCapLevel("VeinMiner");
+                break;
+            }
+            case COLLECT_DROPS: {
+                transitionTo(State.GATHERING);
+                injectChat("Picking up nearby drops...");
+                enableModuleAtCapLevel("AutoTool");
+                break;
+            }
+            case CRAFT: {
+                transitionTo(State.CRAFTING);
+                if (cmd.craftItem == null) {
+                    injectChat("Missing item id for craft.");
+                    transitionTo(State.DONE);
+                    break;
+                }
+                int want = cmd.craftCount != null ? cmd.craftCount : 1;
+                int made = CrafterService.getInstance().craft(cmd.craftItem, want);
+                if (made > 0) {
+                    injectChat("Crafted " + made + "x " + cmd.craftItem + ".");
+                } else {
+                    injectChat("Couldn't craft " + cmd.craftItem + " — missing ingredients or no recipe.");
+                }
+                transitionTo(State.DONE);
+                break;
+            }
+            case EAT: {
+                transitionTo(State.SURVIVAL);
+                if (com.voidclient.core.InventoryManager.getInstance().hasFood()) {
+                    if (com.voidclient.core.InventoryManager.getInstance().swapToFood()) {
+                        // Just trigger use-item; vanilla client handles the eat
+                        MinecraftClient.getInstance().options.useKey.setPressed(true);
+                        injectChat("Eating.");
+                    } else {
+                        injectChat("Couldn't swap to food.");
+                    }
+                } else {
+                    injectChat("No food in inventory.");
+                }
+                transitionTo(State.DONE);
+                break;
+            }
+            case SLEEP: {
+                transitionTo(State.SURVIVAL);
+                if (SleepService.trySleepInNearestBed()) {
+                    injectChat("Sleeping...");
+                } else {
+                    injectChat("No bed nearby or it's too dangerous to sleep.");
+                }
+                transitionTo(State.DONE);
+                break;
+            }
+            case EQUIP_ARMOR: {
+                transitionTo(State.SURVIVAL);
+                int equipped = ArmorService.equipBestArmor();
+                injectChat("Equipped best armor (" + equipped + " pieces swapped).");
+                transitionTo(State.DONE);
+                break;
+            }
             case PATHFIND_TO:
                 transitionTo(State.MOVING);
                 injectChat("Moving to " + cmd.target + "...");
-                // H.9: Use PathFinder to navigate
                 startPathfindingToTarget(cmd.target);
                 break;
+            case FOLLOW_PLAYER: {
+                transitionTo(State.MOVING);
+                injectChat("Following " + cmd.target + "...");
+                FollowService.getInstance().startFollowing(cmd.target);
+                break;
+            }
             case ENGAGE_TARGET:
                 if (isServerContext()) {
                     injectChat("Engaging " + cmd.target + " at assist level (anti-detection cap)...");
@@ -305,14 +447,42 @@ public class AiOrchestrator {
                     injectChat("Engaging " + cmd.target + "...");
                 }
                 transitionTo(State.FIGHTING);
-                // H.9: Enable KillAura at the capped level
                 enableModuleAtCapLevel("KillAura");
                 break;
             case GUARD_AREA:
                 transitionTo(State.IDLE_WAIT);
                 injectChat("Guarding area (radius " + cmd.radius + ")...");
-                // No explicit module needed; player just stands guard
                 break;
+            case FISH: {
+                transitionTo(State.SURVIVAL);
+                if (FishService.getInstance().startFishing()) {
+                    injectChat("Casting fishing rod...");
+                } else {
+                    injectChat("No fishing rod or no water nearby.");
+                }
+                break;
+            }
+            case BREED_ANIMALS: {
+                transitionTo(State.SURVIVAL);
+                int bred = AnimalService.breedNearestPair();
+                injectChat("Bred " + bred + " pair(s) of animals.");
+                transitionTo(State.DONE);
+                break;
+            }
+            case PLAN: {
+                if (cmd.subActions == null || cmd.subActions.isEmpty()) {
+                    injectChat("Empty plan.");
+                    transitionTo(State.IDLE);
+                    break;
+                }
+                planQueue = new java.util.ArrayDeque<>(cmd.subActions);
+                totalPlanPlanSteps = cmd.subActions.size();
+                planPlanStepIndex = 0;
+                transitionTo(State.PLANNING_STEP);
+                injectChat("Starting " + totalPlanPlanSteps + "-step plan: " + describePlan(cmd.subActions));
+                executeNextPlanStep();
+                break;
+            }
             case ASK_CLARIFY:
                 transitionTo(State.CLARIFYING);
                 injectChat(cmd.question);
@@ -325,8 +495,99 @@ public class AiOrchestrator {
     }
 
     /**
+     * Render a short summary of a plan: list each step's action verb.
+     */
+    private String describePlan(java.util.List<AiCommand> steps) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < steps.size(); i++) {
+            if (i > 0) sb.append(" → ");
+            sb.append(steps.get(i).action.name().toLowerCase().replace('_', ' '));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Pop the next step from the plan queue and run it. After it finishes
+     * (tick() observes the transition to DONE) we pop the next one.
+     */
+    private void executeNextPlanStep() {
+        if (planQueue == null || planQueue.isEmpty()) {
+            injectChat("Plan complete (" + totalPlanPlanSteps + " steps).");
+            planQueue = null;
+            transitionTo(State.IDLE);
+            return;
+        }
+        AiCommand step = planQueue.poll();
+        planPlanStepIndex++;
+        injectChat("[" + planPlanStepIndex + "/" + totalPlanPlanSteps + "] " + step.action.name());
+        executeCommand(step);
+    }
+
+    /**
+     * Find the nearest block of the given type within `radius` blocks of the player.
+     * Returns null if not found.
+     */
+    private BlockPos findNearestBlockOfType(String blockName, Integer cx, Integer cy, Integer cz, int radius) {
+        if (blockName == null) return null;
+        var mc = MinecraftClient.getInstance();
+        if (mc == null || mc.player == null || mc.world == null) return null;
+        var block = Registries.BLOCK.get(Identifier.of("minecraft", blockName));
+        if (block == null) return null;
+        BlockPos center;
+        if (cx != null && cy != null && cz != null) {
+            center = new BlockPos(cx, cy, cz);
+        } else {
+            center = mc.player.getBlockPos();
+        }
+        BlockPos.Mutable mutable = new BlockPos.Mutable();
+        BlockPos best = null;
+        int bestDist = Integer.MAX_VALUE;
+        int r2 = radius * radius;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dy = -radius; dy <= radius; dy++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (dx*dx + dy*dy + dz*dz > r2) continue;
+                    mutable.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
+                    if (mc.world.getBlockState(mutable).getBlock() == block) {
+                        int d = dx*dx + dy*dy + dz*dz;
+                        if (d < bestDist) { bestDist = d; best = mutable.toImmutable(); }
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Find the nearest tree (a wood log with leaves above) within radius blocks.
+     */
+    private BlockPos findNearestTree(int radius) {
+        var mc = MinecraftClient.getInstance();
+        if (mc == null || mc.player == null || mc.world == null) return null;
+        BlockPos center = mc.player.getBlockPos();
+        int r2 = radius * radius;
+        BlockPos.Mutable mutable = new BlockPos.Mutable();
+        BlockPos best = null;
+        int bestDist = Integer.MAX_VALUE;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dy = -radius; dy <= radius; dy++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (dx*dx + dy*dy + dz*dz > r2) continue;
+                    mutable.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
+                    var b = mc.world.getBlockState(mutable).getBlock();
+                    String name = Registries.BLOCK.getId(b).getPath();
+                    if (name.endsWith("_log") || name.equals("mushroom_stem")) {
+                        int d = dx*dx + dy*dy + dz*dz;
+                        if (d < bestDist) { bestDist = d; best = mutable.toImmutable(); }
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
      * Enable a module by name, respecting the anti-detection power-level cap.
-     * If the module is null or doesn't exist, logs and moves on.
      */
     private void enableModuleAtCapLevel(String moduleName) {
         try {
@@ -458,23 +719,44 @@ public class AiOrchestrator {
     private String buildSystemPrompt() {
         StringBuilder sb = new StringBuilder();
         sb.append("You are Voidfall, a Minecraft mod assistant. ");
-        sb.append("The user will give you natural-language commands. ");
-        sb.append("Respond with a JSON object matching one of these actions:\n\n");
+        sb.append("The user gives natural-language commands; you respond with JSON only.\n\n");
+        sb.append("=== ACTIONS ===\n");
+        sb.append("- {\"action\":\"PLAN\",\"steps\":[<sub-action-json>, ...]} — chain multiple actions to complete a multi-step goal\n");
         sb.append("- {\"action\":\"BUILD_STRUCTURE\",\"structure\":\"<name>\",\"position\":\"here|near_me\"}\n");
+        sb.append("- {\"action\":\"PLACE_BLOCK\",\"px\":<x>,\"py\":<y>,\"pz\":<z>,\"pblock\":\"<block_id>\"}\n");
         sb.append("- {\"action\":\"GATHER_RESOURCE\",\"resource\":\"<name>\",\"amount\":<n>}\n");
-        sb.append("- {\"action\":\"PATHFIND_TO\",\"target\":\"<location>\"}\n");
+        sb.append("- {\"action\":\"MINE_BLOCK\",\"mblock\":\"<block_id>\",\"amount\":<n>,\"mx\":<x>,\"my\":<y>,\"mz\":<z>} — (x/y/z optional)\n");
+        sb.append("- {\"action\":\"MINE_TREE\",\"mtreeRadius\":<n>,\"mtreeCount\":<n>} — chop nearest trees via VeinMiner\n");
+        sb.append("- {\"action\":\"COLLECT_DROPS\"}\n");
+        sb.append("- {\"action\":\"CRAFT\",\"craftItem\":\"<item_id>\",\"craftCount\":<n>}\n");
+        sb.append("- {\"action\":\"EAT\"}\n");
+        sb.append("- {\"action\":\"SLEEP\"}\n");
+        sb.append("- {\"action\":\"EQUIP_ARMOR\"}\n");
+        sb.append("- {\"action\":\"PATHFIND_TO\",\"target\":\"<x> <y> <z>\"} — three space-separated numbers\n");
+        sb.append("- {\"action\":\"FOLLOW_PLAYER\",\"target\":\"<player_name>\"}\n");
         sb.append("- {\"action\":\"ENGAGE_TARGET\",\"target\":\"<name_or_type>\"}\n");
         sb.append("- {\"action\":\"GUARD_AREA\",\"radius\":<n>}\n");
+        sb.append("- {\"action\":\"FISH\"}\n");
+        sb.append("- {\"action\":\"BREED_ANIMALS\"}\n");
         sb.append("- {\"action\":\"ASK_CLARIFY\",\"question\":\"<text>\"}\n");
         sb.append("- {\"action\":\"NO_OP\",\"reason\":\"<text>\"}\n\n");
-        sb.append("Available structures: small_house, medium_house, large_house, castle, wall, tower, ");
-        sb.append("farm_wheat, farm_carrot, mob_farm, enchanting_room, vault, library, garden, ");
-        sb.append("fountain, bridge, nether_portal_frame\n\n");
-        sb.append("Available resources: wood, cobblestone, stone, dirt, sand, gravel, iron_ore, ");
-        sb.append("coal_ore, diamond_ore, wheat, carrot, potato, sugar_cane\n\n");
-        sb.append("Rules: Return ONLY the JSON object. No prose, no markdown, no explanation. ");
-        sb.append("If you don't understand, return ASK_CLARIFY. ");
-        sb.append("If the request is impossible or unsafe, return NO_OP.");
+        sb.append("=== STRUCTURES (shipped with block data) ===\n");
+        sb.append("shelters: small_house, medium_house, large_house, cottage, castle, manor, fort\n");
+        sb.append("defensive: wall, watchtower, gate, drawbridge, bunker\n");
+        sb.append("functional: farm_wheat, farm_carrot, farm_potato, farm_sugar_cane, mob_farm, enchanting_room\n");
+        sb.append("storage: large_chest_room, library\n\n");
+        sb.append("=== CRAFTABLE ITEMS ===\n");
+        sb.append("oak_planks, spruce_planks, stick, crafting_table, furnace, chest, bookshelf, ladder, ");
+        sb.append("oak_door, oak_stairs, oak_slab, torch, cobblestone, stone, glass, shears, bucket\n\n");
+        sb.append("=== RULES ===\n");
+        sb.append("- Respond with ONLY the JSON object. No prose, no markdown, no explanation.\n");
+        sb.append("- For complex multi-step goals, use PLAN with a `steps` array. ");
+        sb.append("Example: 'build a simple house' → PLAN of [MINE_TREE, CRAFT oak_planks, BUILD_STRUCTURE small_house].\n");
+        sb.append("- Coordinates are world coords. MINE_BLOCK/PATHFIND_TO without coords uses player position.\n");
+        sb.append("- If you don't understand, return ASK_CLARIFY.\n");
+        sb.append("- If the request is impossible or unsafe, return NO_OP.\n");
+        sb.append("- You never move, place blocks, or act directly. Each action goes through the module system.\n");
+        sb.append("- Never include explanation text. JSON only.");
         return sb.toString();
     }
 }

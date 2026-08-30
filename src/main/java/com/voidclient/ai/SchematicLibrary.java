@@ -102,7 +102,17 @@ public class SchematicLibrary {
 
     /** Schematics that ship with full JSON block data in resources. */
     private static final String[] WITH_BLOCKS = {
-        "small_house", "watchtower", "wall"
+        // Tier 1 — big builds (the centerpiece structures)
+        "castle", "manor", "large_house", "medium_house", "cottage", "fort",
+        // Tier 2 — defensive
+        "watchtower", "wall", "gate", "drawbridge", "bunker",
+        // Tier 3 — functional
+        "farm_wheat", "farm_carrot", "farm_potato", "farm_sugar_cane",
+        "mob_farm", "enchanting_room",
+        // Tier 4 — storage & utility
+        "large_chest_room", "library",
+        // Shelters (already shipped)
+        "small_house"
     };
 
     private final List<Schematic> schematics = new ArrayList<>();

@@ -227,6 +227,8 @@ public class VoidClientMod implements ClientModInitializer {
 
             // Phase 4D: AI Orchestrator (player-facing chat assistant)
             com.voidclient.ai.AiOrchestrator.getInstance().tick();
+            com.voidclient.ai.FollowService.getInstance().tick();
+            com.voidclient.ai.FishService.getInstance().tick();
             com.voidclient.ai.BlueprintPlacer.getInstance().tick();
             
             // Phase 4C: Swarm Coordination

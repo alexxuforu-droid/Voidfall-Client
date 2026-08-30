@@ -112,6 +112,27 @@ public class BlueprintPlacer {
     }
 
     /**
+     * Place a single block at the given world position. Used by AI for ad-hoc
+     * PLACE_BLOCK actions. Returns true if the place call was sent.
+     */
+    public boolean placeSingle(int x, int y, int z, String blockId) {
+        if (blockId == null || blockId.isBlank()) return false;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.player == null) return false;
+        try {
+            Block target = resolveBlock(blockId);
+            if (target == null || target == Blocks.AIR) return false;
+            int count = countInInventory(mc, target);
+            if (count <= 0) return false;
+            var pc = com.voidclient.core.PlayerController.getInstance();
+            if (pc == null) return false;
+            return pc.placeBlock(new BlockPos(x, y, z), net.minecraft.util.math.Direction.UP);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
      * Set the block-placement speed. Affects only future jobs.
      */
     public void setSpeedMode(SpeedMode mode) {
