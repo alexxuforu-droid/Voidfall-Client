@@ -1,0 +1,1685 @@
+{
+  "name": "large_chest_room",
+  "displayName": "Large Chest Room",
+  "category": "storage",
+  "sizeX": 9,
+  "sizeY": 4,
+  "sizeZ": 9,
+  "description": "A 9x4x9 warehouse with 32 double chests lining the east and west walls.",
+  "blocks": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 1,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 2,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 3,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 4,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 5,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 6,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 7,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 0,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 8,
+      "block": "stone_bricks"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 0,
+      "block": "oak_door"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 0,
+      "block": "oak_door"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 1,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 1,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 1,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 1,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 1,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 1,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 1,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 2,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 2,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 2,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 2,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 2,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 2,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 2,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 3,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 3,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 3,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 3,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 3,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 3,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 3,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 4,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 4,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 4,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 4,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 4,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 4,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 4,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 5,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 5,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 5,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 5,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 5,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 5,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 5,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 6,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 6,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 6,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 6,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 6,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 6,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 6,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 7,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 7,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 7,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 7,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 7,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 7,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 7,
+      "block": "stone_brick_slab"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 1,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 1,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 2,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 2,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 3,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 3,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 4,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 4,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 5,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 5,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 6,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 6,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 7,
+      "block": "chest"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 7,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 1,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 1,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 2,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 2,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 3,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 3,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 4,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 4,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 5,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 5,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 6,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 6,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 7,
+      "block": "chest"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 7,
+      "block": "chest"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 3,
+      "block": "carpet"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 3,
+      "block": "carpet"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 3,
+      "block": "carpet"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 4,
+      "block": "carpet"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 4,
+      "block": "carpet"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 4,
+      "block": "carpet"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 5,
+      "block": "carpet"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 5,
+      "block": "carpet"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 5,
+      "block": "carpet"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 1,
+      "block": "torch"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 7,
+      "block": "torch"
+    }
+  ]
+}

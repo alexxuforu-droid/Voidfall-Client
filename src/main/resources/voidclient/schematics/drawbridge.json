@@ -1,0 +1,395 @@
+{
+  "name": "drawbridge",
+  "displayName": "Drawbridge",
+  "category": "defensive",
+  "sizeX": 5,
+  "sizeY": 3,
+  "sizeZ": 7,
+  "description": "A 5x3x7 drawbridge over a water-filled moat with oak fence winch posts and torches.",
+  "blocks": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 3,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 4,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 5,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 6,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 1,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 2,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 3,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 4,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 5,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 6,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 1,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 2,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 3,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 4,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 5,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 6,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 1,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 2,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 3,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 4,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 5,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 6,
+      "block": "cobblestone"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 2,
+      "block": "water"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 2,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 2,
+      "block": "water"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 2,
+      "block": "oak_planks"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 2,
+      "block": "oak_planks"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 2,
+      "block": "oak_planks"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 3,
+      "block": "oak_planks"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 3,
+      "block": "oak_planks"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 3,
+      "block": "oak_planks"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 2,
+      "block": "oak_fence"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 2,
+      "block": "oak_fence"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 3,
+      "block": "oak_fence"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 3,
+      "block": "oak_fence"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 4,
+      "block": "oak_fence"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 4,
+      "block": "oak_fence"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "block": "oak_fence"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 1,
+      "block": "oak_fence"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 1,
+      "block": "oak_fence"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 1,
+      "block": "oak_fence"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 1,
+      "block": "oak_fence"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "z": 1,
+      "block": "oak_fence"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 5,
+      "block": "oak_fence"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 5,
+      "block": "oak_fence"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 5,
+      "block": "oak_fence"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 5,
+      "block": "oak_fence"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 5,
+      "block": "oak_fence"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "z": 5,
+      "block": "oak_fence"
+    }
+  ]
+}

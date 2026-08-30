@@ -1,0 +1,611 @@
+{
+  "name": "farm_sugar_cane",
+  "displayName": "Sugar Cane Farm",
+  "category": "functional",
+  "sizeX": 5,
+  "sizeY": 8,
+  "sizeZ": 5,
+  "description": "A 5x8x5 stacked sugar cane auto-harvester with observers and pistons under a glass roof.",
+  "blocks": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "block": "dirt"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 0,
+      "block": "dirt"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "block": "dirt"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 0,
+      "block": "dirt"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "block": "dirt"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "block": "dirt"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "block": "dirt"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 1,
+      "block": "dirt"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 1,
+      "block": "dirt"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 1,
+      "block": "dirt"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "block": "dirt"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 2,
+      "block": "dirt"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 2,
+      "block": "dirt"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 2,
+      "block": "dirt"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 2,
+      "block": "dirt"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 3,
+      "block": "dirt"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 3,
+      "block": "dirt"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 3,
+      "block": "dirt"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 3,
+      "block": "dirt"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 3,
+      "block": "dirt"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 4,
+      "block": "dirt"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 4,
+      "block": "dirt"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 4,
+      "block": "dirt"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 4,
+      "block": "dirt"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 4,
+      "block": "dirt"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 2,
+      "block": "water"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 2,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 2,
+      "block": "water"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 2,
+      "block": "water"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 2,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 2,
+      "block": "water"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 1,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 1,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "z": 1,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "z": 1,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 3,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 3,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "z": 3,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "z": 3,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 1,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 1,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "z": 1,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "z": 1,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 3,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 3,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "z": 3,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "z": 3,
+      "block": "sugar_cane"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 1,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 2,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 3,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 3,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 4,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 4,
+      "block": "cobblestone"
+    },
+    {
+      "x": 1,
+      "y": 6,
+      "z": 1,
+      "block": "observer"
+    },
+    {
+      "x": 1,
+      "y": 6,
+      "z": 3,
+      "block": "observer"
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "z": 1,
+      "block": "observer"
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "z": 3,
+      "block": "observer"
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "z": 2,
+      "block": "redstone_wire"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "z": 2,
+      "block": "redstone_wire"
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "z": 2,
+      "block": "redstone_wire"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "z": 1,
+      "block": "redstone_wire"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "z": 3,
+      "block": "redstone_wire"
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "z": 2,
+      "block": "piston"
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "z": 0,
+      "block": "glass"
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "z": 0,
+      "block": "glass"
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "z": 0,
+      "block": "glass"
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "z": 0,
+      "block": "glass"
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "z": 0,
+      "block": "glass"
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "z": 1,
+      "block": "glass"
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "z": 1,
+      "block": "glass"
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "z": 1,
+      "block": "glass"
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "z": 1,
+      "block": "glass"
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "z": 1,
+      "block": "glass"
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "z": 2,
+      "block": "glass"
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "z": 2,
+      "block": "glass"
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "z": 2,
+      "block": "glass"
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "z": 2,
+      "block": "glass"
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "z": 2,
+      "block": "glass"
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "z": 3,
+      "block": "glass"
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "z": 3,
+      "block": "glass"
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "z": 3,
+      "block": "glass"
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "z": 3,
+      "block": "glass"
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "z": 3,
+      "block": "glass"
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "z": 4,
+      "block": "glass"
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "z": 4,
+      "block": "glass"
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "z": 4,
+      "block": "glass"
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "z": 4,
+      "block": "glass"
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "z": 4,
+      "block": "glass"
+    }
+  ]
+}

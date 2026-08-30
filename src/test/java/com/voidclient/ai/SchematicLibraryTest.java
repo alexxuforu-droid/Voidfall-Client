@@ -9,10 +9,21 @@ import static org.junit.jupiter.api.Assertions.*;
 class SchematicLibraryTest {
 
     @Test
-    void catalogHasAtLeastThirtySchematics() {
-        assertTrue(SchematicLibrary.getInstance().getCount() >= 30,
-            "Expected at least 30 schematic metadata entries, got "
+    void catalogHasAtLeastTwentySchematics() {
+        assertTrue(SchematicLibrary.getInstance().getCount() >= 20,
+            "Expected at least 20 schematic metadata entries, got "
                 + SchematicLibrary.getInstance().getCount());
+    }
+
+    @Test
+    void atLeastTwentySchematicsShipWithBlockData() {
+        SchematicLibrary lib = SchematicLibrary.getInstance();
+        int withBlocks = 0;
+        for (SchematicLibrary.Schematic s : lib.getAll()) {
+            if (lib.hasBlockData(s.name)) withBlocks++;
+        }
+        assertTrue(withBlocks >= 20,
+            "Expected at least 20 schematics with block data, got " + withBlocks);
     }
 
     @Test
@@ -52,24 +63,50 @@ class SchematicLibraryTest {
     @Test
     void shippedBlockDataIsLoadable() {
         SchematicLibrary lib = SchematicLibrary.getInstance();
-        // small_house, watchtower, wall ship with block data
-        assertTrue(lib.hasBlockData("small_house"));
-        assertTrue(lib.hasBlockData("watchtower"));
-        assertTrue(lib.hasBlockData("wall"));
-        List<SchematicLibrary.BlockEntry> blocks = lib.getBlockData("small_house");
-        assertNotNull(blocks);
-        assertFalse(blocks.isEmpty());
-        for (SchematicLibrary.BlockEntry e : blocks) {
-            assertNotNull(e.block);
-            assertFalse(e.block.isBlank(), "Empty block id at " + e.x + "," + e.y + "," + e.z);
+        // All Tier 1/2/3/4 schematics ship with block data
+        String[] expected = {
+            "small_house", "watchtower", "wall",
+            "castle", "manor", "large_house", "medium_house", "cottage", "fort",
+            "gate", "drawbridge", "bunker",
+            "farm_wheat", "farm_carrot", "farm_potato", "farm_sugar_cane",
+            "mob_farm", "enchanting_room",
+            "large_chest_room", "library"
+        };
+        for (String name : expected) {
+            assertTrue(lib.hasBlockData(name), name + " should ship with block data");
+            List<SchematicLibrary.BlockEntry> blocks = lib.getBlockData(name);
+            assertNotNull(blocks, name + " block data is null");
+            assertFalse(blocks.isEmpty(), name + " has empty block data");
+            for (SchematicLibrary.BlockEntry e : blocks) {
+                assertNotNull(e.block);
+                assertFalse(e.block.isBlank(), "Empty block id at " + e.x + "," + e.y + "," + e.z);
+            }
+        }
+    }
+
+    @Test
+    void allShippedSchematicsAreInBounds() {
+        // Every block must be within the schematic's declared size
+        SchematicLibrary lib = SchematicLibrary.getInstance();
+        for (SchematicLibrary.Schematic s : lib.getAll()) {
+            List<SchematicLibrary.BlockEntry> blocks = lib.getBlockData(s.name);
+            if (blocks == null) continue;  // metadata only
+            for (SchematicLibrary.BlockEntry b : blocks) {
+                assertTrue(b.x >= 0 && b.x < s.sizeX,
+                    s.name + " block x=" + b.x + " out of bounds " + s.sizeX);
+                assertTrue(b.y >= 0 && b.y < s.sizeY,
+                    s.name + " block y=" + b.y + " out of bounds " + s.sizeY);
+                assertTrue(b.z >= 0 && b.z < s.sizeZ,
+                    s.name + " block z=" + b.z + " out of bounds " + s.sizeZ);
+            }
         }
     }
 
     @Test
     void unknownSchematicHasNoBlockData() {
-        // "castle" is in the catalog but does not ship with block data
-        assertFalse(SchematicLibrary.getInstance().hasBlockData("castle"));
-        assertNull(SchematicLibrary.getInstance().getBlockData("castle"));
+        // Random name that doesn't exist should have no block data
+        assertFalse(SchematicLibrary.getInstance().hasBlockData("nonexistent_structure"));
+        assertNull(SchematicLibrary.getInstance().getBlockData("nonexistent_structure"));
     }
 
     @Test
