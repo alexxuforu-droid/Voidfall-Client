@@ -122,6 +122,7 @@ public class AiOrchestrator {
     public void cancel() {
         if (currentState == State.IDLE) return;
         BlueprintPlacer.getInstance().cancel();
+        BlueprintPlacer.getInstance().clearUndo();
         com.voidclient.core.PathFinder.getInstance().stopPathing();
         pendingFuture = null;
         pendingCommand = null;

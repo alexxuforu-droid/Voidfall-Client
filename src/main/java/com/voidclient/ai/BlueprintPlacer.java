@@ -31,7 +31,25 @@ public class BlueprintPlacer {
     private BlockPos origin = null;  // world position of (0,0,0) in the schematic
     private int cursor = 0;
     private long lastPlaceAt = 0L;
-    private static final long PLACE_INTERVAL_MS = 50L;  // 1 block per tick
+    /** Default tick interval, overridable via setSpeedMode(). */
+    private long placeIntervalMs = 50L;
+
+    /** Speed modes: SLOW=200ms (safer), NORMAL=50ms (default), FAST=15ms. */
+    public enum SpeedMode {
+        SLOW(200L), NORMAL(50L), FAST(15L);
+        public final long intervalMs;
+        SpeedMode(long ms) { this.intervalMs = ms; }
+    }
+
+    /**
+     * Undo stack of (world position, previous block) entries. Capped at 256
+     * entries to avoid runaway memory. Undo restores the block the placer
+     * actually replaced (or air if the placer created the block).
+     */
+    private final java.util.Deque<UndoEntry> undoStack = new java.util.ArrayDeque<>();
+    private static final int MAX_UNDO = 256;
+
+    private record UndoEntry(BlockPos pos, Block previousBlock) {}
 
     /** Stats for the running job. */
     private int totalBlocks = 0;
@@ -90,6 +108,49 @@ public class BlueprintPlacer {
         origin = null;
         cursor = 0;
         currentStructure = null;
+        // Don't clear undo — user may still want to undo previously-placed blocks
+    }
+
+    /**
+     * Set the block-placement speed. Affects only future jobs.
+     */
+    public void setSpeedMode(SpeedMode mode) {
+        if (mode != null) placeIntervalMs = mode.intervalMs;
+    }
+
+    public SpeedMode getSpeedMode() {
+        if (placeIntervalMs >= 150L) return SpeedMode.SLOW;
+        if (placeIntervalMs <= 20L) return SpeedMode.FAST;
+        return SpeedMode.NORMAL;
+    }
+
+    /**
+     * Undo the last placed block. Returns true if something was undone.
+     * Note: only restores the block state — does not refund inventory.
+     */
+    public boolean undoLast() {
+        if (undoStack.isEmpty()) return false;
+        UndoEntry entry = undoStack.pop();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.player == null || mc.world == null) return false;
+        try {
+            mc.world.setBlockState(entry.pos(), entry.previousBlock().getDefaultState());
+            placedBlocks = Math.max(0, placedBlocks - 1);
+            VoidClientMod.LOGGER.info("[BlueprintPlacer] Undo at " + entry.pos());
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Number of undo entries available. */
+    public int getUndoSize() {
+        return undoStack.size();
+    }
+
+    /** Clear the undo stack. */
+    public void clearUndo() {
+        undoStack.clear();
     }
 
     /** Whether a placement job is currently running. */
@@ -114,7 +175,7 @@ public class BlueprintPlacer {
     public void tick() {
         if (pending == null || origin == null) return;
         long now = System.currentTimeMillis();
-        if (now - lastPlaceAt < PLACE_INTERVAL_MS) return;
+        if (now - lastPlaceAt < placeIntervalMs) return;
         lastPlaceAt = now;
 
         if (cursor >= pending.size()) {
@@ -131,7 +192,7 @@ public class BlueprintPlacer {
         placeBlock(entry);
     }
 
-    private void placeBlock(SchematicLibrary.BlockEntry entry) {
+private void placeBlock(SchematicLibrary.BlockEntry entry) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc == null || mc.player == null || mc.world == null) return;
 
@@ -142,15 +203,16 @@ public class BlueprintPlacer {
             return;
         }
 
+        // Snapshot the previous block state for undo
+        Block previousBlock = mc.world.getBlockState(worldPos).getBlock();
+
         // Skip if already the right block (no-op placement)
-        if (mc.world.getBlockState(worldPos).getBlock() == target) {
+        if (previousBlock == target) {
             placedBlocks++;
             return;
         }
 
         // Check player inventory has at least one of the target block as an item
-        // (placement won't actually work without the item, but we still count the
-        // attempt so the UI progress bar moves forward)
         int count = countInInventory(mc, target);
         if (count <= 0) {
             skippedBlocks++;
@@ -158,10 +220,12 @@ public class BlueprintPlacer {
         }
 
         // Use the existing PlayerController.placeBlock for block placement.
-// It handles facing direction and the per-tick action delay internally.
         try {
             com.voidclient.core.PlayerController pc = com.voidclient.core.PlayerController.getInstance();
             if (pc != null && pc.placeBlock(worldPos, net.minecraft.util.math.Direction.UP)) {
+                // Push undo entry
+                if (undoStack.size() >= MAX_UNDO) undoStack.removeFirst();
+                undoStack.push(new UndoEntry(worldPos, previousBlock));
                 placedBlocks++;
                 return;
             }
