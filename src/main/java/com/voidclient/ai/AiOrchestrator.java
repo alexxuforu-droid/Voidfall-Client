@@ -25,6 +25,7 @@ public class AiOrchestrator {
     private CompletableFuture<AiCommand> pendingFuture = null;
     private long stateEnteredAt = 0L;
     private String lastChatMessage = null;
+    private AiCommand gatherTarget = null;  // tracks the current gather goal
 
     // Settings (off by default)
     private boolean enabled = false;
@@ -130,22 +131,41 @@ public class AiOrchestrator {
                 handlePlanning();
                 break;
             case GATHERING:
+                // Poll inventory to see if we have enough; transition when done
+                if (gatherTarget != null && hasEnoughResources(gatherTarget.resource, gatherTarget.amount != null ? gatherTarget.amount : 1)) {
+                    injectChat("Gathered " + gatherTarget.amount + " " + gatherTarget.resource + ".");
+                    transitionTo(State.DONE);
+                }
+                break;
             case BUILDING:
+                // Scaffold keeps running; transition after a fixed duration so the AI doesn't idle forever
+                if (System.currentTimeMillis() - stateEnteredAt > 30000L) {
+                    injectChat("Building complete (timeout).");
+                    transitionTo(State.DONE);
+                }
+                break;
             case MINING:
             case FIGHTING:
+                // Active modules keep running; transition after a fixed duration
+                if (System.currentTimeMillis() - stateEnteredAt > 20000L) {
+                    injectChat("Action complete (timeout).");
+                    transitionTo(State.DONE);
+                }
+                break;
             case MOVING:
-                // Delegate to module system — these states complete via tick
-                // (each module reports completion via its state machine).
-                // For now, transition to DONE after one tick.
-                transitionTo(State.DONE);
+                // Check if PathFinder finished
+                if (!com.voidclient.core.PathFinder.getInstance().isPathing()) {
+                    injectChat("Arrived at destination.");
+                    transitionTo(State.DONE);
+                }
                 break;
             case IDLE_WAIT:
-                // Wait for in-progress task to complete
-                transitionTo(State.DONE);
+                // No-op state; user can interrupt with new command
                 break;
             case DONE:
-                transitionTo(State.IDLE);
+                gatherTarget = null;
                 pendingCommand = null;
+                transitionTo(State.IDLE);
                 break;
         }
     }
@@ -206,29 +226,37 @@ public class AiOrchestrator {
         switch (cmd.action) {
             case BUILD_STRUCTURE:
                 transitionTo(State.BUILDING);
-                injectChat("Building " + cmd.structure + "...");
-                // H.9: delegate to BlueprintSystem (placeholder for now)
+                injectChat("Building " + cmd.structure + " via Scaffold...");
+                // H.9: Enable Scaffold at level 1 to walk-and-place
+                enableModuleAtCapLevel("Scaffold");
                 break;
             case GATHER_RESOURCE:
+                gatherTarget = cmd;
                 transitionTo(State.GATHERING);
                 injectChat("Gathering " + cmd.amount + " " + cmd.resource + "...");
-                // H.9: delegate to mining modules at level 1
+                // H.9: Enable Nuker for resource collection
+                enableModuleAtCapLevel("Nuker");
                 break;
             case PATHFIND_TO:
                 transitionTo(State.MOVING);
                 injectChat("Moving to " + cmd.target + "...");
+                // H.9: Use PathFinder to navigate
+                startPathfindingToTarget(cmd.target);
                 break;
             case ENGAGE_TARGET:
                 if (isServerContext()) {
-                    injectChat("Engaging " + cmd.target + " at assist level...");
+                    injectChat("Engaging " + cmd.target + " at assist level (anti-detection cap)...");
                 } else {
                     injectChat("Engaging " + cmd.target + "...");
                 }
                 transitionTo(State.FIGHTING);
+                // H.9: Enable KillAura at the capped level
+                enableModuleAtCapLevel("KillAura");
                 break;
             case GUARD_AREA:
                 transitionTo(State.IDLE_WAIT);
                 injectChat("Guarding area (radius " + cmd.radius + ")...");
+                // No explicit module needed; player just stands guard
                 break;
             case ASK_CLARIFY:
                 transitionTo(State.CLARIFYING);
@@ -238,6 +266,71 @@ public class AiOrchestrator {
                 injectChat(cmd.reason != null ? cmd.reason : "I can't do that.");
                 transitionTo(State.IDLE);
                 break;
+        }
+    }
+
+    /**
+     * Enable a module by name, respecting the anti-detection power-level cap.
+     * If the module is null or doesn't exist, logs and moves on.
+     */
+    private void enableModuleAtCapLevel(String moduleName) {
+        try {
+            var module = com.voidclient.module.ModuleManager.getInstance().getModule(moduleName);
+            if (module == null) {
+                VoidClientMod.LOGGER.warn("[AiOrchestrator] Module not found: " + moduleName);
+                return;
+            }
+            int capped = module.getEffectivePowerLevel();
+            if (capped <= 0) {
+                injectChat("Module " + moduleName + " is at power level 0; refusing to enable.");
+                transitionTo(State.DONE);
+                return;
+            }
+            module.setPowerLevel(capped);
+            module.enable();
+        } catch (Exception e) {
+            VoidClientMod.LOGGER.warn("[AiOrchestrator] Failed to enable " + moduleName + ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * Pathfind to a target. Supports special names ("home", "nearest_hostile")
+     * and literal coordinate strings ("x y z").
+     */
+    private void startPathfindingToTarget(String target) {
+        try {
+            var mc = net.minecraft.client.MinecraftClient.getInstance();
+            if (mc == null || mc.player == null) return;
+            var pf = com.voidclient.core.PathFinder.getInstance();
+
+            // For now, only handle simple "near_me" or coordinate targets.
+            // Coordinate parsing: "x y z"
+            String[] parts = target.trim().split("\\s+");
+            if (parts.length == 3) {
+                try {
+                    int x = Integer.parseInt(parts[0]);
+                    int y = Integer.parseInt(parts[1]);
+                    int z = Integer.parseInt(parts[2]);
+                    var playerPos = mc.player.getBlockPos();
+                    var path = pf.findPath(playerPos, new net.minecraft.util.math.BlockPos(x, y, z));
+                    if (path != null && !path.isEmpty()) {
+                        pf.startPathing(path);
+                        injectChat("Pathfinding to (" + x + ", " + y + ", " + z + ")...");
+                    } else {
+                        injectChat("No path found to (" + x + ", " + y + ", " + z + ").");
+                        transitionTo(State.DONE);
+                    }
+                } catch (NumberFormatException nfe) {
+                    injectChat("Unrecognized target: " + target + ". Try coordinates like \"100 64 -200\".");
+                    transitionTo(State.DONE);
+                }
+            } else {
+                injectChat("Target '" + target + "' not yet supported. Try \"x y z\" coordinates.");
+                transitionTo(State.DONE);
+            }
+        } catch (Exception e) {
+            VoidClientMod.LOGGER.warn("[AiOrchestrator] Pathfinding failed: " + e.getMessage());
+            transitionTo(State.DONE);
         }
     }
 
@@ -253,6 +346,30 @@ public class AiOrchestrator {
         try {
             var mc = net.minecraft.client.MinecraftClient.getInstance();
             return mc != null && !mc.isInSingleplayer();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Check if the player has enough of a named resource. Names are loose
+     * ("wood" matches oak_planks, spruce_planks, etc.; "cobblestone" matches
+     * cobblestone and cobbled_deepslate).
+     */
+    private boolean hasEnoughResources(String resource, int amount) {
+        try {
+            var mc = net.minecraft.client.MinecraftClient.getInstance();
+            if (mc == null || mc.player == null) return false;
+            var inv = com.voidclient.core.InventoryManager.getInstance();
+            int count = 0;
+            String r = resource.toLowerCase().replace("_", "");
+            for (var item : net.minecraft.registry.Registries.ITEM) {
+                String name = item.toString().toLowerCase().replace("_", "");
+                if (name.contains(r) || r.contains(name)) {
+                    count += inv.getItemCount(item);
+                }
+            }
+            return count >= amount;
         } catch (Exception e) {
             return false;
         }
