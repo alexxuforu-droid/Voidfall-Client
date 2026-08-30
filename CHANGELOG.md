@@ -1,5 +1,51 @@
 # Changelog
 
+## [4.1.0] — AI Expansion
+
+### Added
+
+**17-action vocabulary** (was 7). The LLM can now chain multi-step plans, mine trees, craft items, sleep, fish, breed animals, equip armor, follow players, and more.
+
+| Category | Actions |
+|---|---|
+| Movement | `PATHFIND_TO`, `FOLLOW_PLAYER` |
+| Building | `BUILD_STRUCTURE`, `PLACE_BLOCK` |
+| Resource gathering | `GATHER_RESOURCE`, `MINE_BLOCK`, `MINE_TREE` (uses VeinMiner), `COLLECT_DROPS` |
+| Crafting & survival | `CRAFT` (uses CrafterService), `EAT`, `SLEEP`, `EQUIP_ARMOR` |
+| Combat | `ENGAGE_TARGET`, `GUARD_AREA` |
+| World | `FISH`, `BREED_ANIMALS` |
+| Meta | `PLAN` (sub-task chain), `ASK_CLARIFY`, `NO_OP` |
+
+**`PLAN` action** — The LLM returns a `steps` array of sub-actions. The orchestrator runs them sequentially, with progress updates: `[1/5] mine_tree`, `[2/5] craft oak_planks 64`, `[3/5] build_structure small_house`, etc. When one step transitions to DONE, the next is popped from the queue. The whole plan is cancelled cleanly on `/voidfall ai cancel` or any new command.
+
+**New service classes** (all in `com.voidclient.ai`):
+- `CrafterService` — hardcoded vanilla recipe table for ~50 items (oak_planks, stick, crafting_table, furnace, chest, bookshelf, ladder, fence, door, torch, lantern, campfire, glass, shears, bucket, etc.). Consumes ingredients from inventory, gives crafted results.
+- `FollowService` — periodically re-paths toward a named player, stops after 10 minutes or on cancel.
+- `FishService` — casts fishing rod if water is within 3 blocks, recalls the bobber after 30s.
+- `SleepService` — finds the nearest bed in a 16-block radius, attempts to sleep.
+- `ArmorService` — scans inventory for armor pieces, equips the best per slot (leather < chainmail < iron < diamond < netherite).
+- `AnimalService` — finds breedable pairs of cows/sheep/pigs/chickens within 8 blocks, drops breeding food to trigger breed.
+
+**Launcher AI page** now has a curated model list with one-click install:
+- `GET /api/ai/models/recommended` returns 5 recommended Ollama models with `installed` / `active` flags
+- `POST /api/ai/install` starts a background pull, streams progress via SSE, persists selection on success
+- The 5 models (smallest → largest): `qwen2.5:1.5b` (default, 1 GB), `qwen2.5:7b` (balanced, 5 GB), `llama3.1:8b` (broad, 5 GB), `qwen2.5-coder:7b` (best JSON, 5 GB), `mistral-nemo` (highest quality, 7 GB)
+
+**5 more schematics** for AI to use in PLAN chains: `starter_shelter`, `mining_outpost`, `farm_compound`, `village_house`, `bridge_long`. Now 25 schematics with full block data (35 total in catalog).
+
+### Fixed
+
+- `SchematicLibrary` catalog had 5 entries in `WITH_BLOCKS` but missing from `CATALOG` (newly added Tier 5 structures). `hasBlockData()` returned false for them despite block data being loaded. Now all 25 entries are in both lists.
+- `AiOrchestrator.cancel()` properly stops FollowService, FishService, and clears the PLAN queue.
+- Settings tab keybinds updated to show all 10 hotkeys.
+
+### Tests
+
+Added 7 new tests in `AiCommandTest`: PLAN with sub-actions, plan validation, MINE_TREE params, CRAFT params, boolean action validity.
+Updated `SchematicLibraryTest` to require ≥25 schematics with block data and verify all shipped schematics are in-bounds.
+
+---
+
 ## [4.0.3] — Schematic Bundle
 
 ### Added
