@@ -533,6 +533,42 @@ results.add("§a[PASS] PatternLearner accessible");
                     .then(ClientCommandManager.literal("status")
                         .executes(ctx -> { showStatus(); return 1; })
                     )
+                    .then(ClientCommandManager.literal("ai")
+                        .then(ClientCommandManager.literal("on")
+                            .executes(ctx -> {
+                                com.voidclient.ai.AiOrchestrator.getInstance().setEnabled(true);
+                                sendMessage("AI orchestrator enabled");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("off")
+                            .executes(ctx -> {
+                                com.voidclient.ai.AiOrchestrator.getInstance().setEnabled(false);
+                                sendMessage("AI orchestrator disabled");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("ask")
+                            .then(ClientCommandManager.argument("message", StringArgumentType.greedyString())
+                                .executes(ctx -> {
+                                    String msg = StringArgumentType.getString(ctx, "message");
+                                    com.voidclient.ai.AiOrchestrator.getInstance().onChatMessage(msg);
+                                    sendMessage("Sent to AI: " + msg);
+                                    return 1;
+                                })
+                            )
+                        )
+                        .then(ClientCommandManager.literal("status")
+                            .executes(ctx -> {
+                                var orch = com.voidclient.ai.AiOrchestrator.getInstance();
+                                sendMessage("AI " + (orch.isEnabled() ? "enabled" : "disabled")
+                                    + " | state: " + orch.getCurrentState()
+                                    + " | model: " + orch.getModel());
+                                sendMessage("Schematics loaded: " + com.voidclient.ai.SchematicLibrary.getInstance().getCount());
+                                return 1;
+                            })
+                        )
+                    )
                     .then(ClientCommandManager.literal("wand")
                         .executes(ctx -> {
                             MinecraftClient client = MinecraftClient.getInstance();

@@ -220,6 +220,9 @@ public class VoidClientMod implements ClientModInitializer {
             PipelineSystem.getInstance();
             ErrorRecovery.getInstance();
             ModuleStateMachine.getInstance();
+
+            // Phase 4D: AI Orchestrator (player-facing chat assistant)
+            com.voidclient.ai.AiOrchestrator.getInstance().tick();
             
             // Phase 4C: Swarm Coordination
             SwarmCoordinator.getInstance().tick();

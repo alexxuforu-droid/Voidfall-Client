@@ -1,0 +1,304 @@
+package com.voidclient.ai;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.voidclient.VoidClientMod;
+import com.voidclient.config.VoidConfig;
+
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * State machine for the AI orchestrator. The state machine polls its current
+ * state's tick handler every game tick. Each tick handler returns the next
+ * state, or `this` to stay.
+ */
+public class AiOrchestrator {
+
+    private static AiOrchestrator instance;
+
+    public enum State {
+        IDLE, CLARIFYING, PLANNING, GATHERING, BUILDING, MINING, FIGHTING, MOVING, IDLE_WAIT, DONE
+    }
+
+    private State currentState = State.IDLE;
+    private AiCommand pendingCommand = null;
+    private CompletableFuture<AiCommand> pendingFuture = null;
+    private long stateEnteredAt = 0L;
+    private String lastChatMessage = null;
+
+    // Settings (off by default)
+    private boolean enabled = false;
+    private String endpoint = "http://localhost:11434";
+    private String model = "qwen2.5:1.5b";
+
+    // Throttling: 1 action per 5 game ticks on servers (H.10)
+    private int tickCounter = 0;
+    private static final int SERVER_THROTTLE_TICKS = 5;
+
+    // Timeout for Ollama responses
+    private static final long PLANNING_TIMEOUT_MS = 30_000L;
+
+    private AiOrchestrator() {
+        // Load settings from config
+        try {
+            VoidConfig config = VoidConfig.getInstance();
+            if (config != null) {
+                this.enabled = config.llmEnabled;
+                this.endpoint = config.llmEndpoint != null ? config.llmEndpoint : "http://localhost:11434";
+                this.model = config.llmModel != null ? config.llmModel : "qwen2.5:1.5b";
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public static AiOrchestrator getInstance() {
+        if (instance == null) instance = new AiOrchestrator();
+        return instance;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+        VoidConfig config = VoidConfig.getInstance();
+        if (config != null) {
+            config.llmEnabled = enabled;
+            config.save();
+        }
+        VoidClientMod.LOGGER.info("[AiOrchestrator] " + (enabled ? "enabled" : "disabled"));
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEndpoint(String endpoint) {
+        this.endpoint = endpoint;
+        VoidConfig config = VoidConfig.getInstance();
+        if (config != null) {
+            config.llmEndpoint = endpoint;
+            config.save();
+        }
+    }
+
+    public String getEndpoint() {
+        return endpoint;
+    }
+
+    public void setModel(String model) {
+        this.model = model;
+        VoidConfig config = VoidConfig.getInstance();
+        if (config != null) {
+            config.llmModel = model;
+            config.save();
+        }
+    }
+
+    public String getModel() {
+        return model;
+    }
+
+    public State getCurrentState() {
+        return currentState;
+    }
+
+    /**
+     * Called by the chat hook when the player sends a chat message.
+     */
+    public void onChatMessage(String message) {
+        if (!enabled) return;
+        if (message == null || message.isBlank()) return;
+        if (message.startsWith("/")) return;  // ignore commands
+        lastChatMessage = message;
+        transitionTo(State.PLANNING);
+    }
+
+    /**
+     * Per-tick state machine driver. Called from ClientTickEvents.
+     */
+    public void tick() {
+        if (!enabled) return;
+        tickCounter++;
+        boolean throttled = isServerContext() && tickCounter % SERVER_THROTTLE_TICKS != 0;
+        if (throttled) return;
+
+        switch (currentState) {
+            case IDLE:
+                // Nothing to do, waiting for chat
+                break;
+            case CLARIFYING:
+                // Waiting for user's next message
+                break;
+            case PLANNING:
+                handlePlanning();
+                break;
+            case GATHERING:
+            case BUILDING:
+            case MINING:
+            case FIGHTING:
+            case MOVING:
+                // Delegate to module system — these states complete via tick
+                // (each module reports completion via its state machine).
+                // For now, transition to DONE after one tick.
+                transitionTo(State.DONE);
+                break;
+            case IDLE_WAIT:
+                // Wait for in-progress task to complete
+                transitionTo(State.DONE);
+                break;
+            case DONE:
+                transitionTo(State.IDLE);
+                pendingCommand = null;
+                break;
+        }
+    }
+
+    private void handlePlanning() {
+        if (pendingCommand != null) return;  // already have a command
+        if (pendingFuture != null && !pendingFuture.isDone()) {
+            // Check timeout
+            if (System.currentTimeMillis() - stateEnteredAt > PLANNING_TIMEOUT_MS) {
+                VoidClientMod.LOGGER.warn("[AiOrchestrator] Ollama timed out");
+                injectChat("I couldn't reach the AI. Check that Ollama is running at " + endpoint + ".");
+                pendingFuture = null;
+                transitionTo(State.IDLE);
+            }
+            return;
+        }
+
+        if (lastChatMessage == null) {
+            transitionTo(State.IDLE);
+            return;
+        }
+
+        String systemPrompt = buildSystemPrompt();
+        String userPrompt = lastChatMessage;
+        lastChatMessage = null;
+
+        // Call Ollama via LLMBridge (already implemented)
+        pendingFuture = CompletableFuture.supplyAsync(() -> {
+            try {
+                String fullPrompt = systemPrompt + "\n\nUser: " + userPrompt + "\nAssistant: ";
+                return LLMBridge.getInstance().query(fullPrompt).get();
+            } catch (Exception e) {
+                VoidClientMod.LOGGER.warn("[AiOrchestrator] LLM query failed: " + e.getMessage());
+                return null;
+            }
+        }).thenApply(response -> {
+            if (response == null) return null;
+            return AiCommand.fromJson(response);
+        });
+
+        pendingFuture.whenComplete((cmd, err) -> {
+            if (err != null || cmd == null) {
+                injectChat("I couldn't reach the AI. Check that Ollama is running at " + endpoint + ".");
+                transitionTo(State.IDLE);
+                return;
+            }
+            if (!cmd.isValid()) {
+                injectChat("I didn't understand that. Try rephrasing or ask for help.");
+                transitionTo(State.IDLE);
+                return;
+            }
+            pendingCommand = cmd;
+            executeCommand(cmd);
+        });
+    }
+
+    private void executeCommand(AiCommand cmd) {
+        switch (cmd.action) {
+            case BUILD_STRUCTURE:
+                transitionTo(State.BUILDING);
+                injectChat("Building " + cmd.structure + "...");
+                // H.9: delegate to BlueprintSystem (placeholder for now)
+                break;
+            case GATHER_RESOURCE:
+                transitionTo(State.GATHERING);
+                injectChat("Gathering " + cmd.amount + " " + cmd.resource + "...");
+                // H.9: delegate to mining modules at level 1
+                break;
+            case PATHFIND_TO:
+                transitionTo(State.MOVING);
+                injectChat("Moving to " + cmd.target + "...");
+                break;
+            case ENGAGE_TARGET:
+                if (isServerContext()) {
+                    injectChat("Engaging " + cmd.target + " at assist level...");
+                } else {
+                    injectChat("Engaging " + cmd.target + "...");
+                }
+                transitionTo(State.FIGHTING);
+                break;
+            case GUARD_AREA:
+                transitionTo(State.IDLE_WAIT);
+                injectChat("Guarding area (radius " + cmd.radius + ")...");
+                break;
+            case ASK_CLARIFY:
+                transitionTo(State.CLARIFYING);
+                injectChat(cmd.question);
+                break;
+            case NO_OP:
+                injectChat(cmd.reason != null ? cmd.reason : "I can't do that.");
+                transitionTo(State.IDLE);
+                break;
+        }
+    }
+
+    private void transitionTo(State next) {
+        if (currentState != next) {
+            VoidClientMod.LOGGER.info("[AiOrchestrator] " + currentState + " -> " + next);
+            currentState = next;
+            stateEnteredAt = System.currentTimeMillis();
+        }
+    }
+
+    private boolean isServerContext() {
+        try {
+            var mc = net.minecraft.client.MinecraftClient.getInstance();
+            return mc != null && !mc.isInSingleplayer();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Inject a chat message as if from the player named "Voidfall".
+     * This uses the vanilla chat system to display the message.
+     */
+    private void injectChat(String message) {
+        try {
+            var mc = net.minecraft.client.MinecraftClient.getInstance();
+            if (mc == null || mc.player == null) return;
+            mc.player.sendMessage(
+                net.minecraft.text.Text.of("\u00a7b[Voidfall] \u00a7f" + message),
+                false  // not a system message
+            );
+        } catch (Exception e) {
+            VoidClientMod.LOGGER.debug("[AiOrchestrator] injectChat failed: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Build the system prompt for the LLM. Includes action vocabulary,
+     * available schematics, and player state.
+     */
+    private String buildSystemPrompt() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("You are Voidfall, a Minecraft mod assistant. ");
+        sb.append("The user will give you natural-language commands. ");
+        sb.append("Respond with a JSON object matching one of these actions:\n\n");
+        sb.append("- {\"action\":\"BUILD_STRUCTURE\",\"structure\":\"<name>\",\"position\":\"here|near_me\"}\n");
+        sb.append("- {\"action\":\"GATHER_RESOURCE\",\"resource\":\"<name>\",\"amount\":<n>}\n");
+        sb.append("- {\"action\":\"PATHFIND_TO\",\"target\":\"<location>\"}\n");
+        sb.append("- {\"action\":\"ENGAGE_TARGET\",\"target\":\"<name_or_type>\"}\n");
+        sb.append("- {\"action\":\"GUARD_AREA\",\"radius\":<n>}\n");
+        sb.append("- {\"action\":\"ASK_CLARIFY\",\"question\":\"<text>\"}\n");
+        sb.append("- {\"action\":\"NO_OP\",\"reason\":\"<text>\"}\n\n");
+        sb.append("Available structures: small_house, medium_house, large_house, castle, wall, tower, ");
+        sb.append("farm_wheat, farm_carrot, mob_farm, enchanting_room, vault, library, garden, ");
+        sb.append("fountain, bridge, nether_portal_frame\n\n");
+        sb.append("Available resources: wood, cobblestone, stone, dirt, sand, gravel, iron_ore, ");
+        sb.append("coal_ore, diamond_ore, wheat, carrot, potato, sugar_cane\n\n");
+        sb.append("Rules: Return ONLY the JSON object. No prose, no markdown, no explanation. ");
+        sb.append("If you don't understand, return ASK_CLARIFY. ");
+        sb.append("If the request is impossible or unsafe, return NO_OP.");
+        return sb.toString();
+    }
+}
