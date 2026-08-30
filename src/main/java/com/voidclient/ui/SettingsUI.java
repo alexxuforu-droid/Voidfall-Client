@@ -124,7 +124,18 @@ public class SettingsUI extends VoidScreen {
             case 1 -> {
                 context.drawTextWithShadow(this.textRenderer, Text.of("§lKeybinds"), cx, y, VoidRender.COLOR_TEXT);
                 y += 20;
-                String[][] keybinds = {{"Open Client", "ESC menu"}, {"Quick Start/Stop", "J"}, {"Emergency Stop", "K"}, {"Pause/Resume", "P"}, {"Toggle HUD", "H"}};
+                String[][] keybinds = {
+                    {"Open Client", "ESC menu"},
+                    {"Toggle HUD", "H"},
+                    {"Quick Start/Stop", "J"},
+                    {"Emergency Stop", "K"},
+                    {"Pause/Resume", "P"},
+                    {"Palette", "O"},
+                    {"Toggle Browser", "B"},
+                    {"Close Browser", "X"},
+                    {"Cycle Browser Quality", "G"},
+                    {"AI Chat", ";"}
+                };
                 for (String[] kb : keybinds) {
                     context.drawTextWithShadow(this.textRenderer, Text.of("§f" + kb[0]), cx, y + 5, VoidRender.COLOR_TEXT);
                     VoidRender.softPanel(context, cx + 250, y, 40, 20, 6, VoidRender.COLOR_HOVER, VoidRender.COLOR_ACCENT);
@@ -504,8 +515,8 @@ public class SettingsUI extends VoidScreen {
                 y = new int[]{125, 175, 225, 255, 315, 345};
             }
             case 1 -> {
-                labels = new String[]{"Open Client", "Quick Start/Stop", "Emergency Stop", "Pause/Resume", "Toggle HUD"};
-                y = new int[]{125, 155, 185, 215, 245};
+                labels = new String[]{"Open Client", "Toggle HUD", "Quick Start/Stop", "Emergency Stop", "Pause/Resume", "Palette", "Toggle Browser", "Close Browser", "Cycle Browser Quality", "AI Chat"};
+                y = new int[]{125, 145, 165, 185, 205, 225, 245, 265, 285, 305};
             }
             case 2 -> {
                 labels = new String[]{"Safety System", "Lava Detection", "Fall Prevention", "Mob Avoidance", "Auto Eat", "Auto Totem"};
