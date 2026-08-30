@@ -227,7 +227,16 @@ public class BrowserOverlay {
     /** Per-tick maintenance: pump CEF message loop, check liveness. */
     public void tick() {
         if (!isAlive()) return;
-        MCEF.getApp().getHandle().doMessageLoopWork(20);
+        try {
+            var app = MCEF.getApp();
+            if (app == null || app.getHandle() == null) {
+                close();
+                return;
+            }
+            app.getHandle().doMessageLoopWork(20);
+        } catch (Exception e) {
+            VoidClientMod.LOGGER.debug("[BrowserOverlay] tick MCEF error: " + e.getMessage());
+        }
         if (!isAlive()) {
             close();  // clean up if process died
         }
@@ -240,9 +249,11 @@ public class BrowserOverlay {
         // Update browser texture
         if (!browser.isTextureReady()) return;
 
-        TextRenderer tr = MinecraftClient.getInstance().textRenderer;
-        int sw = MinecraftClient.getInstance().getWindow().getScaledWidth();
-        int sh = MinecraftClient.getInstance().getWindow().getScaledHeight();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.textRenderer == null || mc.getWindow() == null) return;
+        TextRenderer tr = mc.textRenderer;
+        int sw = mc.getWindow().getScaledWidth();
+        int sh = mc.getWindow().getScaledHeight();
 
         // Clamp panel to screen
         panelX = Math.max(0, Math.min(panelX, sw - RESIZE_GRIP_SIZE));
