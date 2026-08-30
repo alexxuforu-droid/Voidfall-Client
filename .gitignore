@@ -86,3 +86,7 @@ tools/*.pyc
 tools/*.log
 scripts/__pycache__/
 scripts/*.pyc
+
+# Agent runtime — not part of the mod
+.agents/
+skills-lock.json
