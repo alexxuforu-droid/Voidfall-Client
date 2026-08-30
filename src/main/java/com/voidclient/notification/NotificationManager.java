@@ -103,6 +103,18 @@ public class NotificationManager {
             context.fill(x + 10, ny + notifHeight - 5, x + 10 + progressWidth, ny + notifHeight - 4,
                 VoidRender.withAlpha(n.type.color, (int) (110 * alpha)));
 
+            // Batch 3: COPY button on every toast (so error messages can be shared)
+            int copyW = 14;
+            int copyX = x + notifWidth - 16 - copyW - 4;
+            int copyY = ny + 4;
+            boolean copyHover = lastMouseX >= copyX && lastMouseX <= copyX + copyW
+                && lastMouseY >= copyY && lastMouseY <= copyY + 12;
+            int copyA = (int) (a * (copyHover ? 1.0f : 0.55f));
+            context.drawTextWithShadow(mc.textRenderer, Text.of("§7⧉"),
+                copyX + 3, copyY + 1,
+                VoidRender.withAlpha(copyHover ? VoidRender.TEXT : VoidRender.TEXT_3, copyA));
+            n.copyBounds = new int[]{copyX, copyY, copyW, 12};
+
             // Batch 6: X dismiss button (top-right of toast)
             int dismissX = x + notifWidth - 16;
             int dismissY = ny + 4;
@@ -136,6 +148,18 @@ public class NotificationManager {
             }
         }
         return -1;
+    }
+
+    /** Click-test for COPY buttons. Returns the copied message, or null. */
+    public String onCopyClick(double mx, double my) {
+        for (Notification n : notifications) {
+            if (n.copyBounds == null) continue;
+            int[] b = n.copyBounds;
+            if (mx >= b[0] && mx <= b[0] + b[2] && my >= b[1] && my <= b[1] + b[3]) {
+                return n.message;
+            }
+        }
+        return null;
     }
 
     public void addNotification(String message, NotificationType type) {
@@ -200,6 +224,7 @@ public class NotificationManager {
         final long bornAt = System.currentTimeMillis();
         int ticksRemaining;
         int[] dismissBounds = null;
+        int[] copyBounds = null;
 
         Notification(int id, String message, NotificationType type, int duration) {
             this.id = id;

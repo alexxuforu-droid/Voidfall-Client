@@ -312,8 +312,106 @@ function renderAI() {
   if (!models.includes(cur)) sel.insertAdjacentHTML("afterbegin", `<option selected value="${esc(cur)}">${esc(cur)}</option>`);
   $("ai-enabled").checked = !!st.llm.enabled;
   $("ai-no-gpu").checked = !!st.llm.noGpu;
+  // Batch 4: Ollama update-available pill
+  const updatePill = $("ai-update-pill");
+  const updateBtn = $("ai-update-btn");
+  if (updatePill && updateBtn) {
+    if (st.ollamaUpdateAvailable) {
+      updatePill.textContent = "UPDATE AVAILABLE · " + (st.ollamaLatestVersion || "newer");
+      updatePill.className = "pill warn";
+      updatePill.classList.remove("hidden");
+      updateBtn.classList.remove("hidden");
+    } else {
+      updatePill.classList.add("hidden");
+      updateBtn.classList.add("hidden");
+    }
+  }
+  // Populate GPU section from llm config (canonical home).
+  if ($("ai-gpu-mode")) {
+    const mode = (st.llm.gpuMode || (st.llm.noGpu ? "cpu" : "auto"));
+    $("ai-gpu-mode").value = mode;
+    const layers = (st.llm.gpuLayers != null ? st.llm.gpuLayers : -1);
+    $("ai-gpu-layers").value = layers;
+    $("ai-gpu-layers-label").textContent = layers < 0 ? "all" : String(layers);
+  }
+  // Detect GPU (best-effort; non-blocking)
+  detectAndRenderGPU();
+}
+
+async function detectAndRenderGPU() {
+  const el = $("ai-gpu-detected");
+  if (!el) return;
+  el.textContent = "Detecting GPU…";
+  try {
+    const r = await fetch("/api/ai/gpu/detect");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    if (!d.vendor || d.vendor === "unknown") {
+      el.textContent = "No discrete GPU detected. Ollama will use CPU.";
+      el.classList.add("dim");
+    } else {
+      el.textContent = `Detected: ${d.vendor.toUpperCase()} — ${d.model || "(unknown model)"}`;
+      el.classList.remove("dim");
+    }
+  } catch (e) {
+    el.textContent = "GPU detection unavailable: " + e.message;
+    el.classList.add("dim");
+  }
+}
+
+if ($("ai-gpu-layers")) {
+  $("ai-gpu-layers").addEventListener("input", () => {
+    const v = parseInt($("ai-gpu-layers").value, 10);
+    $("ai-gpu-layers-label").textContent = v < 0 ? "all" : String(v);
+  });
+}
+if ($("ai-gpu-detect-refresh")) {
+  $("ai-gpu-detect-refresh").addEventListener("click", detectAndRenderGPU);
+}
+if ($("ai-gpu-apply")) {
+  $("ai-gpu-apply").addEventListener("click", async () => {
+    const status = $("ai-gpu-status");
+    const mode = $("ai-gpu-mode").value;
+    const layers = parseInt($("ai-gpu-layers").value, 10);
+    status.textContent = "applying…";
+    try {
+      const r = await post("/api/ai/gpu", { mode, layers });
+      status.textContent = "applied (Ollama restarted)";
+      toast("GPU backend set to " + mode);
+    } catch (e) {
+      status.textContent = "failed: " + e.message;
+      toast("GPU apply failed: " + e.message, true);
+    }
+  });
+}
+
+if ($("ai-update-btn")) {
+  $("ai-update-btn").addEventListener("click", async () => {
+    const btn = $("ai-update-btn");
+    btn.disabled = true;
+    btn.textContent = "UPDATING…";
+    try {
+      await post("/api/ai/update-ollama", {});
+      toast("update started — progress in live output");
+      // Poll status to update pill
+      setTimeout(async () => {
+        try {
+          aiStatusCache = await (await fetch("/api/ai/status")).json();
+          renderAI();
+        } catch (e) {}
+      }, 8000);
+    } catch (e) {
+      toast("update failed: " + e.message, true);
+      btn.disabled = false;
+      btn.textContent = "UPDATE OLLAMA";
+    }
+  });
 }
 $("ai-save").addEventListener("click", async () => {
+  // Keep the GPU dropdown in sync with the legacy "no GPU" checkbox.
+  if ($("ai-gpu-mode") && $("ai-no-gpu")) {
+    $("ai-gpu-mode").value = $("ai-no-gpu").checked ? "cpu" : "auto";
+  }
   await post("/api/ai/config", { enabled: $("ai-enabled").checked, model: $("ai-model").value, noGpu: $("ai-no-gpu").checked });
   toast("llm.json written — mod reads it on next launch");
 });
@@ -448,6 +546,43 @@ document.querySelectorAll("#log-filters .filter").forEach(btn => {
 });
 $("log-clear").addEventListener("click", () => { logs.length = 0; renderLogFull(true); });
 
+// Batch 3: COPY = copy currently-visible filtered lines to clipboard
+$("log-copy").addEventListener("click", async () => {
+  const visible = logFilter === "ALL" ? logs : logs.filter(l => l.level === logFilter);
+  const text = visible.map(l => l.level + " " + l.msg).join("\n");
+  await copyText(text);
+  toast(`copied ${visible.length} log lines`);
+});
+
+// Batch 3: COPY ERRORS = fetch the last 20 ERROR lines from the server (covers
+// errors that scrolled off the client's local ring buffer).
+$("log-copy-errors").addEventListener("click", async () => {
+  try {
+    const r = await fetch("/api/logs/recent?level=ERROR&limit=20");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    const text = (Array.isArray(data) ? data : []).join("\n");
+    await copyText(text);
+    toast(`copied ${data.length || 0} recent error lines`);
+  } catch (e) {
+    toast("copy errors failed: " + e.message, true);
+  }
+});
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    // Fallback: textarea + execCommand
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+  }
+}
+
 function renderLogMini() {
   const tail = logs.slice(-14);
   $("log-mini").innerHTML = tail.map(fmtLine).join("\n");
@@ -456,7 +591,25 @@ function renderLogMini() {
 function renderLogFull(force) {
   const el = $("log-full");
   const visible = logFilter === "ALL" ? logs : logs.filter(l => l.level === logFilter);
-  el.innerHTML = visible.map(fmtLine).join("\n");
+  // Batch 3: each ERROR/WARN line gets a per-line COPY button
+  el.innerHTML = visible.map((l, idx) => {
+    const base = fmtLine(l);
+    const copyBtn = (l.level === "ERROR" || l.level === "WARN" || l.level === "FAIL")
+      ? `<button class="log-line-copy" data-idx="${idx}">COPY</button>`
+      : "";
+    return `<div class="log-line l-${l.level}" data-idx="${idx}">${base}${copyBtn}</div>`;
+  }).join("");
+  // Wire per-line copy buttons
+  el.querySelectorAll(".log-line-copy").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const idx = parseInt(btn.dataset.idx, 10);
+      const l = visible[idx];
+      if (!l) return;
+      await copyText(l.level + " " + l.msg);
+      toast("copied 1 line");
+    });
+  });
   if ($("autoscroll").checked || force) el.scrollTop = el.scrollHeight;
 }
 function fmtLine(l) { return `<span class="l-${l.level}">${esc(l.msg)}</span>`; }

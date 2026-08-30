@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -39,6 +40,33 @@ func registerRoutes(a *App, mux *http.ServeMux) {
 		logs := append([]string(nil), a.logs...)
 		a.mu.Unlock()
 		writeJSON(w, 200, logs)
+	})
+	// Batch 3: filtered recent logs (level + limit query params).
+	mux.HandleFunc("GET /api/logs/recent", func(w http.ResponseWriter, r *http.Request) {
+		level := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("level")))
+		limitStr := strings.TrimSpace(r.URL.Query().Get("limit"))
+		limit := 20
+		if limitStr != "" {
+			if n, err := strconv.Atoi(limitStr); err == nil && n > 0 && n <= 500 {
+				limit = n
+			}
+		}
+		a.mu.Lock()
+		all := append([]string(nil), a.logs...)
+		a.mu.Unlock()
+		// Each log line is "LEVEL|msg" — we appended that way in slog().
+		out := make([]string, 0, limit)
+		// Walk newest -> oldest to honor "recent" semantics.
+		for i := len(all) - 1; i >= 0 && out != nil; i-- {
+			line := all[i]
+			if level == "" || level == "ALL" || strings.HasPrefix(line, level+"|") {
+				out = append(out, line)
+				if len(out) >= limit {
+					break
+				}
+			}
+		}
+		writeJSON(w, 200, out)
 	})
 
 	// settings
@@ -311,6 +339,15 @@ func registerRoutes(a *App, mux *http.ServeMux) {
 			return
 		}
 		a.slog("INFO", "AI GPU mode set to "+mode+" layers="+itoa(req.Layers))
+		// Restart Ollama so the new env vars take effect. Best-effort — if
+		// it fails, the user sees a toast but the config still persisted.
+		go func() {
+			if _, err := ollamaModels(); err == nil {
+				if err := restartOllama(a); err != nil {
+					a.slog("WARN", "Ollama restart after GPU change failed: "+err.Error())
+				}
+			}
+		}()
 		writeJSON(w, 200, map[string]bool{"ok": true})
 	})
 

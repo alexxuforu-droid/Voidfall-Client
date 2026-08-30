@@ -2,6 +2,7 @@ package com.voidclient.mixin;
 
 import com.voidclient.ui.BrowserOverlay;
 import com.voidclient.notification.NotificationManager;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.Mouse;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -51,6 +52,14 @@ public class MouseMixin {
         // Notification dismiss on left click (browser didn't consume it).
         if (self.wasLeftButtonClicked()) {
             notif.onMouseClick(sx, sy);
+            // Copy toast: also try clipboard. If copy button was clicked,
+            // put the message on the system clipboard via GLFW helper if available.
+            String copy = notif.onCopyClick(sx, sy);
+            if (copy != null) {
+                try {
+                    MinecraftClient.getInstance().keyboard.setClipboard(copy);
+                } catch (Throwable ignored) {}
+            }
         }
     }
 }

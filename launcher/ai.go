@@ -11,11 +11,22 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 // ============================== llm.json (mod contract) ==============================
+
+// runningOllama tracks the Ollama process spawned by ensureOllama so we can
+// restart it when the user changes GPU mode via /api/ai/gpu (env vars only
+// take effect on a fresh "ollama serve" invocation).
+var (
+	runningOllamaMu   sync.Mutex
+	runningOllamaCmd  *exec.Cmd
+	runningOllamaPath string
+)
 
 type LLMConfig struct {
 	Enabled   bool   `json:"enabled"`
@@ -65,11 +76,14 @@ func writeLLMGPUConfig(mode string, layers int) error {
 // ============================== ollama ==============================
 
 type aiStatusOut struct {
-	OllamaRunning bool      `json:"ollamaRunning"`
-	Endpoint      string    `json:"endpoint"`
-	Models        []string  `json:"models"`
-	LLM           LLMConfig `json:"llm"`
-	CliPath       string    `json:"cliPath,omitempty"`
+	OllamaRunning        bool      `json:"ollamaRunning"`
+	OllamaVersion        string    `json:"ollamaVersion,omitempty"`
+	OllamaLatestVersion  string    `json:"ollamaLatestVersion,omitempty"`
+	OllamaUpdateAvail    bool      `json:"ollamaUpdateAvailable"`
+	Endpoint             string    `json:"endpoint"`
+	Models               []string  `json:"models"`
+	LLM                  LLMConfig `json:"llm"`
+	CliPath              string    `json:"cliPath,omitempty"`
 }
 
 func aiStatus() aiStatusOut {
@@ -80,7 +94,118 @@ func aiStatus() aiStatusOut {
 		out.Models = models
 	}
 	out.CliPath = findOllamaCLI()
+	out.OllamaVersion = ollamaLocalVersion()
+	out.OllamaLatestVersion = ollamaLatestVersion()
+	out.OllamaUpdateAvail = out.OllamaVersion != "" && out.OllamaLatestVersion != "" && versionLess(out.OllamaVersion, out.OllamaLatestVersion)
 	return out
+}
+
+// ollamaLocalVersion runs `ollama --version` and extracts the leading semver-ish
+// token. Returns "" if not installed or output unparseable.
+func ollamaLocalVersion() string {
+	cli := findOllamaCLI()
+	if cli == "" {
+		return ""
+	}
+	out, err := exec.Command(cli, "--version").Output()
+	if err != nil {
+		return ""
+	}
+	return parseOllamaVersion(strings.TrimSpace(string(out)))
+}
+
+// ollamaLatestVersion fetches the latest release tag from GitHub. Cached in-process
+// for the lifetime of the launcher to avoid rate-limit spam.
+var (
+	latestVerMu  sync.Mutex
+	latestVer    string
+	latestVerAt  int64
+)
+
+func ollamaLatestVersion() string {
+	latestVerMu.Lock()
+	if time.Since(time.Unix(latestVerAt, 0)) < 6*time.Hour && latestVer != "" {
+		v := latestVer
+		latestVerMu.Unlock()
+		return v
+	}
+	latestVerMu.Unlock()
+	client := &http.Client{Timeout: 5 * time.Second}
+	req, _ := http.NewRequest("GET", "https://api.github.com/repos/ollama/ollama/releases/latest", nil)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return ""
+	}
+	var body struct {
+		TagName string `json:"tag_name"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return ""
+	}
+	v := parseOllamaVersion(body.TagName)
+	if v != "" {
+		latestVerMu.Lock()
+		latestVer = v
+		latestVerAt = time.Now().Unix()
+		latestVerMu.Unlock()
+	}
+	return v
+}
+
+// parseOllamaVersion accepts "ollama version 0.3.10", "v0.3.10", "0.3.10"
+// and returns the canonical "0.3.10". Strips suffixes like "rc1".
+func parseOllamaVersion(s string) string {
+	s = strings.TrimSpace(s)
+	s = strings.TrimPrefix(s, "v")
+	// Drop leading non-digits (e.g. "ollama ")
+	for len(s) > 0 && (s[0] < '0' || s[0] > '9') {
+		s = s[1:]
+	}
+	parts := strings.SplitN(s, ".", 4)
+	if len(parts) < 2 {
+		return ""
+	}
+	patch := "0"
+	if len(parts) >= 3 {
+		// Strip any suffix on the patch component ("10rc1" -> "10")
+		num := parts[2]
+		i := 0
+		for i < len(num) && num[i] >= '0' && num[i] <= '9' {
+			i++
+		}
+		if i > 0 {
+			patch = num[:i]
+		}
+	}
+	return parts[0] + "." + parts[1] + "." + patch
+}
+
+// versionParts splits "a.b.c" into ints, zero-filling missing components.
+func versionParts(v string) [3]int {
+	var out [3]int
+	parts := strings.Split(v, ".")
+	for i := 0; i < 3 && i < len(parts); i++ {
+		n, _ := strconv.Atoi(parts[i])
+		out[i] = n
+	}
+	return out
+}
+
+// versionLess returns true if a < b using simple major.minor.patch comparison.
+func versionLess(a, b string) bool {
+	pa := versionParts(a)
+	pb := versionParts(b)
+	for i := 0; i < 3; i++ {
+		if pa[i] != pb[i] {
+			return pa[i] < pb[i]
+		}
+	}
+	return false
 }
 
 func ollamaBase() string {
@@ -254,10 +379,15 @@ func ensureOllama(model string, a *App) error {
 	}
 	if _, err := ollamaModels(); err != nil {
 		serve := exec.Command(cli, "serve")
+		applyGPUEnv(serve)
 		hideWindow(serve)
 		if err := serve.Start(); err != nil {
 			return fmt.Errorf("could not start Ollama: %w", err)
 		}
+		runningOllamaMu.Lock()
+		runningOllamaCmd = serve
+		runningOllamaPath = cli
+		runningOllamaMu.Unlock()
 		deadline := time.Now().Add(20 * time.Second)
 		for time.Now().Before(deadline) {
 			if _, err := ollamaModels(); err == nil {
@@ -271,6 +401,124 @@ func ensureOllama(model string, a *App) error {
 	}
 	go aiPull(model, a)
 	return nil
+}
+
+// applyGPUEnv mutates cmd.Env (inherited from parent + GPU-specific vars) so
+// that the next "ollama serve" picks the right backend. "auto" passes through
+// with no overrides and lets Ollama detect hardware. "cpu" forces CPU-only by
+// suppressing all GPU libraries on Linux/Windows ROCm paths. "cuda" pins to
+// GPU 0. "rocm" sets HSA_OVERRIDE_GFX_VERSION for RDNA2 (10.3.0). "vulkan"
+// forces Vulkan detection (Ollama picks Vulkan when CUDA/ROCm libs are absent).
+//
+// IMPORTANT: env vars only take effect when Ollama starts. If the user changes
+// the mode while Ollama is already running, the running process keeps its old
+// env — callers must restart Ollama for the new mode to apply.
+func applyGPUEnv(cmd *exec.Cmd) {
+	cfg := readLLMConfig()
+	mode := strings.ToLower(strings.TrimSpace(cfg.GPUMode))
+	if mode == "" {
+		mode = "auto"
+	}
+
+	// Start from parent env (so PATH etc. survive), then overlay.
+	env := os.Environ()
+	overlay := func(k, v string) {
+		prefix := k + "="
+		new := []string{}
+		for _, e := range env {
+			if !strings.HasPrefix(e, prefix) {
+				new = append(new, e)
+			}
+		}
+		if v != "" {
+			new = append(new, k+"="+v)
+		}
+		env = new
+	}
+
+	switch mode {
+	case "cpu":
+		// Suppress GPU libs. CUDA + ROCm each have a visible-disable switch.
+		overlay("CUDA_VISIBLE_DEVICES", "")
+		overlay("HIP_VISIBLE_DEVICES", "")
+		overlay("HSA_OVERRIDE_GFX_VERSION", "")
+		overlay("OLLAMA_NUM_GPU", "0")
+	case "cuda":
+		overlay("CUDA_VISIBLE_DEVICES", "0")
+		overlay("HIP_VISIBLE_DEVICES", "")
+		overlay("HSA_OVERRIDE_GFX_VERSION", "")
+		overlay("OLLAMA_NUM_GPU", "")
+	case "rocm":
+		overlay("CUDA_VISIBLE_DEVICES", "")
+		overlay("HIP_VISIBLE_DEVICES", "0")
+		// Default GFX version for RDNA2; user can override via /api/ai/gpu if needed.
+		overlay("HSA_OVERRIDE_GFX_VERSION", "10.3.0")
+		overlay("OLLAMA_NUM_GPU", "")
+	case "vulkan":
+		// Vulkan is the auto-fallback when CUDA/ROCm libs are missing.
+		// Strip CUDA/ROCm hints so Ollama picks Vulkan.
+		overlay("CUDA_VISIBLE_DEVICES", "")
+		overlay("HIP_VISIBLE_DEVICES", "")
+		overlay("HSA_OVERRIDE_GFX_VERSION", "")
+		overlay("OLLAMA_NUM_GPU", "")
+	case "auto":
+		fallthrough
+	default:
+		// Pass through unchanged.
+	}
+	cmd.Env = env
+}
+
+// restartOllama kills the running Ollama (if it was spawned by us) and starts
+// a fresh "ollama serve" with the current GPU env. No-op if Ollama wasn't
+// started by us (e.g., user is running their own). Returns nil if Ollama
+// comes back up within 20s.
+func restartOllama(a *App) error {
+	runningOllamaMu.Lock()
+	cmd := runningOllamaCmd
+	cli := runningOllamaPath
+	runningOllamaMu.Unlock()
+
+	if cmd != nil && cmd.Process != nil {
+		_ = cmd.Process.Kill()
+		_, _ = cmd.Process.Wait()
+		runningOllamaMu.Lock()
+		runningOllamaCmd = nil
+		runningOllamaMu.Unlock()
+		a.slog("INFO", "restarting Ollama to apply new GPU env")
+	} else {
+		// Ollama may be running but not tracked by us — try to detect by CLI path.
+		cli = findOllamaCLI()
+		if cli == "" {
+			return fmt.Errorf("Ollama not installed")
+		}
+		a.slog("WARN", "Ollama was not started by the launcher; user may need to restart it manually to pick up GPU env")
+	}
+
+	if _, err := ollamaModels(); err == nil {
+		// Already up after the kill (or wasn't tracked). Don't double-spawn.
+		return nil
+	}
+
+	serve := exec.Command(cli, "serve")
+	applyGPUEnv(serve)
+	hideWindow(serve)
+	if err := serve.Start(); err != nil {
+		return fmt.Errorf("could not restart Ollama: %w", err)
+	}
+	runningOllamaMu.Lock()
+	runningOllamaCmd = serve
+	runningOllamaPath = cli
+	runningOllamaMu.Unlock()
+
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := ollamaModels(); err == nil {
+			return nil
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return fmt.Errorf("Ollama did not come back up after restart")
 }
 
 // postJSONRaw posts without treating >=400 as fatal parse-wise.
