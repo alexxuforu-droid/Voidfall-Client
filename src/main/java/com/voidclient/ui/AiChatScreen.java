@@ -3,14 +3,20 @@ package com.voidclient.ui;
 import com.voidclient.VoidClientMod;
 import com.voidclient.ai.AiOrchestrator;
 import com.voidclient.ui.render.VoidRender;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
 
 /**
  * In-HUD AI chat overlay. Toggle with the `aiChatKey` (default `;`).
@@ -30,11 +36,19 @@ public class AiChatScreen extends Screen {
     private static final int PADDING = 10;
 
     private final Deque<String> history = new ArrayDeque<>();
+    /** Previous commands the user typed, for Up/Down recall. */
+    private final List<String> commandHistory = new ArrayList<>();
+    private int commandHistoryIndex = -1;
+    /** Saved draft when the user starts scrolling through commandHistory. */
+    private String savedDraft = null;
+
     private String inputBuffer = "";
     private int cursorPos = 0;
     private long cursorBlinkStart = System.currentTimeMillis();
     private float scrollOffset = 0f;
-    private boolean wasFocused = false;
+
+    /** Max command history entries. */
+    private static final int MAX_COMMAND_HISTORY = 50;
 
     public AiChatScreen() {
         super(Text.of("Voidfall AI"));
@@ -48,6 +62,8 @@ public class AiChatScreen extends Screen {
     @Override
     protected void init() {
         super.init();
+        // Load persisted history (best-effort)
+        loadHistoryFromDisk();
         // Seed with a greeting if history is empty
         if (history.isEmpty()) {
             AiOrchestrator orch = AiOrchestrator.getInstance();
@@ -64,18 +80,60 @@ public class AiChatScreen extends Screen {
         history.addLast(line);
         while (history.size() > 200) history.removeFirst();
         scrollOffset = 0f;  // auto-scroll to bottom
+        saveHistoryToDisk();
+    }
+
+    /** Clear the entire chat history (used by /clear command). */
+    public void clearHistory() {
+        history.clear();
+        saveHistoryToDisk();
+    }
+
+    private Path historyPath() {
+        return FabricLoader.getInstance().getConfigDir()
+            .resolve("voidclient/ai_chat_history.txt");
+    }
+
+    private void saveHistoryToDisk() {
+        try {
+            Path p = historyPath();
+            Files.createDirectories(p.getParent());
+            Files.write(p, history);
+        } catch (IOException e) {
+            VoidClientMod.LOGGER.debug("[AiChatScreen] save history failed: " + e.getMessage());
+        }
+    }
+
+    private void loadHistoryFromDisk() {
+        try {
+            Path p = historyPath();
+            if (Files.exists(p)) {
+                history.clear();
+                for (String line : Files.readAllLines(p)) {
+                    if (line != null && !line.isEmpty()) history.addLast(line);
+                    if (history.size() >= 200) break;
+                }
+            }
+        } catch (IOException e) {
+            VoidClientMod.LOGGER.debug("[AiChatScreen] load history failed: " + e.getMessage());
+        }
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // Esc closes the screen
-        if (keyCode == 258) {  // GLFW_KEY_ESCAPE actually 256 in 1.21; 258 = backspace — keep ESC as 256
-        }
         if (keyCode == 256) {  // GLFW_KEY_ESCAPE
             close();
             return true;
         }
         if (keyCode == 257 || keyCode == 335) {  // ENTER / KP_ENTER
+            // Shift+Enter inserts newline; plain Enter sends
+            if ((modifiers & org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT) != 0) {
+                inputBuffer = inputBuffer.substring(0, cursorPos) + "\n" +
+                    (cursorPos < inputBuffer.length() ? inputBuffer.substring(cursorPos) : "");
+                cursorPos++;
+                cursorBlinkStart = System.currentTimeMillis();
+                return true;
+            }
             sendInput();
             return true;
         }
@@ -110,11 +168,13 @@ public class AiChatScreen extends Screen {
             cursorPos = inputBuffer.length();
             return true;
         }
-        if (keyCode == 265) {  // UP — scroll history
+        if (keyCode == 265) {  // UP — recall previous command (or scroll if none)
+            if (recallPreviousCommand()) return true;
             scrollOffset = Math.max(0f, scrollOffset - 1f);
             return true;
         }
-        if (keyCode == 264) {  // DOWN
+        if (keyCode == 264) {  // DOWN — recall next command (or scroll if none)
+            if (recallNextCommand()) return true;
             scrollOffset = Math.min(getMaxScroll(), scrollOffset + 1f);
             return true;
         }
@@ -123,7 +183,8 @@ public class AiChatScreen extends Screen {
 
     @Override
     public boolean charTyped(char chr, int modifiers) {
-        if (chr >= 32 && chr < 127) {  // printable ASCII
+        // Allow printable ASCII + newline (Shift+Enter already handled in keyPressed)
+        if ((chr >= 32 && chr < 127) || chr == '\n') {
             inputBuffer = inputBuffer.substring(0, cursorPos) + chr +
                 (cursorPos < inputBuffer.length() ? inputBuffer.substring(cursorPos) : "");
             cursorPos++;
@@ -136,10 +197,63 @@ public class AiChatScreen extends Screen {
     private void sendInput() {
         String msg = inputBuffer.trim();
         if (msg.isEmpty()) return;
+        // Handle built-in commands
+        if (msg.equalsIgnoreCase("/clear") || msg.equalsIgnoreCase("clear")) {
+            clearHistory();
+            addHistory("\u00a77[Voidfall] \u00a7fHistory cleared.");
+            inputBuffer = "";
+            cursorPos = 0;
+            return;
+        }
         addHistory("\u00a77> \u00a7f" + msg);
+        // Track in command history (skip duplicates of the last entry)
+        if (commandHistory.isEmpty() || !commandHistory.get(commandHistory.size() - 1).equals(msg)) {
+            commandHistory.add(msg);
+            if (commandHistory.size() > MAX_COMMAND_HISTORY) {
+                commandHistory.remove(0);
+            }
+        }
+        commandHistoryIndex = -1;
+        savedDraft = null;
         AiOrchestrator.getInstance().onChatMessage(msg);
         inputBuffer = "";
         cursorPos = 0;
+    }
+
+    /** Up-arrow: recall the previous command (most recent first). */
+    private boolean recallPreviousCommand() {
+        if (commandHistory.isEmpty()) return false;
+        // First time pressing Up: save current draft
+        if (commandHistoryIndex == -1) {
+            savedDraft = inputBuffer;
+            commandHistoryIndex = commandHistory.size();
+        }
+        if (commandHistoryIndex > 0) {
+            commandHistoryIndex--;
+            inputBuffer = commandHistory.get(commandHistoryIndex);
+            cursorPos = inputBuffer.length();
+            cursorBlinkStart = System.currentTimeMillis();
+            return true;
+        }
+        return false;
+    }
+
+    /** Down-arrow: recall the next command, or restore saved draft at the end. */
+    private boolean recallNextCommand() {
+        if (commandHistory.isEmpty() || commandHistoryIndex == -1) return false;
+        if (commandHistoryIndex < commandHistory.size() - 1) {
+            commandHistoryIndex++;
+            inputBuffer = commandHistory.get(commandHistoryIndex);
+            cursorPos = inputBuffer.length();
+        } else {
+            // Past the end: restore draft
+            commandHistoryIndex = -1;
+            inputBuffer = savedDraft != null ? savedDraft : "";
+            cursorPos = inputBuffer.length();
+            savedDraft = null;
+        }
+        cursorBlinkStart = System.currentTimeMillis();
+        return true;
     }
 
     private float getMaxScroll() {
@@ -166,15 +280,25 @@ public class AiChatScreen extends Screen {
         VoidRender.softFocusRing(context, x - 1, y - 1, PANEL_W + 2, PANEL_H + 2, 11,
             VoidRender.ACCENT, 1.0f);
 
-        // Header
+        // Header (with state indicator dot)
         AiOrchestrator orch = AiOrchestrator.getInstance();
         String status = orch.isEnabled() ? "\u00a7aON" : "\u00a7cOFF";
         String stateLabel = orch.getCurrentState().name();
+        int statusColor = orch.isEnabled() ? VoidRender.OK : VoidRender.ERROR;
+        // Animated state dot
+        float pulse = (System.currentTimeMillis() % 1000L) / 1000f;
+        boolean isBusy = orch.getCurrentState() != com.voidclient.ai.AiOrchestrator.State.IDLE
+                      && orch.getCurrentState() != com.voidclient.ai.AiOrchestrator.State.CLARIFYING;
+        if (isBusy) {
+            int dotAlpha = (int) (180 + 75 * Math.sin(pulse * Math.PI * 2));
+            VoidRender.softFill(context, x + PANEL_W - PADDING - 8, y + 10, 6, 6, 3,
+                VoidRender.withAlpha(statusColor, dotAlpha));
+        }
         String title = "\u00a7lVOIDFALL AI  \u00a77|  " + status + "  \u00a77|  \u00a7b" + stateLabel;
         context.drawTextWithShadow(tr, title, x + PADDING, y + 8, VoidRender.TEXT);
 
         // Hint
-        context.drawTextWithShadow(tr, "\u00a77Enter: send  \u2022  Up/Down: scroll  \u2022  Esc: close",
+        context.drawTextWithShadow(tr, "\u00a77Enter: send  \u2022  Shift+Enter: newline  \u2022  Up/Down: history  \u2022  /clear: wipe",
             x + PADDING, y + 20, VoidRender.TEXT_3);
 
         // History area
@@ -211,12 +335,11 @@ public class AiChatScreen extends Screen {
         // Prompt
         context.drawTextWithShadow(tr, "\u00a7b> \u00a7f", x + PADDING + 4, inputY + 6, VoidRender.ACCENT);
 
-        // Input text with cursor
+        // Input text with cursor (handles multi-line via scroll if needed)
         String visibleInput = inputBuffer;
         int maxInputWidth = PANEL_W - PADDING * 2 - 4 - tr.getWidth("> ") - 4;
         String renderedInput = visibleInput;
         if (tr.getWidth(visibleInput) > maxInputWidth) {
-            // Scroll right
             int overshoot = tr.getWidth(visibleInput) - maxInputWidth;
             int charWidth = Math.max(1, tr.getWidth(visibleInput) / Math.max(1, visibleInput.length()));
             int skipChars = Math.min(visibleInput.length(), overshoot / charWidth + 1);
