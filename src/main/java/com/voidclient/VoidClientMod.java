@@ -72,6 +72,7 @@ public class VoidClientMod implements ClientModInitializer {
     private KeyBinding closeBrowserKey;
     private KeyBinding qualityModeKey;
     private KeyBinding aiChatKey;
+    private KeyBinding keybindHelpKey;
     
     private VoidConfig config;
     private ModuleManager moduleManager;
@@ -150,6 +151,7 @@ public class VoidClientMod implements ClientModInitializer {
         qualityModeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.qualitymode", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.voidclient"));
         // AI chat overlay
         aiChatKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.aichat", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_SEMICOLON, "category.voidclient"));
+        keybindHelpKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.keybindhelp", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F1, "category.voidclient"));
     }
     
     private void registerEvents() {
@@ -187,6 +189,7 @@ public class VoidClientMod implements ClientModInitializer {
             while (closeBrowserKey.wasPressed()) handleCloseBrowser();
             while (qualityModeKey.wasPressed()) handleCycleQuality();
             while (aiChatKey.wasPressed()) handleToggleAiChat();
+            while (keybindHelpKey.wasPressed()) handleKeybindHelp();
             com.voidclient.visual.render.WaypointManager.getInstance().tick();
             
             // Browser tick
@@ -319,6 +322,15 @@ public class VoidClientMod implements ClientModInitializer {
             mc.setScreen(null);
         } else {
             mc.setScreen(new com.voidclient.ui.AiChatScreen());
+        }
+    }
+
+    private void handleKeybindHelp() {
+        var mc = MinecraftClient.getInstance();
+        if (mc.currentScreen instanceof com.voidclient.ui.KeybindHelpScreen) {
+            mc.setScreen(null);
+        } else {
+            mc.setScreen(new com.voidclient.ui.KeybindHelpScreen());
         }
     }
 

@@ -38,6 +38,12 @@ public class VoidConfig {
     public boolean llmEnabled = false;
     public String llmModel = "qwen2.5:1.5b";
     public String llmEndpoint = "http://localhost:11434";
+    /** GPU backend selection. Persisted for the launcher's reference; the mod does
+     *  not directly launch Ollama. "auto" lets Ollama detect, "cpu" forces CPU,
+     *  "cuda" / "rocm" / "vulkan" select a specific backend. */
+    public String llmGpuMode = "auto";
+    /** Layers to offload. -1 = all, 0 = none (CPU only), N = first N layers. */
+    public int llmGpuLayers = -1;
     
     // Phase 4C: Swarm Coordination (opt-in, zero overhead when disabled)
     public boolean swarmEnabled = false;

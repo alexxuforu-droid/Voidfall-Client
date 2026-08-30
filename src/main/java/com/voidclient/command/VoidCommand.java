@@ -575,6 +575,31 @@ results.add("§a[PASS] PatternLearner accessible");
                                 return 1;
                             })
                         )
+                        // Batch 3: AI diagnostic
+                        .then(ClientCommandManager.literal("doctor")
+                            .executes(ctx -> {
+                                runAiDoctor();
+                                return 1;
+                            })
+                        )
+                        // Batch 4: list installed Ollama models
+                        .then(ClientCommandManager.literal("models")
+                            .executes(ctx -> {
+                                listAiModels();
+                                return 1;
+                            })
+                        )
+                        // Batch 4: switch active model
+                        .then(ClientCommandManager.literal("use")
+                            .then(ClientCommandManager.argument("model", StringArgumentType.greedyString())
+                                .executes(ctx -> {
+                                    String model = StringArgumentType.getString(ctx, "model").trim();
+                                    com.voidclient.ai.AiOrchestrator.getInstance().setModel(model);
+                                    sendMessage("Switched AI model to: " + model);
+                                    return 1;
+                                })
+                            )
+                        )
                     )
                     .then(ClientCommandManager.literal("browser")
                         .then(ClientCommandManager.literal("open")
@@ -812,6 +837,46 @@ results.add("§a[PASS] PatternLearner accessible");
         if (client.player != null) {
             client.player.sendMessage(Text.of("[Void] " + message), false);
         }
+    }
+
+    /** Batch 3: AI doctor — checks reachability, model loaded, prints status table. */
+    private static void runAiDoctor() {
+        sendMessage("§6=== AI Doctor ===");
+        var orch = com.voidclient.ai.AiOrchestrator.getInstance();
+        sendMessage("§7AI orchestrator: " + (orch.isEnabled() ? "§aenabled" : "§cdisabled"));
+        sendMessage("§7Model: §f" + orch.getModel());
+        sendMessage("§7Endpoint: §f" + orch.getEndpoint());
+        sendMessage("§7GPU mode: §f" + com.voidclient.config.VoidConfig.getInstance().llmGpuMode);
+        sendMessage("§7Schematics: §f" + com.voidclient.ai.SchematicLibrary.getInstance().getCount() + " loaded");
+        sendMessage("§7Modules total: §f" + com.voidclient.module.ModuleManager.getInstance().getModules().size());
+        sendMessage("§7Modules active: §f" + com.voidclient.module.ModuleManager.getInstance().getActiveCount());
+        sendMessage("§7Last errors (recent):");
+        var errs = com.voidclient.notification.NotificationManager.getInstance().getLastErrors(5);
+        if (errs.isEmpty()) {
+            sendMessage("§7  (none)");
+        } else {
+            for (String err : errs) sendMessage("§c  - " + err);
+        }
+        // Reachability check (async; results come back later if user keeps chat open)
+        com.voidclient.ai.LLMBridge.getInstance().healthCheck().thenAccept(reachable -> {
+            MinecraftClient.getInstance().execute(() -> sendMessage(
+                "§7Ollama reachable: " + (reachable ? "§ayes" : "§cno")));
+        });
+    }
+
+    /** Batch 4: list installed Ollama models on the endpoint. */
+    private static void listAiModels() {
+        sendMessage("§7Querying " + com.voidclient.ai.AiOrchestrator.getInstance().getEndpoint() + "/api/tags ...");
+        com.voidclient.ai.LLMBridge.getInstance().getInstalledModels().thenAccept(models -> {
+            MinecraftClient.getInstance().execute(() -> {
+                if (models.isEmpty()) {
+                    sendMessage("§cNo models installed (or Ollama unreachable).");
+                    return;
+                }
+                sendMessage("§6=== Installed Models (" + models.size() + ") ===");
+                for (String m : models) sendMessage("§f  " + m);
+            });
+        });
     }
 
     private static void applyPreset(String preset) {

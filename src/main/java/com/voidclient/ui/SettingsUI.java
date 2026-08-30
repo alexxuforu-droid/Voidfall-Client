@@ -24,6 +24,8 @@ public class SettingsUI extends VoidScreen {
     private int sliderDragTab = -1;
     private int keyboardFocus = 0; // for arrow nav
     private long lastSearchTime = 0;
+    private int[] gpuPrevClick = null;
+    private int[] gpuNextClick = null;
     // P3 rollout: VoidWidgets v3 state
     private final String[] themeOptions = {"Deep Void", "High Signal", "Low Glow"};
     private int themeSelected = 0;
@@ -209,6 +211,26 @@ public class SettingsUI extends VoidScreen {
                 context.drawTextWithShadow(this.textRenderer, Text.of("§7Endpoint: §f" + ai.getEndpoint()), cx, y + 5, VoidRender.TEXT_2);
                 y += 20;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§7Model: §f" + ai.getModel()), cx, y + 5, VoidRender.TEXT_2);
+                y += 20;
+                // GPU backend selector
+                String[] gpuModes = {"auto", "cpu", "cuda", "rocm", "vulkan"};
+                String[] gpuLabels = {"AUTO (recommended)", "CPU ONLY", "NVIDIA CUDA", "AMD ROCm", "INTEL/AMD VULKAN"};
+                int currentGpu = 0;
+                for (int i = 0; i < gpuModes.length; i++) {
+                    if (gpuModes[i].equalsIgnoreCase(config.llmGpuMode)) { currentGpu = i; break; }
+                }
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7GPU Backend: §f" + gpuLabels[currentGpu]), cx, y + 5, VoidRender.TEXT_2);
+                // Cycle button (◀ ▶)
+                int cycleW = 22;
+                int cycleX = cx + 280;
+                int prevCycleX = cycleX - cycleW - 4;
+                int gpuY = y;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7◀"), prevCycleX, gpuY + 5, VoidRender.TEXT_2);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7▶"), cycleX, gpuY + 5, VoidRender.TEXT_2);
+                gpuPrevClick = new int[]{prevCycleX, gpuY, cycleW, 20};
+                gpuNextClick = new int[]{cycleX, gpuY, cycleW, 20};
+                y += 20;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7Layers offload: §f" + (config.llmGpuLayers < 0 ? "all" : String.valueOf(config.llmGpuLayers))), cx, y + 5, VoidRender.TEXT_2);
                 y += 20;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§7Schematics: §f" + com.voidclient.ai.SchematicLibrary.getInstance().getCount() + " loaded"),
                     cx, y + 5, VoidRender.TEXT_2);
@@ -442,6 +464,21 @@ public class SettingsUI extends VoidScreen {
                         !com.voidclient.ai.AiOrchestrator.getInstance().isEnabled());
                     return true;
                 }
+                // GPU backend cycle buttons
+                if (gpuPrevClick != null && gpuNextClick != null) {
+                    int[] p = gpuPrevClick;
+                    if (mouseX >= p[0] && mouseX <= p[0] + p[2] && mouseY >= p[1] && mouseY <= p[1] + p[3]) {
+                        SoundManager.getInstance().playClick();
+                        cycleGpuMode(-1);
+                        return true;
+                    }
+                    int[] n = gpuNextClick;
+                    if (mouseX >= n[0] && mouseX <= n[0] + n[2] && mouseY >= n[1] && mouseY <= n[1] + n[3]) {
+                        SoundManager.getInstance().playClick();
+                        cycleGpuMode(1);
+                        return true;
+                    }
+                }
                 // Background intensity slider
                 int bgSliderX = contentX + 15 + 100;
                 int bgSliderY = contentY + 15 + 25 + 90 + 20;
@@ -502,6 +539,18 @@ public class SettingsUI extends VoidScreen {
         if (searchQuery == null || searchQuery.isBlank()) return true;
         String q = searchQuery.toLowerCase();
         return label.toLowerCase().contains(q) || (desc != null && desc.toLowerCase().contains(q));
+    }
+
+    /** Cycle the GPU backend mode (◀ = -1, ▶ = +1). Wraps around. */
+    private void cycleGpuMode(int dir) {
+        String[] gpuModes = {"auto", "cpu", "cuda", "rocm", "vulkan"};
+        int cur = 0;
+        for (int i = 0; i < gpuModes.length; i++) {
+            if (gpuModes[i].equalsIgnoreCase(config.llmGpuMode)) { cur = i; break; }
+        }
+        int next = (cur + dir + gpuModes.length) % gpuModes.length;
+        config.llmGpuMode = gpuModes[next];
+        config.save();
     }
 
     /** Draws a subtle cyan match band behind visible setting labels. */

@@ -18,15 +18,25 @@ import (
 // ============================== llm.json (mod contract) ==============================
 
 type LLMConfig struct {
-	Enabled  bool   `json:"enabled"`
-	Model    string `json:"model"`
-	Endpoint string `json:"endpoint"`
-	NoGPU    bool   `json:"noGpu"`
+	Enabled   bool   `json:"enabled"`
+	Model     string `json:"model"`
+	Endpoint  string `json:"endpoint"`
+	NoGPU     bool   `json:"noGpu"`     // legacy single-bit toggle
+	GPUMode   string `json:"gpuMode"`   // "auto" | "cpu" | "cuda" | "rocm" | "vulkan"
+	GPULayers int    `json:"gpuLayers"` // -1 = all, 0 = none, N = first N
 }
 
 func readLLMConfig() LLMConfig {
-	cfg := LLMConfig{Enabled: false, Model: "qwen2.5:1.5b", Endpoint: "http://localhost:11434", NoGPU: false}
+	cfg := LLMConfig{Enabled: false, Model: "qwen2.5:1.5b", Endpoint: "http://localhost:11434", NoGPU: false, GPUMode: "auto", GPULayers: -1}
 	_ = loadJSON(llmConfigPath(), &cfg)
+	// Migrate legacy noGpu -> gpuMode=cpu
+	if cfg.GPUMode == "" {
+		if cfg.NoGPU {
+			cfg.GPUMode = "cpu"
+		} else {
+			cfg.GPUMode = "auto"
+		}
+	}
 	return cfg
 }
 
@@ -34,7 +44,21 @@ func writeLLMConfig(enabled bool, model string, noGPU bool) error {
 	if model == "" {
 		model = "qwen2.5:1.5b"
 	}
-	cfg := LLMConfig{Enabled: enabled, Model: model, Endpoint: "http://localhost:11434", NoGPU: noGPU}
+	cfg := readLLMConfig()
+	cfg.Enabled = enabled
+	cfg.Model = model
+	cfg.NoGPU = noGPU
+	if noGPU {
+		cfg.GPUMode = "cpu"
+	}
+	return saveJSON(llmConfigPath(), cfg)
+}
+
+func writeLLMGPUConfig(mode string, layers int) error {
+	cfg := readLLMConfig()
+	cfg.GPUMode = mode
+	cfg.GPULayers = layers
+	cfg.NoGPU = (mode == "cpu")
 	return saveJSON(llmConfigPath(), cfg)
 }
 
@@ -94,9 +118,17 @@ func aiTest(model string) map[string]interface{} {
 		model = readLLMConfig().Model
 	}
 	start := time.Now()
-	options := map[string]int{"num_predict": 24}
-	if readLLMConfig().NoGPU {
+	options := map[string]interface{}{"num_predict": 24}
+	cfg := readLLMConfig()
+	switch strings.ToLower(cfg.GPUMode) {
+	case "cpu":
 		options["num_gpu"] = 0
+	case "auto", "":
+		// let Ollama pick
+	default:
+		if cfg.GPULayers >= 0 {
+			options["num_gpu"] = cfg.GPULayers
+		}
 	}
 	body := map[string]interface{}{
 		"model":   model,

@@ -298,13 +298,32 @@ public class BrowserOverlay {
         VoidRender.softFill(ctx, panelX + 4, panelY + 4, panelW - 8, ADDRESS_BAR_HEIGHT - 4, 6,
             VoidRender.withAlpha(VoidRender.SURFACE_2, addrBarAlpha));
 
+        // Batch 6: small document title above the URL (best-effort via reflection so we don't hard-depend on MCEF API).
+        String titleStr = null;
+        if (browser != null) {
+            try {
+                java.lang.reflect.Method m = browser.getClass().getMethod("getTitle");
+                Object t = m.invoke(browser);
+                titleStr = t == null ? null : t.toString();
+            } catch (Throwable ignored) {}
+        }
+        if (titleStr != null && !titleStr.isBlank()) {
+            int maxTitleWidth = panelW - 4 - NAV_BUTTON_SIZE * 3 - NAV_BUTTON_GAP * 4 - 20;
+            String trimmedTitle = tr.getWidth(titleStr) > maxTitleWidth
+                ? "..." + titleStr.substring(Math.max(0, titleStr.length() - maxTitleWidth / Math.max(1, tr.getWidth("x"))))
+                : titleStr;
+            ctx.drawTextWithShadow(tr, "§7" + trimmedTitle,
+                panelX + 10, panelY + 5,
+                VoidRender.withAlpha(VoidRender.TEXT_3, (int) (textAlpha * 0.85f)));
+        }
+
         // Address bar text (read-only)
         String displayUrl = currentUrl != null ? currentUrl : "";
         int maxUrlWidth = panelW - 4 - NAV_BUTTON_SIZE * 3 - NAV_BUTTON_GAP * 4 - 20;
         String trimmed = tr.getWidth(displayUrl) > maxUrlWidth
             ? "..." + displayUrl.substring(displayUrl.length() - maxUrlWidth / tr.getWidth("x"))
             : displayUrl;
-        ctx.drawTextWithShadow(tr, trimmed, panelX + 10, panelY + 8,
+        ctx.drawTextWithShadow(tr, trimmed, panelX + 10, panelY + 14,
             VoidRender.withAlpha(VoidRender.TEXT, textAlpha));
 
         // Nav buttons: back, forward, close

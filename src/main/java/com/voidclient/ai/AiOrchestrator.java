@@ -121,6 +121,16 @@ public class AiOrchestrator {
         }
         lastChatMessage = message;
         transitionTo(State.PLANNING);
+
+        // Batch 5: warmup the LLM in the background if cache is cold
+        LLMBridge bridge = LLMBridge.getInstance();
+        if (!bridge.isWarm()) {
+            try {
+                com.voidclient.notification.NotificationManager.getInstance()
+                    .info("Warming up AI (first request takes longer)...");
+            } catch (Exception ignored) {}
+            bridge.warmup();
+        }
     }
 
     /**
@@ -713,26 +723,78 @@ private void executeCommand(AiCommand cmd) {
     }
 
     /**
-     * Build the system prompt for the LLM. Includes action vocabulary,
-     * available schematics, and player state.
+     * Build the system prompt for the LLM. Includes identity, player context,
+     * available modules, schematics, recipes, in-game commands, and behavior rules.
+     * Trimmed to stay under typical 4k context budgets for small local models.
      */
     private String buildSystemPrompt() {
         StringBuilder sb = new StringBuilder();
-        sb.append("You are Voidfall, a Minecraft mod assistant. ");
-        sb.append("The user gives natural-language commands; you respond with JSON only.\n\n");
-        sb.append("=== ACTIONS ===\n");
-        sb.append("- {\"action\":\"PLAN\",\"steps\":[<sub-action-json>, ...]} — chain multiple actions to complete a multi-step goal\n");
-        sb.append("- {\"action\":\"BUILD_STRUCTURE\",\"structure\":\"<name>\",\"position\":\"here|near_me\"}\n");
+        sb.append("You are Voidfall, the AI co-pilot for the Voidfall Minecraft mod.\n");
+        sb.append("You run locally via Ollama using model ").append(model).append(".\n\n");
+
+        sb.append("# Player context\n");
+        sb.append(getPlayerContext()).append("\n\n");
+
+        sb.append("# Available modules (a few examples; you may mention any by name)\n");
+        sb.append("- KillAura (combat, power 0-5)\n");
+        sb.append("- Nuker (mining, power 0-5)\n");
+        sb.append("- VeinMiner (chops connected logs/ores)\n");
+        sb.append("- AutoTool (auto-equip best tool)\n");
+        sb.append("- Scaffold (walk-and-place blocks under feet)\n");
+        sb.append("- Freecam (camera detach)\n");
+        sb.append("- AutoTotem, AutoEat, AutoArmor, AutoFish, AntiKnockback\n");
+        sb.append("- Elytra, Fly, Phase, Speed, Sprint, Timer, NoSlow\n");
+        sb.append("- Reach, CriticalHits, AutoBlock, HitBox, Velocity, TriggerBot\n\n");
+
+        sb.append("# Available schematics (build by name via BUILD_STRUCTURE)\n");
+        sb.append(String.join(", ", SchematicLibrary.getInstance().getNamesForPrompt()));
+        sb.append("\n\n");
+
+        sb.append("# Craftable items (via CRAFT)\n");
+        try {
+            sb.append(String.join(", ", CrafterService.getInstance().getRecipeNames()));
+        } catch (Exception ignored) {
+            sb.append("(recipe list unavailable)");
+        }
+        sb.append("\n\n");
+
+        sb.append("# Commands the player can type\n");
+        sb.append("/voidfall ai on|off|cancel|status|ask|models|use|doctor\n");
+        sb.append("/voidfall browser open|close|navigate|quality\n");
+        sb.append("/voidfall blueprint status|cancel\n");
+        sb.append("/voidfall start|stop|enable|disable|toggle <module>\n");
+        sb.append("/voidfall hud  (open draggable HUD editor)\n\n");
+        sb.append("# Default keybinds\n");
+        sb.append("[RSHIFT]   Open main UI\n");
+        sb.append("[;]        Open AI chat overlay\n");
+        sb.append("[B]        Open browser\n");
+        sb.append("[X]        Close browser\n");
+        sb.append("[G]        Cycle browser quality\n");
+        sb.append("[V]        Toggle HUD\n");
+        sb.append("[F1]       Open keybind help overlay\n\n");
+
+        sb.append("# Behavior rules\n");
+        sb.append("- Respond with JSON only. No prose, no markdown, no explanation outside the JSON.\n");
+        sb.append("- Be concise. The player is in the middle of a game.\n");
+        sb.append("- For multi-step goals, use PLAN with a `steps` array.\n");
+        sb.append("- Confirm destructive actions (\"break your castle\") with ASK_CLARIFY first.\n");
+        sb.append("- If you don't know an answer, return ASK_CLARIFY. Never invent actions or coordinates.\n");
+        sb.append("- You never act on the world directly; each action delegates to a module or service.\n");
+        sb.append("- Safety: refuse to fly/teleport/creative on multiplayer servers. Use NO_OP with a reason.\n\n");
+
+        sb.append("# Actions (vocabulary)\n");
+        sb.append("- {\"action\":\"PLAN\",\"steps\":[<sub-action-json>, ...]}\n");
+        sb.append("- {\"action\":\"BUILD_STRUCTURE\",\"structure\":\"<name>\"}\n");
         sb.append("- {\"action\":\"PLACE_BLOCK\",\"px\":<x>,\"py\":<y>,\"pz\":<z>,\"pblock\":\"<block_id>\"}\n");
         sb.append("- {\"action\":\"GATHER_RESOURCE\",\"resource\":\"<name>\",\"amount\":<n>}\n");
-        sb.append("- {\"action\":\"MINE_BLOCK\",\"mblock\":\"<block_id>\",\"amount\":<n>,\"mx\":<x>,\"my\":<y>,\"mz\":<z>} — (x/y/z optional)\n");
-        sb.append("- {\"action\":\"MINE_TREE\",\"mtreeRadius\":<n>,\"mtreeCount\":<n>} — chop nearest trees via VeinMiner\n");
+        sb.append("- {\"action\":\"MINE_BLOCK\",\"mblock\":\"<block_id>\",\"amount\":<n>,\"mx\":<x>,\"my\":<y>,\"mz\":<z>}\n");
+        sb.append("- {\"action\":\"MINE_TREE\",\"mtreeRadius\":<n>,\"mtreeCount\":<n>}\n");
         sb.append("- {\"action\":\"COLLECT_DROPS\"}\n");
         sb.append("- {\"action\":\"CRAFT\",\"craftItem\":\"<item_id>\",\"craftCount\":<n>}\n");
         sb.append("- {\"action\":\"EAT\"}\n");
         sb.append("- {\"action\":\"SLEEP\"}\n");
         sb.append("- {\"action\":\"EQUIP_ARMOR\"}\n");
-        sb.append("- {\"action\":\"PATHFIND_TO\",\"target\":\"<x> <y> <z>\"} — three space-separated numbers\n");
+        sb.append("- {\"action\":\"PATHFIND_TO\",\"target\":\"<x> <y> <z>\"}\n");
         sb.append("- {\"action\":\"FOLLOW_PLAYER\",\"target\":\"<player_name>\"}\n");
         sb.append("- {\"action\":\"ENGAGE_TARGET\",\"target\":\"<name_or_type>\"}\n");
         sb.append("- {\"action\":\"GUARD_AREA\",\"radius\":<n>}\n");
@@ -740,24 +802,81 @@ private void executeCommand(AiCommand cmd) {
         sb.append("- {\"action\":\"BREED_ANIMALS\"}\n");
         sb.append("- {\"action\":\"ASK_CLARIFY\",\"question\":\"<text>\"}\n");
         sb.append("- {\"action\":\"NO_OP\",\"reason\":\"<text>\"}\n\n");
-        sb.append("=== STRUCTURES (shipped with block data) ===\n");
-        sb.append("shelters: small_house, medium_house, large_house, cottage, castle, manor, fort, starter_shelter, village_house\n");
-        sb.append("defensive: wall, watchtower, gate, drawbridge, bunker\n");
-        sb.append("functional: farm_wheat, farm_carrot, farm_potato, farm_sugar_cane, farm_compound, mining_outpost, mob_farm, enchanting_room\n");
-        sb.append("storage: large_chest_room, library\n");
-        sb.append("decoration: bridge_long\n\n");
-        sb.append("=== CRAFTABLE ITEMS ===\n");
-        sb.append("oak_planks, spruce_planks, stick, crafting_table, furnace, chest, bookshelf, ladder, ");
-        sb.append("oak_door, oak_stairs, oak_slab, torch, cobblestone, stone, glass, shears, bucket\n\n");
-        sb.append("=== RULES ===\n");
-        sb.append("- Respond with ONLY the JSON object. No prose, no markdown, no explanation.\n");
-        sb.append("- For complex multi-step goals, use PLAN with a `steps` array. ");
-        sb.append("Example: 'build a simple house' → PLAN of [MINE_TREE, CRAFT oak_planks, BUILD_STRUCTURE small_house].\n");
-        sb.append("- Coordinates are world coords. MINE_BLOCK/PATHFIND_TO without coords uses player position.\n");
-        sb.append("- If you don't understand, return ASK_CLARIFY.\n");
-        sb.append("- If the request is impossible or unsafe, return NO_OP.\n");
-        sb.append("- You never move, place blocks, or act directly. Each action goes through the module system.\n");
-        sb.append("- Never include explanation text. JSON only.");
+
+        sb.append("# Response format\n");
+        sb.append("Single action: {\"action\":\"...\",\"key\":\"value\",...}\n");
+        sb.append("Plan:           {\"action\":\"PLAN\",\"steps\":[{...},{...}]}\n");
+        sb.append("Clarification:  {\"action\":\"ASK_CLARIFY\",\"question\":\"...\"}\n");
+        sb.append("Refusal:        {\"action\":\"NO_OP\",\"reason\":\"...\"}");
+        return sb.toString();
+    }
+
+    /**
+     * Build a one-block-per-line player context: name, position, dimension,
+     * biome, time of day, hp/hunger, current situation, held item. Defensive:
+     * every field falls back to a sane default if the world or player is null.
+     */
+    private String getPlayerContext() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            var mc = MinecraftClient.getInstance();
+            if (mc == null || mc.player == null || mc.world == null) {
+                sb.append("- Status: not in a world\n");
+                return sb.toString();
+            }
+            var player = mc.player;
+            sb.append("- Username: ").append(player.getName().getString()).append("\n");
+            BlockPos pos = player.getBlockPos();
+            String dim;
+            try {
+                dim = mc.world.getRegistryKey().getValue().getPath();
+            } catch (Exception e) { dim = "overworld"; }
+            sb.append("- Position: (").append(pos.getX()).append(", ").append(pos.getY()).append(", ").append(pos.getZ()).append(") in ").append(dim).append("\n");
+
+            String biome = "unknown";
+            try {
+                biome = mc.world.getBiome(pos).getKey().map(k -> k.getValue().getPath()).orElse("unknown");
+            } catch (Exception ignored) {}
+            sb.append("- Biome: ").append(biome).append("\n");
+
+            long time = mc.world.getTimeOfDay() % 24000L;
+            String tod;
+            if (time < 6000) tod = "day";
+            else if (time < 12000) tod = "noon";
+            else if (time < 13000) tod = "sunset";
+            else if (time < 18000) tod = "night";
+            else if (time < 22000) tod = "midnight";
+            else tod = "sunrise";
+            sb.append("- Time of day: ").append(tod).append(" (t=").append(time).append(")\n");
+
+            float hp = player.getHealth();
+            float maxHp = player.getMaxHealth();
+            int hunger = player.getHungerManager().getFoodLevel();
+            sb.append("- Health: ").append(String.format("%.1f", hp)).append("/").append(String.format("%.1f", maxHp))
+              .append("  Hunger: ").append(hunger).append("/20\n");
+
+            boolean sleeping = player.isSleeping();
+            boolean inCombat = player.getAttacker() != null || (hp < maxHp);
+            String ctx;
+            if (sleeping) ctx = "sleeping";
+            else if (inCombat) ctx = "in_combat";
+            else if (mc.isInSingleplayer()) ctx = "in_singleplayer";
+            else ctx = "on_server";
+            sb.append("- Currently: ").append(ctx).append("\n");
+
+            String held = "empty";
+            try {
+                var stack = player.getMainHandStack();
+                if (stack != null && !stack.isEmpty()) {
+                    held = stack.getItem().toString();
+                    if (held.startsWith("Item{minecraft:")) held = held.substring(15);
+                    if (held.endsWith("}")) held = held.substring(0, held.length() - 1);
+                }
+            } catch (Exception ignored) {}
+            sb.append("- Held item: ").append(held);
+        } catch (Exception e) {
+            sb.append("- (player context unavailable: ").append(e.getMessage()).append(")");
+        }
         return sb.toString();
     }
 }

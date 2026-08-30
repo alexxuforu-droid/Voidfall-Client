@@ -26,6 +26,10 @@ public class NotificationManager {
     private int displayDuration = 200; // ticks (10 seconds)
     private int nextId = 0;
 
+    /** Batch 3: ring buffer of the last 20 error messages (most recent first). */
+    private final java.util.ArrayDeque<String> recentErrors = new java.util.ArrayDeque<>();
+    private static final int MAX_RECENT_ERRORS = 20;
+
     private static final long ENTER_MS = 250;
     private static final int EXIT_TICKS = 10;   // sink-out window at end of life
 
@@ -99,8 +103,39 @@ public class NotificationManager {
             context.fill(x + 10, ny + notifHeight - 5, x + 10 + progressWidth, ny + notifHeight - 4,
                 VoidRender.withAlpha(n.type.color, (int) (110 * alpha)));
 
+            // Batch 6: X dismiss button (top-right of toast)
+            int dismissX = x + notifWidth - 16;
+            int dismissY = ny + 4;
+            boolean dismissHover = lastMouseX >= dismissX && lastMouseX <= dismissX + 12
+                && lastMouseY >= dismissY && lastMouseY <= dismissY + 12;
+            int dismissA = (int) (a * (dismissHover ? 1.0f : 0.55f));
+            context.drawTextWithShadow(mc.textRenderer, Text.of("§7✕"),
+                dismissX + 2, dismissY + 1,
+                VoidRender.withAlpha(dismissHover ? VoidRender.TEXT : VoidRender.TEXT_3, dismissA));
+            n.dismissBounds = new int[]{dismissX, dismissY, 12, 12};
+
             y += notifHeight + 5;
         }
+    }
+
+    /** Last known mouse coords (set by mixin/handshake; not all callers wire this). */
+    private double lastMouseX = -1;
+    private double lastMouseY = -1;
+    public void setMousePos(double mx, double my) { lastMouseX = mx; lastMouseY = my; }
+
+    /** Click-test for dismiss buttons. Returns the dismissed notification's id, or -1. */
+    public int onMouseClick(double mx, double my) {
+        for (int i = 0; i < notifications.size(); i++) {
+            Notification n = notifications.get(i);
+            if (n.dismissBounds == null) continue;
+            int[] b = n.dismissBounds;
+            if (mx >= b[0] && mx <= b[0] + b[2] && my >= b[1] && my <= b[1] + b[3]) {
+                int id = n.id;
+                notifications.remove(i);
+                return id;
+            }
+        }
+        return -1;
     }
 
     public void addNotification(String message, NotificationType type) {
@@ -120,6 +155,12 @@ public class NotificationManager {
             case WARNING -> soundManager.playWarning();
             case ERROR -> soundManager.playError();
             default -> {}
+        }
+
+        // Batch 3: track recent errors
+        if (type == NotificationType.ERROR) {
+            if (recentErrors.size() >= MAX_RECENT_ERRORS) recentErrors.removeLast();
+            recentErrors.addFirst(message);
         }
 
         VoidClientMod.LOGGER.info(type.name() + ": " + message);
@@ -145,12 +186,20 @@ public class NotificationManager {
         notifications.clear();
     }
 
+    /** Batch 3: most recent N error messages, newest first. */
+    public java.util.List<String> getLastErrors(int n) {
+        java.util.List<String> out = new java.util.ArrayList<>(recentErrors);
+        if (out.size() > n) return out.subList(0, n);
+        return out;
+    }
+
     private static class Notification {
         final int id;
         final String message;
         final NotificationType type;
         final long bornAt = System.currentTimeMillis();
         int ticksRemaining;
+        int[] dismissBounds = null;
 
         Notification(int id, String message, NotificationType type, int duration) {
             this.id = id;

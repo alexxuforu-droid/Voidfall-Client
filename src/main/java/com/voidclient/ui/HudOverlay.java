@@ -208,6 +208,28 @@ public class HudOverlay {
             }
         }
 
+        // Batch 6: AI badge (top-center) — shows active model when AI is on
+        var aiOrch = com.voidclient.ai.AiOrchestrator.getInstance();
+        if (aiOrch.isEnabled()) {
+            String aiBadge = "§bAI: §f" + aiOrch.getModel();
+            int aiW = tr.getWidth(aiBadge) + 12;
+            int aiX = sw / 2 - aiW / 2;
+            int aiY = 6;
+            float aiPulse = 0.6f + 0.4f * VoidRender.pulse(1.5f);
+            VoidRender.softPanel(ctx, aiX, aiY, aiW, 14, 6,
+                VoidRender.withAlpha(VoidRender.SURFACE, (int) (180 * aiPulse)),
+                VoidRender.withAlpha(VoidRender.ACCENT, (int) (200 * aiPulse)));
+            ctx.drawTextWithShadow(tr, aiBadge, aiX + 6, aiY + 3, VoidRender.TEXT);
+        }
+
+        // Batch 6: thin Blueprint placer progress bar (1px at top of screen)
+        var bp = com.voidclient.ai.BlueprintPlacer.getInstance();
+        if (bp.isRunning()) {
+            float pct = bp.getProgress();
+            int barW = Math.max(1, (int) (sw * pct));
+            ctx.fill(0, 0, barW, 1, VoidRender.withAlpha(VoidRender.ACCENT, 220));
+        }
+
         // Soft hotbar ring on slot change
         if (mc.player.getInventory() != null) {
             int slot = mc.player.getInventory().selectedSlot;

@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"os/exec"
+	"runtime"
+	"strings"
 	"time"
 )
 
@@ -285,6 +288,86 @@ func registerRoutes(a *App, mux *http.ServeMux) {
 		}
 		writeJSON(w, 200, map[string]bool{"started": true})
 	})
+
+	// Batch 1: GPU backend selection
+	mux.HandleFunc("POST /api/ai/gpu", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Mode   string `json:"mode"`
+			Layers int    `json:"layers"`
+		}
+		if err := readBody(r, &req); err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		mode := strings.ToLower(strings.TrimSpace(req.Mode))
+		switch mode {
+		case "auto", "cpu", "cuda", "rocm", "vulkan":
+		default:
+			writeJSON(w, 400, map[string]string{"error": "mode must be auto|cpu|cuda|rocm|vulkan"})
+			return
+		}
+		if err := writeLLMGPUConfig(mode, req.Layers); err != nil {
+			writeJSON(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+		a.slog("INFO", "AI GPU mode set to "+mode+" layers="+itoa(req.Layers))
+		writeJSON(w, 200, map[string]bool{"ok": true})
+	})
+
+	// Batch 1: detect GPU vendor (best effort, falls back to "unknown")
+	mux.HandleFunc("GET /api/ai/gpu/detect", func(w http.ResponseWriter, r *http.Request) {
+		vendor, model, vram := detectGPU()
+		writeJSON(w, 200, map[string]interface{}{
+			"vendor": vendor, "model": model, "vramGB": vram,
+		})
+	})
+
+	// Batch 3: AI doctor (same diagnostic shape as the mod-side /voidfall ai doctor)
+	mux.HandleFunc("GET /api/ai/doctor", func(w http.ResponseWriter, r *http.Request) {
+		llm := readLLMConfig()
+		st := aiStatus()
+		doc := map[string]interface{}{
+			"ollamaRunning":  st.OllamaRunning,
+			"endpoint":       llm.Endpoint,
+			"model":          llm.Model,
+			"gpuMode":        llm.GPUMode,
+			"gpuLayers":      llm.GPULayers,
+			"installedCount": len(st.Models),
+			"cliPath":        st.CliPath,
+		}
+		writeJSON(w, 200, doc)
+	})
+
+	// Batch 4: update Ollama to the latest version (winget on Windows)
+	mux.HandleFunc("POST /api/ai/update-ollama", func(w http.ResponseWriter, r *http.Request) {
+		go func() {
+			a.hub.pub("ai-update", map[string]interface{}{"status": "starting"})
+			var cmd *exec.Cmd
+			switch runtime.GOOS {
+			case "windows":
+				if _, err := exec.LookPath("winget"); err != nil {
+					a.slog("ERROR", "winget not found — install manually from ollama.com/download")
+					a.hub.pub("ai-update", map[string]interface{}{"status": "error", "error": "winget not found"})
+					return
+				}
+				cmd = exec.Command("winget", "upgrade", "Ollama.Ollama", "--accept-package-agreements", "--accept-source-agreements")
+			case "darwin":
+				cmd = exec.Command("brew", "upgrade", "ollama")
+			default:
+				cmd = exec.Command("bash", "-c", "curl -fsSL https://ollama.com/install.sh | sh")
+			}
+			hideWindow(cmd)
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				a.slog("ERROR", "Ollama update failed: "+truncate(string(out), 240))
+				a.hub.pub("ai-update", map[string]interface{}{"status": "error", "error": err.Error()})
+				return
+			}
+			a.slog("OK", "Ollama update completed")
+			a.hub.pub("ai-update", map[string]interface{}{"status": "done"})
+		}()
+		writeJSON(w, 200, map[string]bool{"started": true})
+	})
 }
 
 type snapshot struct {
@@ -450,3 +533,83 @@ func registerAIRoutes(a *App, mux *http.ServeMux) {
 }
 
 // authCancel is polled by the device-flow loop; guarded by a.mu.
+
+// detectGPU returns (vendor, model, vramGB). Best-effort across OSes. Always
+// returns "unknown" rather than an error so the UI can still render the
+// dropdown even on headless / unsupported systems.
+func detectGPU() (string, string, int) {
+	switch runtime.GOOS {
+	case "windows":
+		out, err := exec.Command("wmic", "path", "win32_VideoController", "get", "name,adapterram").Output()
+		if err != nil {
+			return "unknown", "", 0
+		}
+		line := ""
+		for _, l := range strings.Split(string(out), "\n") {
+			l = strings.TrimSpace(l)
+			if l != "" && !strings.HasPrefix(l, "Name") && !strings.HasPrefix(l, "AdapterRAM") {
+				line = l
+				break
+			}
+		}
+		if line == "" {
+			return "unknown", "", 0
+		}
+		lower := strings.ToLower(line)
+		vendor := "unknown"
+		switch {
+		case strings.Contains(lower, "nvidia"):
+			vendor = "nvidia"
+		case strings.Contains(lower, "amd"), strings.Contains(lower, "radeon"):
+			vendor = "amd"
+		case strings.Contains(lower, "intel"):
+			vendor = "intel"
+		}
+		return vendor, line, 0
+	case "linux":
+		out, err := exec.Command("sh", "-c", "lspci | grep -i vga").Output()
+		if err != nil {
+			return "unknown", "", 0
+		}
+		line := strings.TrimSpace(strings.Split(string(out), "\n")[0])
+		lower := strings.ToLower(line)
+		vendor := "unknown"
+		switch {
+		case strings.Contains(lower, "nvidia"):
+			vendor = "nvidia"
+		case strings.Contains(lower, "amd"), strings.Contains(lower, "radeon"), strings.Contains(lower, "advanced micro"):
+			vendor = "amd"
+		case strings.Contains(lower, "intel"):
+			vendor = "intel"
+		}
+		return vendor, line, 0
+	case "darwin":
+		out, err := exec.Command("sh", "-c", "system_profiler SPDisplaysDataType | grep 'Chipset Model' | head -1").Output()
+		if err != nil {
+			return "unknown", "", 0
+		}
+		line := strings.TrimSpace(strings.Split(string(out), ":")[1])
+		return "apple", line, 0
+	}
+	return "unknown", "", 0
+}
+
+// itoa is a tiny strconv alternative to avoid an extra import in this file.
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	var b []byte
+	for n > 0 {
+		b = append([]byte{byte('0' + n%10)}, b...)
+		n /= 10
+	}
+	if neg {
+		b = append([]byte{'-'}, b...)
+	}
+	return string(b)
+}

@@ -92,6 +92,11 @@ public class CrafterService {
      * known ingredients map, check if player has enough, consume one set
      * per craft, and put the result back via PlayerController.
      */
+    /** All recipe names this service can craft. Used by the AI system prompt. */
+    public java.util.Set<String> getRecipeNames() {
+        return RECIPES.keySet();
+    }
+
     public int craft(String itemId, int count) {
         if (itemId == null || itemId.isBlank() || count <= 0) return 0;
         MinecraftClient mc = MinecraftClient.getInstance();

@@ -205,6 +205,20 @@ public class AiChatScreen extends Screen {
             cursorPos = 0;
             return;
         }
+        if (msg.equalsIgnoreCase("/errors") || msg.equalsIgnoreCase("/error")) {
+            java.util.List<String> errs = com.voidclient.notification.NotificationManager.getInstance().getLastErrors(10);
+            if (errs.isEmpty()) {
+                addHistory("\u00a77[Voidfall] \u00a7fNo recent errors.");
+            } else {
+                addHistory("\u00a77[Voidfall] \u00a7fLast " + errs.size() + " error(s):");
+                for (int i = 0; i < errs.size(); i++) {
+                    addHistory("\u00a7c  " + (i + 1) + ". " + errs.get(i));
+                }
+            }
+            inputBuffer = "";
+            cursorPos = 0;
+            return;
+        }
         addHistory("\u00a77> \u00a7f" + msg);
         // Track in command history (skip duplicates of the last entry)
         if (commandHistory.isEmpty() || !commandHistory.get(commandHistory.size() - 1).equals(msg)) {
@@ -312,11 +326,33 @@ public class AiChatScreen extends Screen {
         String[] lines = history.toArray(new String[0]);
         int totalLines = lines.length;
         int lineH = 12;
+        int maxLineWidth = PANEL_W - PADDING * 2 - 8;
+        // Batch 6: word-wrap each line at maxLineWidth
+        java.util.List<String> wrapped = new java.util.ArrayList<>();
+        for (String line : lines) {
+            if (tr.getWidth(line) <= maxLineWidth) {
+                wrapped.add(line);
+            } else {
+                StringBuilder cur = new StringBuilder();
+                for (String word : line.split(" ")) {
+                    String candidate = cur.length() == 0 ? word : cur + " " + word;
+                    if (tr.getWidth(candidate) > maxLineWidth && cur.length() > 0) {
+                        wrapped.add(cur.toString());
+                        cur = new StringBuilder(word);
+                    } else {
+                        cur = new StringBuilder(candidate);
+                    }
+                }
+                if (cur.length() > 0) wrapped.add(cur.toString());
+            }
+        }
+        String[] wrappedLines = wrapped.toArray(new String[0]);
+        totalLines = wrappedLines.length;
         int firstVisible = Math.max(0, totalLines - HISTORY_LINES - (int) scrollOffset);
         int lastVisible = Math.min(totalLines, firstVisible + HISTORY_LINES);
         int drawY = histY + 4;
         for (int i = firstVisible; i < lastVisible; i++) {
-            context.drawTextWithShadow(tr, lines[i], x + PADDING + 4, drawY, VoidRender.TEXT);
+            context.drawTextWithShadow(tr, wrappedLines[i], x + PADDING + 4, drawY, VoidRender.TEXT);
             drawY += lineH;
         }
 
