@@ -183,6 +183,27 @@ public class SettingsUI extends VoidScreen {
                 VoidWidgets.slider("settings:star-intensity", context, this.textRenderer, cx + 100, y + 5, 150,
                     visuals.starfieldIntensity, 0f, 1f, 0.05f,
                     Math.round(visuals.starfieldIntensity * 100) + "%", sliderDragTab == 5);
+                y += 40;
+                // AI Assistant section
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lAI Assistant"), cx, y, VoidRender.COLOR_ACCENT);
+                y += 20;
+                com.voidclient.ai.AiOrchestrator ai = com.voidclient.ai.AiOrchestrator.getInstance();
+                context.drawTextWithShadow(this.textRenderer, Text.of("Enabled"), cx, y + 5, VoidRender.COLOR_TEXT);
+                VoidRender.toggle("settings:ai-enabled", context, cx + 250, y, ai.isEnabled());
+                y += 30;
+                String statusText = ai.isEnabled() ? "§aConnected" : "§cDisabled";
+                context.drawTextWithShadow(this.textRenderer, Text.of("Status: " + statusText + " §7| State: §b" + ai.getCurrentState()),
+                    cx, y + 5, VoidRender.TEXT_2);
+                y += 25;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7Endpoint: §f" + ai.getEndpoint()), cx, y + 5, VoidRender.TEXT_2);
+                y += 20;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7Model: §f" + ai.getModel()), cx, y + 5, VoidRender.TEXT_2);
+                y += 20;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7Schematics: §f" + com.voidclient.ai.SchematicLibrary.getInstance().getCount() + " loaded"),
+                    cx, y + 5, VoidRender.TEXT_2);
+                y += 25;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7Press §f; §7in-game to open AI chat"),
+                    cx, y + 5, VoidRender.TEXT_3);
             }
         }
         
@@ -400,6 +421,14 @@ public class SettingsUI extends VoidScreen {
                     SoundManager.getInstance().playToggle();
                     config.visuals.highContrast = !config.visuals.highContrast;
                     config.save();
+                    return true;
+                }
+                // AI enabled toggle (positioned below high-contrast in the AI section)
+                int aiToggleY = contentY - 5 + 170;  // rough offset to land in AI section
+                if (mouseX >= visualToggleX && mouseX <= visualToggleX + 44 && mouseY >= aiToggleY && mouseY <= aiToggleY + 20) {
+                    SoundManager.getInstance().playToggle();
+                    com.voidclient.ai.AiOrchestrator.getInstance().setEnabled(
+                        !com.voidclient.ai.AiOrchestrator.getInstance().isEnabled());
                     return true;
                 }
                 // Background intensity slider
