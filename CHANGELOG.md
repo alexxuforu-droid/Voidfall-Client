@@ -1,5 +1,27 @@
 # Changelog
 
+## [4.0.1] — Voidfall Final+
+
+### Added
+
+- **Browser input wiring.** `MouseMixin` forwards `waswasLeftButtonClicked/Right/Middle` + cursor move to `BrowserOverlay` at the post-GLFW poll point (`Mouse#tick`). `KeyboardMixin` forwards `onKey` to the browser when cursor is over the panel, cancelling vanilla key handling. Browser is now fully interactive in-game (click links, type in fields, navigate history).
+- **Esc closes the browser.** `GameMenuInterceptMixin` cancels `MinecraftClient#openGameMenu` when the browser is alive — Esc now closes the panel instead of opening the pause menu.
+- **AI chat HUD overlay.** Press `;` to toggle `AiChatScreen` — in-game Screen overlay with scrolling message history (12 visible lines), text input field with blinking cursor, Enter to send, Esc/click-outside to close. Doesn't pause the game. Renders over the world without dimming.
+- **AI orchestrator wired to modules.** State machine no longer jumps straight to DONE. `GATHERING` polls `InventoryManager` until resources met; `BUILDING` drives `BlueprintPlacer`; `FIGHTING` enables `KillAura` at capped power level; `MOVING` uses `PathFinder.findPath + startPathing` with coordinate parsing.
+- **`BlueprintPlacer`** throttled block-placement system (1 block per 50ms), uses `PlayerController.placeBlock`, inventory-checks before placing, tracks placed/skipped counts.
+- **Real schematic block data.** 3 starter structures ship with full JSON block data: `small_house` (7×6×7, ~90 blocks), `watchtower` (5×10×5), `wall` (16×5×1, 81 blocks). Loaded from `/assets/voidclient/schematics/{name}.json`.
+- **Settings UI AI section.** Visuals tab now shows: Enabled toggle, Status (Connected/Disabled), State, Endpoint, Model, Schematics count, hotkey hint. Toggle routes through `AiOrchestrator.setEnabled()`.
+- **27 schematic metadata entries** total (shelters, defensive, functional, storage, decoration, special). 3 have block data; 24 are metadata-only.
+
+### Fixed
+
+- `launcher/auth.go#requestDeviceCodeV2` — `strings.SplitN(msg, ": ", 2)[1]` could panic with index-out-of-range when `postForm` returned an error body without `": "`. Replaced with bounds-checked `strings.Index` scan that falls through cleanly.
+- `launcher/auth.go#ensureFreshMC` — removed redundant `func() (string, bool) { return a.msaClientID() }()` closure; replaced with direct call.
+- `launcher/ai.go#ollamaModels` — 1.2s HTTP timeout was too tight for cold Ollama (model loading); bumped to 5s.
+- `launcher/ai.go#ollamaUnavailable` — replaced one-line closure with explicit early-return for readability.
+
+---
+
 ## [4.0.0] — Voidfall Final
 
 ### Added
