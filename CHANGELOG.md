@@ -1,5 +1,35 @@
 # Changelog
 
+## [4.0.2] — Voidfall Polish
+
+### Added
+
+- **Browser drag-to-move.** Drag the empty area of the address bar to move the panel; resize grip in the bottom-right corner resizes.
+- **Browser panel persistence.** Panel position, size, and quality mode persist to `config.json`, restored on next launch.
+- **Browser fade-in animation.** 220ms ease-out on open.
+- **Browser bookmark navigation.** `BrowserOverlay.navigateTo(name|url)` resolves bookmark names (`youtube`, `polly`, `github`, `startpage`) and auto-prefixes `https://` if needed.
+- **AI chat history persistence.** History saved to `config/voidclient/ai_chat_history.txt`, restored on next open.
+- **AI chat command history.** Up/Down arrows recall previously sent commands (separate from view-scroll). Draft is saved when navigating history and restored at the end.
+- **AI chat Shift+Enter newline.**
+- **AI chat `/clear` command** (typed in the input).
+- **AI chat busy indicator dot.** Pulses cyan when orchestrator is in a non-idle state.
+- **`/voidfall ai cancel`** aborts running AI task, stops BlueprintPlacer + PathFinder, disables any modules the orchestrator enabled, clears undo stack.
+- **`/voidfall browser open|close|navigate <target>|status|quality`** subcommands.
+- **`/voidfall blueprint status|cancel`** subcommands.
+- **`BlueprintPlacer` speed modes.** SLOW (200ms), NORMAL (50ms default), FAST (15ms).
+- **`BlueprintPlacer` undo stack.** Capped at 256 entries; `undoLast()`, `getUndoSize()`, `clearUndo()`.
+- **SettingsUI keybinds tab** shows all 10 hotkeys (browser B/X/G, AI chat `;`, plus existing).
+- **24 new tests** covering AI action parsing, schematic library contract, and VoidConfig defaults/migrations.
+
+### Fixed
+
+- `BrowserOverlay.render()` now null-checks `MinecraftClient.getInstance()` + `textRenderer` + `getWindow()` before use.
+- `BrowserOverlay.tick()` wraps `MCEF.getApp()` in try/catch; null app handle triggers `close()`.
+- `AiOrchestrator.onChatMessage()` cancels the running task automatically when a new command arrives mid-execution.
+- `AiOrchestrator.cancel()` clears undo stack and disables modules (`Scaffold`, `Nuker`, `KillAura`) it may have enabled.
+
+---
+
 ## [4.0.1] — Voidfall Final+
 
 ### Added
