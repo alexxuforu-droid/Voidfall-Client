@@ -168,6 +168,21 @@ public class SettingsUI extends VoidScreen {
                 y += 30;
                 context.drawTextWithShadow(this.textRenderer, Text.of("Reduced particles"), cx, y + 5, VoidRender.COLOR_TEXT);
                 VoidRender.toggle("settings:reduced-particles", context, cx + 250, y, visuals.reducedParticles);
+                y += 30;
+                context.drawTextWithShadow(this.textRenderer, Text.of("High contrast"), cx, y + 5, VoidRender.COLOR_TEXT);
+                VoidRender.toggle("settings:high-contrast", context, cx + 250, y, visuals.highContrast);
+                y += 40;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lBackground Intensity"), cx, y, VoidRender.COLOR_TEXT);
+                y += 20;
+                context.drawTextWithShadow(this.textRenderer, Text.of("Background"), cx, y + 5, VoidRender.COLOR_TEXT);
+                VoidWidgets.slider("settings:bg-intensity", context, this.textRenderer, cx + 100, y + 5, 150,
+                    visuals.backgroundIntensity, 0f, 1f, 0.05f,
+                    Math.round(visuals.backgroundIntensity * 100) + "%", sliderDragTab == 4);
+                y += 30;
+                context.drawTextWithShadow(this.textRenderer, Text.of("Starfield"), cx, y + 5, VoidRender.COLOR_TEXT);
+                VoidWidgets.slider("settings:star-intensity", context, this.textRenderer, cx + 100, y + 5, 150,
+                    visuals.starfieldIntensity, 0f, 1f, 0.05f,
+                    Math.round(visuals.starfieldIntensity * 100) + "%", sliderDragTab == 5);
             }
         }
         
@@ -381,6 +396,32 @@ public class SettingsUI extends VoidScreen {
                     config.save();
                     return true;
                 }
+                if (mouseX >= visualToggleX && mouseX <= visualToggleX + 44 && mouseY >= visualToggleY + 90 && mouseY <= visualToggleY + 110) {
+                    SoundManager.getInstance().playToggle();
+                    config.visuals.highContrast = !config.visuals.highContrast;
+                    config.save();
+                    return true;
+                }
+                // Background intensity slider
+                int bgSliderX = contentX + 15 + 100;
+                int bgSliderY = contentY + 15 + 25 + 90 + 20;
+                if (mouseX >= bgSliderX && mouseX <= bgSliderX + 150 && mouseY >= bgSliderY && mouseY <= bgSliderY + 20) {
+                    sliderDragging = true;
+                    sliderDragTab = 4;
+                    double pct = (mouseX - bgSliderX) / 150.0;
+                    config.visuals.backgroundIntensity = (float) Math.max(0, Math.min(1, pct));
+                    config.save();
+                    return true;
+                }
+                int sfSliderY = bgSliderY + 30;
+                if (mouseX >= bgSliderX && mouseX <= bgSliderX + 150 && mouseY >= sfSliderY && mouseY <= sfSliderY + 20) {
+                    sliderDragging = true;
+                    sliderDragTab = 5;
+                    double pct = (mouseX - bgSliderX) / 150.0;
+                    config.visuals.starfieldIntensity = (float) Math.max(0, Math.min(1, pct));
+                    config.save();
+                    return true;
+                }
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
@@ -390,8 +431,17 @@ public class SettingsUI extends VoidScreen {
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
         if (sliderDragging) {
             int contentX0 = 30 + 15;
-            double pct = (mx - contentX0) / 200.0;
-            guiScaleValue = (float) Math.max(0, Math.min(1, pct));
+            if (sliderDragTab == 4 || sliderDragTab == 5) {
+                int bgSliderX = contentX0 + 100;
+                double pct = (mx - bgSliderX) / 150.0;
+                float v = (float) Math.max(0, Math.min(1, pct));
+                if (sliderDragTab == 4) config.visuals.backgroundIntensity = v;
+                else config.visuals.starfieldIntensity = v;
+                config.save();
+            } else {
+                double pct = (mx - contentX0) / 200.0;
+                guiScaleValue = (float) Math.max(0, Math.min(1, pct));
+            }
             return true;
         }
         return super.mouseDragged(mx, my, button, dx, dy);
@@ -402,6 +452,7 @@ public class SettingsUI extends VoidScreen {
         if (button == 0 && sliderDragging) {
             sliderDragging = false;
             guiScaleActive = false;
+            sliderDragTab = -1;
             return true;
         }
         return super.mouseReleased(mx, my, button);

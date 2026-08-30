@@ -146,11 +146,50 @@ public class VoidConfig {
         instance.visuals.backgroundIntensity = normalizeIntensity(instance.visuals.backgroundIntensity);
         instance.visuals.starfieldIntensity = normalizeIntensity(instance.visuals.starfieldIntensity);
         instance.visuals.uiScale = Math.max(0.75f, Math.min(1.5f, instance.visuals.uiScale));
-        
+
+        // Migrate stale module references — hotkeys and per-module settings may
+        // reference modules that were renamed or removed in a prior refactor.
+        instance.migrateStaleModuleReferences();
+
         // Load per-module settings
         instance.loadModuleSettings();
-        
+
         return instance;
+    }
+
+    /**
+     * Drops hotkey entries and per-module settings for modules that no longer
+     * exist in {@link ModuleManager}. Runs on every load; cheap when no drift.
+     */
+    private void migrateStaleModuleReferences() {
+        java.util.Set<String> valid = new java.util.HashSet<>(
+            ModuleManager.getInstance().getModuleNames());
+        int removedHotkeys = 0;
+        if (moduleHotkeys != null) {
+            var it = moduleHotkeys.entrySet().iterator();
+            while (it.hasNext()) {
+                if (!valid.contains(it.next().getKey())) {
+                    it.remove();
+                    removedHotkeys++;
+                }
+            }
+        }
+        int removedSettings = 0;
+        if (moduleSettings != null) {
+            var it = moduleSettings.entrySet().iterator();
+            while (it.hasNext()) {
+                if (!valid.contains(it.next().getKey())) {
+                    it.remove();
+                    removedSettings++;
+                }
+            }
+        }
+        if (removedHotkeys > 0 || removedSettings > 0) {
+            VoidClientMod.LOGGER.info(
+                "Config migration: dropped " + removedHotkeys
+                + " stale hotkey(s) and " + removedSettings + " stale module setting block(s)");
+            save();
+        }
     }
 
     private static float clamp01(float value) {
