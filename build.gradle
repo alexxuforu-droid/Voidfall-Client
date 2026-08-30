@@ -17,6 +17,7 @@ loom {
 
 repositories {
     mavenCentral()
+    maven { url = "https://keksuccino.github.io/maven/" }
 }
 
 dependencies {
@@ -24,6 +25,7 @@ dependencies {
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    modImplementation "de.keksuccino:mcef-fabric:2.2.0-1.21.1"
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }

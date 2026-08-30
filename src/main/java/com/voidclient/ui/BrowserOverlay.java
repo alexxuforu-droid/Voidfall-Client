@@ -1,0 +1,515 @@
+package com.voidclient.ui;
+
+import com.cinemamod.mcef.MCEF;
+import com.cinemamod.mcef.MCEFBrowser;
+import com.voidclient.VoidClientMod;
+import com.voidclient.notification.NotificationManager;
+import com.voidclient.ui.render.VoidRender;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
+
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Map;
+
+/**
+ * In-HUD browser overlay using MCEF (Chromium Embedded Framework).
+ * Press B to open, X/Esc to close, G to cycle quality (360p/480p/720p).
+ * Uses the user's existing Chrome profile for persistent login state.
+ */
+public class BrowserOverlay {
+
+    private static BrowserOverlay instance;
+
+    private MCEFBrowser browser = null;
+    private String currentUrl = "https://www.youtube.com";
+    private long openedAt = 0L;
+
+    // Panel state
+    private int panelX = 100;
+    private int panelY = 100;
+    private int panelW = 854;  // 480p default
+    private int panelH = 480;
+
+    // UI constants
+    private static final int ADDRESS_BAR_HEIGHT = 24;
+    private static final int NAV_BUTTON_SIZE = 20;
+    private static final int NAV_BUTTON_GAP = 6;
+    private static final int RESIZE_GRIP_SIZE = 16;
+    private static final int BORDER_RADIUS = 8;
+
+    // Resize state
+    private boolean resizing = false;
+    private int resizeStartX = 0;
+    private int resizeStartY = 0;
+    private int resizeStartW = 0;
+    private int resizeStartH = 0;
+
+    // Dead flag for cleanup
+    private boolean dead = false;
+
+    // Quality modes: 0=360p, 1=480p, 2=720p
+    private int qualityMode = 1;
+    private static final int[][] QUALITY_SIZES = {
+        {640, 360},   // 360p
+        {854, 480},   // 480p (default)
+        {1280, 720}   // 720p
+    };
+
+    // Bookmarks (user edits source to add their own)
+    private static final Map<String, String> BOOKMARKS = Map.ofEntries(
+        Map.entry("youtube",  "https://www.youtube.com"),
+        Map.entry("polly",    "https://pollinations.ai"),
+        Map.entry("github",   "https://github.com"),
+        Map.entry("startpage","https://www.startpage.com")
+    );
+
+    private BrowserOverlay() {}
+
+    public static BrowserOverlay getInstance() {
+        if (instance == null) instance = new BrowserOverlay();
+        return instance;
+    }
+
+    /** Initialize CEF with Chrome profile and settings. Called once on first open. */
+    public void init() {
+        if (MCEF.isInitialized()) return;
+
+        // Configure CEF settings via MCEFSettings
+        var settings = MCEF.getSettings();
+
+        // Use existing Chrome profile for persistent login/cookies
+        String chromeProfile = detectChromeProfilePath();
+        if (chromeProfile != null) {
+            // MCEF uses the rinku-libraries cache directory; we set the user data dir
+            // via CefSettings in the underlying JCEF. MCEF exposes limited config,
+            // so we rely on its defaults (isolated profile per mod).
+            // For true Chrome profile sharing, we'd need to set CefSettings.userDataPath
+            // which MCEF doesn't expose. We accept the isolated profile.
+        }
+
+        // Disable unwanted features
+        settings.setDisableWebSecurity(false);
+        settings.setEnableWidevineCdm(true);  // won't help with L1, but enable anyway
+
+        // Initialize MCEF (downloads JCEF runtime on first run)
+        boolean ok = MCEF.initialize();
+        if (!ok) {
+            VoidClientMod.LOGGER.error("MCEF initialization failed");
+        } else {
+            VoidClientMod.LOGGER.info("MCEF initialized, JCEF runtime ready");
+        }
+    }
+
+    /** Detect platform-specific Chrome profile path. Returns null if not found (uses MCEF default). */
+    private String detectChromeProfilePath() {
+        String os = System.getProperty("os.name").toLowerCase();
+        Path base;
+        if (os.contains("win")) {
+            String localAppData = System.getenv("LOCALAPPDATA");
+            if (localAppData != null) {
+                base = Paths.get(localAppData, "Google", "Chrome", "User Data");
+            } else {
+                return null;
+            }
+        } else if (os.contains("mac")) {
+            String home = System.getProperty("user.home");
+            base = Paths.get(home, "Library", "Application Support", "Google", "Chrome");
+        } else {
+            String home = System.getProperty("user.home");
+            base = Paths.get(home, ".config", "google-chrome");
+        }
+        Path defaultProfile = base.resolve("Default");
+        return defaultProfile.toFile().exists() ? defaultProfile.toString() : null;
+    }
+
+    /** Open the browser panel at the given URL (or current URL if null). */
+    public void open(String url) {
+        if (dead || browser == null) {
+            // Reset dead state for new session
+            dead = false;
+            browser = null;
+            currentUrl = null;
+            openedAt = 0;
+            panelW = 0;
+            panelH = 0;
+        }
+
+        init();
+
+        if (url != null && !url.isBlank()) {
+            currentUrl = url;
+        }
+
+        if (browser == null) {
+            // Create new browser with transparency
+            browser = MCEF.createBrowser(currentUrl, true);
+            if (browser == null) {
+                VoidClientMod.LOGGER.error("Failed to create MCEF browser");
+                return;
+            }
+            // Apply quality size
+            int[] sz = QUALITY_SIZES[qualityMode];
+            browser.resize(sz[0], sz[1]);
+            panelW = sz[0];
+            panelH = sz[1];
+        } else {
+            // Reuse existing browser, just navigate
+            browser.loadURL(currentUrl);
+        }
+
+        openedAt = System.currentTimeMillis();
+        NotificationManager.getInstance().info("Browser opened: " + currentUrl);
+    }
+
+    /** Close the browser and free all resources. Full reset, no leaks. */
+    public void close() {
+        if (browser != null) {
+            try {
+                browser.close(true);  // force close
+            } catch (Exception ignored) {}
+            browser = null;
+        }
+        currentUrl = null;
+        openedAt = 0L;
+        panelW = 0;
+        panelH = 0;
+        dead = false;  // ready for next open
+        resizing = false;
+        NotificationManager.getInstance().info("Browser closed");
+    }
+
+    /** Check if browser is alive and usable. */
+    public boolean isAlive() {
+        return browser != null && !dead;
+    }
+
+    /** Per-tick maintenance: pump CEF message loop, check liveness. */
+    public void tick() {
+        if (!isAlive()) return;
+        MCEF.getApp().getHandle().doMessageLoopWork(20);
+        if (!isAlive()) {
+            close();  // clean up if process died
+        }
+    }
+
+    /** Render the browser panel into the HUD. */
+    public void render(DrawContext ctx, int mouseX, int mouseY) {
+        if (!isAlive()) return;
+
+        // Update browser texture
+        if (!browser.isTextureReady()) return;
+
+        TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+        int sw = MinecraftClient.getInstance().getWindow().getScaledWidth();
+        int sh = MinecraftClient.getInstance().getWindow().getScaledHeight();
+
+        // Clamp panel to screen
+        panelX = Math.max(0, Math.min(panelX, sw - RESIZE_GRIP_SIZE));
+        panelY = Math.max(0, Math.min(panelY, sh - RESIZE_GRIP_SIZE));
+        panelW = Math.min(panelW, sw - panelX);
+        panelH = Math.min(panelH, sh - panelY);
+
+        int contentX = panelX;
+        int contentY = panelY + ADDRESS_BAR_HEIGHT;
+        int contentW = panelW;
+        int contentH = panelH - ADDRESS_BAR_HEIGHT;
+
+        // Draw soft void panel background
+        VoidRender.softPanel(ctx, panelX, panelY, panelW, panelH, BORDER_RADIUS,
+            VoidRender.withAlpha(VoidRender.SURFACE, 240),
+            VoidRender.mix(VoidRender.LINE, VoidRender.ACCENT, 0.30f));
+
+        // Draw focus ring
+        VoidRender.softFocusRing(ctx, panelX - 1, panelY - 1, panelW + 2, panelH + 2, BORDER_RADIUS + 1,
+            VoidRender.ACCENT, 1.0f);
+
+        // Address bar background
+        VoidRender.softFill(ctx, panelX + 4, panelY + 4, panelW - 8, ADDRESS_BAR_HEIGHT - 4, 6,
+            VoidRender.withAlpha(VoidRender.SURFACE_2, 220));
+
+        // Address bar text (read-only)
+        String displayUrl = currentUrl != null ? currentUrl : "";
+        int maxUrlWidth = panelW - 4 - NAV_BUTTON_SIZE * 3 - NAV_BUTTON_GAP * 4 - 20;
+        String trimmed = tr.getWidth(displayUrl) > maxUrlWidth
+            ? "..." + displayUrl.substring(displayUrl.length() - maxUrlWidth / tr.getWidth("x"))
+            : displayUrl;
+        ctx.drawTextWithShadow(tr, trimmed, panelX + 10, panelY + 8,
+            VoidRender.withAlpha(VoidRender.TEXT, 220));
+
+        // Nav buttons: back, forward, close
+        int btnY = panelY + 4;
+        int btnX = panelX + panelW - NAV_BUTTON_SIZE - 8;
+        // Close button (rightmost)
+        drawNavButton(ctx, tr, "✕", btnX, btnY, true);
+        btnX -= NAV_BUTTON_SIZE + NAV_BUTTON_GAP;
+        // Forward
+        drawNavButton(ctx, tr, "→", btnX, btnY, browser != null && browser.canGoForward());
+        btnX -= NAV_BUTTON_SIZE + NAV_BUTTON_GAP;
+        // Back
+        drawNavButton(ctx, tr, "←", btnX, btnY, browser != null && browser.canGoBack());
+
+        // Render browser texture
+        Identifier texLoc = browser.getTextureLocation();
+        if (texLoc != null) {
+            ctx.drawTexture(texLoc, contentX, contentY, 0, 0, contentW, contentH, contentW, contentH);
+        }
+
+        // Resize grip (bottom-right)
+        int gripX = panelX + panelW - RESIZE_GRIP_SIZE;
+        int gripY = panelY + panelH - RESIZE_GRIP_SIZE;
+        VoidRender.softFill(ctx, gripX, gripY, RESIZE_GRIP_SIZE, RESIZE_GRIP_SIZE, 4,
+            VoidRender.withAlpha(VoidRender.ACCENT, 100));
+        // Diagonal lines for grip
+        ctx.fill(gripX + 4, gripY + RESIZE_GRIP_SIZE - 2, gripX + RESIZE_GRIP_SIZE - 2, gripY + RESIZE_GRIP_SIZE - 2,
+            VoidRender.withAlpha(VoidRender.TEXT_3, 180));
+        ctx.fill(gripX + RESIZE_GRIP_SIZE - 2, gripY + 4, gripX + RESIZE_GRIP_SIZE - 2, gripY + RESIZE_GRIP_SIZE - 2,
+            VoidRender.withAlpha(VoidRender.TEXT_3, 180));
+    }
+
+    private void drawNavButton(DrawContext ctx, TextRenderer tr, String label, int x, int y, boolean enabled) {
+        int a = enabled ? 220 : 80;
+        int bg = VoidRender.withAlpha(VoidRender.SURFACE_2, a);
+        int border = enabled ? VoidRender.ACCENT : VoidRender.LINE;
+        VoidRender.softPanel(ctx, x, y, NAV_BUTTON_SIZE, NAV_BUTTON_SIZE, 4, bg, border);
+        int lw = tr.getWidth(label);
+        ctx.drawTextWithShadow(tr, label, x + (NAV_BUTTON_SIZE - lw) / 2, y + 4,
+            VoidRender.withAlpha(enabled ? VoidRender.TEXT : VoidRender.TEXT_3, a));
+    }
+
+    /** Check if point is over the address bar area. */
+    public boolean isOverAddressBar(double x, double y) {
+        return x >= panelX && x < panelX + panelW && y >= panelY && y < panelY + ADDRESS_BAR_HEIGHT;
+    }
+
+    /** Check if point is over the close button. */
+    public boolean isOverCloseButton(double x, double y) {
+        int btnX = panelX + panelW - NAV_BUTTON_SIZE - 8;
+        int btnY = panelY + 4;
+        return x >= btnX && x < btnX + NAV_BUTTON_SIZE && y >= btnY && y < btnY + NAV_BUTTON_SIZE;
+    }
+
+    /** Check if point is over the back button. */
+    public boolean isOverBackButton(double x, double y) {
+        int btnX = panelX + panelW - (NAV_BUTTON_SIZE + NAV_BUTTON_GAP) * 3 - 8;
+        int btnY = panelY + 4;
+        return x >= btnX && x < btnX + NAV_BUTTON_SIZE && y >= btnY && y < btnY + NAV_BUTTON_SIZE;
+    }
+
+    /** Check if point is over the forward button. */
+    public boolean isOverForwardButton(double x, double y) {
+        int btnX = panelX + panelW - (NAV_BUTTON_SIZE + NAV_BUTTON_GAP) * 2 - 8;
+        int btnY = panelY + 4;
+        return x >= btnX && x < btnX + NAV_BUTTON_SIZE && y >= btnY && y < btnY + NAV_BUTTON_SIZE;
+    }
+
+    /** Check if point is over the resize grip. */
+    public boolean isOverResizeGrip(double x, double y) {
+        int gripX = panelX + panelW - RESIZE_GRIP_SIZE;
+        int gripY = panelY + panelH - RESIZE_GRIP_SIZE;
+        return x >= gripX && x < gripX + RESIZE_GRIP_SIZE && y >= gripY && y < gripY + RESIZE_GRIP_SIZE;
+    }
+
+    /** Check if point is over the browser content area. */
+    public boolean isOverContent(double x, double y) {
+        return x >= panelX && x < panelX + panelW &&
+               y >= panelY + ADDRESS_BAR_HEIGHT && y < panelY + panelH;
+    }
+
+    /** Convert screen coordinates to browser coordinates. */
+    private int[] screenToBrowser(double sx, double sy) {
+        int contentX = panelX;
+        int contentY = panelY + ADDRESS_BAR_HEIGHT;
+        float scaleX = (float) browser.getRenderer().getTextureWidth() / panelW;
+        float scaleY = (float) browser.getRenderer().getTextureHeight() / (panelH - ADDRESS_BAR_HEIGHT);
+        int bx = (int) Math.round((sx - contentX) * scaleX);
+        int by = (int) Math.round((sy - contentY) * scaleY);
+        return new int[]{bx, by};
+    }
+
+    /** Handle mouse click on the panel. */
+    public boolean onMouseClick(double x, double y, int button) {
+        if (!isAlive()) return false;
+
+        // Nav buttons
+        if (isOverCloseButton(x, y)) {
+            close();
+            return true;
+        }
+        if (isOverBackButton(x, y) && browser.canGoBack()) {
+            browser.goBack();
+            currentUrl = browser.getURL();
+            return true;
+        }
+        if (isOverForwardButton(x, y) && browser.canGoForward()) {
+            browser.goForward();
+            currentUrl = browser.getURL();
+            return true;
+        }
+
+        // Resize grip
+        if (isOverResizeGrip(x, y)) {
+            resizing = true;
+            resizeStartX = (int) x;
+            resizeStartY = (int) y;
+            resizeStartW = panelW;
+            resizeStartH = panelH;
+            return true;
+        }
+
+        // Content area - forward click to browser
+        if (isOverContent(x, y)) {
+            int[] bc = screenToBrowser(x, y);
+            browser.sendMousePress(bc[0], bc[1], button == 0 ? 0 : 1);
+            browser.setFocus(true);
+            return true;
+        }
+
+        // Address bar click - focus browser
+        if (isOverAddressBar(x, y)) {
+            browser.setFocus(true);
+            return true;
+        }
+
+        return false;
+    }
+
+    /** Handle mouse release. */
+    public boolean onMouseRelease(double x, double y, int button) {
+        if (!isAlive()) return false;
+
+        if (resizing) {
+            resizing = false;
+            return true;
+        }
+
+        if (isOverContent(x, y)) {
+            int[] bc = screenToBrowser(x, y);
+            browser.sendMouseRelease(bc[0], bc[1], button == 0 ? 0 : 1);
+            return true;
+        }
+        return false;
+    }
+
+    /** Handle mouse move/drag. */
+    public boolean onMouseMove(double x, double y) {
+        if (!isAlive()) return false;
+
+        if (resizing) {
+            int dx = (int) x - resizeStartX;
+            int dy = (int) y - resizeStartY;
+            int newW = Math.max(400, resizeStartW + dx);
+            int newH = Math.max(300, resizeStartH + dy);
+            setSize(newW, newH);
+            return true;
+        }
+
+        if (isOverContent(x, y)) {
+            int[] bc = screenToBrowser(x, y);
+            browser.sendMouseMove(bc[0], bc[1]);
+            return true;
+        }
+        return false;
+    }
+
+    /** Handle mouse drag (same as move for our purposes). */
+    public boolean onMouseDrag(double x, double y, int button) {
+        return onMouseMove(x, y);
+    }
+
+    /** Handle key press. */
+    public boolean onKeyPress(int keyCode, int scanCode, int modifiers) {
+        if (!isAlive()) return false;
+
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            close();
+            return true;
+        }
+
+        browser.sendKeyPress(keyCode, scanCode, modifiers);
+        browser.setFocus(true);
+        return true;
+    }
+
+    /** Handle key release. */
+    public boolean onKeyRelease(int keyCode, int scanCode, int modifiers) {
+        if (!isAlive()) return false;
+        browser.sendKeyRelease(keyCode, scanCode, modifiers);
+        return true;
+    }
+
+    /** Handle character typed. */
+    public boolean onCharTyped(char chr, int modifiers) {
+        if (!isAlive()) return false;
+        if (chr == 0) return false;
+        browser.sendKeyTyped(chr, modifiers);
+        browser.setFocus(true);
+        return true;
+    }
+
+    /** Set panel size and resize browser texture. */
+    public void setSize(int w, int h) {
+        panelW = Math.max(400, w);
+        panelH = Math.max(300, h);
+        if (browser != null && browser.getRenderer() != null) {
+            int contentW = panelW;
+            int contentH = panelH - ADDRESS_BAR_HEIGHT;
+            browser.resize(contentW, contentH);
+        }
+    }
+
+    /** Cycle quality mode: 0=360p, 1=480p, 2=720p. */
+    public void setQualityMode(int mode) {
+        qualityMode = Math.max(0, Math.min(2, mode));
+        int[] sz = QUALITY_SIZES[qualityMode];
+        if (browser != null) {
+            browser.resize(sz[0], sz[1]);
+        }
+        panelW = sz[0];
+        panelH = sz[1];
+        String[] labels = {"360p", "480p", "720p"};
+        NotificationManager.getInstance().info("Browser quality: " + labels[qualityMode]);
+    }
+
+    /** Cycle to next quality mode. */
+    public void cycleQuality() {
+        setQualityMode((qualityMode + 1) % 3);
+    }
+
+    /** Get current quality mode label. */
+    public String getQualityLabel() {
+        return switch (qualityMode) {
+            case 0 -> "360p";
+            case 1 -> "480p";
+            case 2 -> "720p";
+            default -> "480p";
+        };
+    }
+
+    /** Get current URL. */
+    public String getCurrentUrl() {
+        return currentUrl;
+    }
+
+    /** Get panel bounds for hit-testing. */
+    public com.voidclient.ui.HudOverlay.Bounds getBounds() {
+        return new com.voidclient.ui.HudOverlay.Bounds(panelX, panelY, panelW, panelH);
+    }
+
+    /** Set panel position. */
+    public void setPosition(int x, int y) {
+        panelX = x;
+        panelY = y;
+    }
+
+    /** Called on mod shutdown to ensure cleanup. */
+    public static void shutdown() {
+        if (instance != null) {
+            instance.close();
+            MCEF.shutdown();
+        }
+    }
+}

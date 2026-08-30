@@ -37,6 +37,7 @@ import com.voidclient.notification.NotificationManager;
 import com.voidclient.preset.PresetManager;
 import com.voidclient.ui.VoidUI;
 import com.voidclient.ui.HudOverlay;
+import com.voidclient.ui.BrowserOverlay;
 import com.voidclient.ui.render.VoidRender;
 import com.voidclient.visual.ESPModule;
 import com.voidclient.visual.render.ESPRenderer;
@@ -67,6 +68,9 @@ public class VoidClientMod implements ClientModInitializer {
     private KeyBinding pauseKey;
     private KeyBinding toggleHudKey;
     private KeyBinding paletteKey;
+    private KeyBinding toggleBrowserKey;
+    private KeyBinding closeBrowserKey;
+    private KeyBinding qualityModeKey;
     
     private VoidConfig config;
     private ModuleManager moduleManager;
@@ -139,6 +143,10 @@ public class VoidClientMod implements ClientModInitializer {
         pauseKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.pause", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P, "category.voidclient"));
         toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.togglehud", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, "category.voidclient"));
         paletteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.palette", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O, "category.voidclient"));
+        // Browser hotkeys
+        toggleBrowserKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.togglebrowser", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.voidclient"));
+        closeBrowserKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.closebrowser", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_X, "category.voidclient"));
+        qualityModeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.voidclient.qualitymode", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.voidclient"));
     }
     
     private void registerEvents() {
@@ -172,8 +180,14 @@ public class VoidClientMod implements ClientModInitializer {
             while (pauseKey.wasPressed()) togglePause();
             while (toggleHudKey.wasPressed()) HudOverlay.getInstance().toggle();
             while (paletteKey.wasPressed()) togglePalette();
+            while (toggleBrowserKey.wasPressed()) handleToggleBrowser();
+            while (closeBrowserKey.wasPressed()) handleCloseBrowser();
+            while (qualityModeKey.wasPressed()) handleCycleQuality();
             com.voidclient.visual.render.WaypointManager.getInstance().tick();
             
+            // Browser tick
+            BrowserOverlay.getInstance().tick();
+
             // Per-module hotkeys (Phase 1.3)
             HotkeyManager.getInstance().tick(client);
             
@@ -257,6 +271,7 @@ public class VoidClientMod implements ClientModInitializer {
             AIDecisionEngine.getInstance().stop();
             LLMManager.getInstance().shutdown();
             SwarmCoordinator.getInstance().stop();
+            BrowserOverlay.shutdown();
         }));
     }
     
@@ -269,6 +284,23 @@ public class VoidClientMod implements ClientModInitializer {
         } else {
             mc.setScreen(new com.voidclient.ui.PaletteScreen());
         }
+    }
+
+    private void handleToggleBrowser() {
+        var browser = BrowserOverlay.getInstance();
+        if (browser.isAlive()) {
+            browser.open(null);  // raise existing
+        } else {
+            browser.open(null);  // open with last URL or default
+        }
+    }
+
+    private void handleCloseBrowser() {
+        BrowserOverlay.getInstance().close();
+    }
+
+    private void handleCycleQuality() {
+        BrowserOverlay.getInstance().cycleQuality();
     }
 
     public void toggleQuickStart() {

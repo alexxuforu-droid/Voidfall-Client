@@ -10,8 +10,8 @@ A Fabric mod for Minecraft 1.21.1 adding a soft-themed HUD, module system, and a
 - **Module system** — combat (KillAura, AutoCrystal, Velocity, Reach, AutoBlock, etc.), movement (Fly, Scaffold, NoSlow, Phase, Timer, Elytra), mining (AutoMiner, Nuker, VeinMiner, InstantMine, PacketMine), safety (AutoTotem, NoFall, SafetySystem), utility (AutoBridge, AutoTool, InventorySort, Goto), visual (Freecam, Fullbright). Toggle via keybinds or the in-game UI (`Right Shift` by default).
 - **Settings UI** — searchable tabs: General (theme, GUI scale, notifications, HUD), Controls (keybinds reference), Safety, Automation, Visuals (reduced motion/glow/particles, high contrast, background intensity, starfield intensity).
 - **Stop button** — click **STOP ALL** in the modules panel footer to instantly disable every module; warning toast confirms.
-- **Browser overlay** — press `B` to open a CEF-backed browser panel (854×480 default). Uses your existing Chrome profile so you're already logged in to Google/YouTube. Press `X` / `Esc` / click ✕ to close. `G` cycles quality: 360p / 480p / 720p. Bookmarks: YouTube, Pollinations, GitHub, Startpage.
-- **AI assistant** — off by default. Configure an Ollama endpoint (`http://localhost:11434`) and model (default `llama3.1:8b`) in Settings → Visuals → AI Assistant. Type natural-language commands in chat ("build me a castle", "gather 64 wood", "attack nearest player"). The AI orchestrates existing modules (capped at level 1 on servers). 30+ schematics ship with the mod.
+- **Browser overlay** — press `B` to open a CEF-backed browser panel (854×480 default). Powered by [MCEF (Keksuccino's fork)](https://modrinth.com/mod/mcef-keksuccino), which embeds Chromium 151 and handles the runtime download automatically on first use. Press `X` / `Esc` / click ✕ to close. `G` cycles quality: 360p (640×360) / 480p (854×480, default) / 720p (1280×720). Address bar shows the current URL; click `←` / `→` to navigate history. Resize grip in the bottom-right corner. Bookmarks: YouTube, Pollinations, GitHub, Startpage.
+- **AI assistant** — off by default. Configure an Ollama endpoint (`http://localhost:11434`) and model (default `qwen2.5:1.5b`) in the launcher's AI settings. Type natural-language commands in chat ("build me a castle", "gather 64 wood", "attack nearest player"). The AI orchestrates existing modules (capped at level 1 on servers).
 
 ---
 
@@ -46,7 +46,8 @@ The output jar is at `build/libs/voidfall-client-<version>.jar`.
 1. Install [Fabric Loader 0.16+](https://fabricmc.net/use/) for Minecraft 1.21.1.
 2. Drop `fabric-api-0.105.0+1.21.1.jar` (from `launcher/libs/`) into your instance's `mods/` folder.
 3. Drop the built `voidfall-client-<version>.jar` into `mods/`.
-4. Launch the Fabric profile.
+4. **Optional: install [MCEF (Keksuccino's fork)](https://modrinth.com/mod/mcef-keksuccino) `2.2.0` for 1.21.1** — required only for the in-game browser overlay (press `B`). On first browser open, MCEF downloads the Chromium runtime (~150 MB) into `<instance>/rinku-libraries/`. This download happens once.
+5. Launch the Fabric profile.
 
 ---
 
@@ -55,8 +56,9 @@ The output jar is at `build/libs/voidfall-client-<version>.jar`.
 The repo includes a Go launcher (`launcher/`) that:
 - Downloads/installs Fabric Loader + Fabric API automatically
 - Installs the mod jar into the instance
+- **Optional: downloads MCEF 2.2.0 (browser prerequisite) into the instance `mods/` folder** so the browser overlay works out of the box
 - Provisions **Ollama** on first run (Windows via `winget`, macOS/Linux via official installer)
-- Pulls the default AI model (`llama3.1:8b`)
+- Pulls the default AI model (`qwen2.5:1.5b`)
 - Manages single-instance locking and SHA-256 jar verification
 
 ```bash
@@ -90,7 +92,8 @@ All module keybinds can be rebound in Minecraft's Controls screen (search "Voidf
 ## Limitations
 
 - **YouTube premium content does not play.** YouTube Music, YouTube Originals, rented movies, and pay-per-view require Widevine L1 hardware DRM. This is a hard limitation of embedded CEF — same as OBS, Discord screen share, and every other embedded browser. Free YouTube works at the resolution you choose.
-- **AI assistant requires Ollama.** The feature is off by default. You must install Ollama (the launcher does this) and pull a model (`ollama pull llama3.1:8b` ≈ 4.7 GB). On servers, AI actions are capped at power level 1 (assist only) to respect anti-detection.
+- **Browser overlay requires MCEF.** Must install [MCEF 2.2.0 for 1.21.1](https://modrinth.com/mod/mcef-keksuccino) (Fabric) separately. On first browser open, MCEF downloads the Chromium 151 runtime (~150 MB) into `<instance>/rinku-libraries/`. Subsequent opens are instant. Without MCEF installed, pressing `B` shows a warning toast and nothing happens.
+- **AI assistant requires Ollama.** The feature is off by default. You must install Ollama (the launcher does this) and pull a model. On servers, AI actions are capped at power level 1 (assist only) to respect anti-detection.
 - **No god-class refactors.** ESPRenderer (955 lines), WorldUnderstanding (52 KB), AIDecisionEngine (42 KB) are working and untouched.
 - **No visual identity redesign.** Deep Void cyan-on-black is the final theme.
 
