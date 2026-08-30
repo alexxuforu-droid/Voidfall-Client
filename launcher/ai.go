@@ -264,3 +264,33 @@ func postJSONRaw(url string, body interface{}) ([]byte, error) {
 	}
 	return data, nil
 }
+
+// RecommendedModel: a single recommended Ollama model for the Voidui AI orch.
+// Each entry has a stable id, display label, the exact model tag Ollama uses,
+// a size hint in GB, a one-line description, and a recommended default flag.
+type RecommendedModel struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Tag         string `json:"tag"`
+	SizeGB      int    `json:"sizeGB"`
+	Description string `json:"description"`
+	Default     bool   `json:"default"`
+}
+
+// RecommendedAIModels: the curated list of Ollama models the launcher offers.
+// Ordered roughly from smallest (best for weak hardware / first install) to
+// largest (best quality for complex multi-step plans).
+var RecommendedAIModels = []RecommendedModel{
+	{ID: "qwen25-15b",    Label: "Qwen 2.5 1.5B (fast, weak hardware)",  Tag: "qwen2.5:1.5b",      SizeGB: 1, Description: "Default. Tiny, runs on anything. Good for simple commands; weak at multi-step planning.", Default: true},
+	{ID: "qwen25-7b",     Label: "Qwen 2.5 7B (balanced, 8 GB RAM)",    Tag: "qwen2.5:7b",        SizeGB: 5, Description: "Best balance for most players. Handles PLAN sub-task chains and structured JSON well."},
+	{ID: "llama31-8b",    Label: "Llama 3.1 8B (broad knowledge, 16 GB)", Tag: "llama3.1:8b",      SizeGB: 5, Description: "Strong general reasoning. Larger context window for long plans; slower on weak CPUs."},
+	{ID: "qwen25-coder-7b", Label: "Qwen 2.5 Coder 7B (best JSON)",      Tag: "qwen2.5-coder:7b", SizeGB: 5, Description: "Code-tuned. Strictest JSON output, best for reliable action parsing."},
+	{ID: "mistral-nemo",  Label: "Mistral Nemo 12B (highest quality, 24 GB)", Tag: "mistral-nemo",  SizeGB: 7, Description: "Largest listed. Best quality for complex multi-step plans; needs 16+ GB RAM."},
+}
+
+// recommendedAIModelsHandler returns the curated list as JSON for the launcher UI.
+func recommendedAIModelsHandler() []RecommendedModel {
+	out := make([]RecommendedModel, len(RecommendedAIModels))
+	copy(out, RecommendedAIModels)
+	return out
+}

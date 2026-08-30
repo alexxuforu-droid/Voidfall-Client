@@ -26,6 +26,7 @@ func registerRoutes(a *App, mux *http.ServeMux) {
 	uiRoot, _ := fs.Sub(uiFS, "ui")
 	mux.Handle("/", http.FileServer(http.FS(uiRoot)))
 	registerModRoutes(a, mux)
+	registerAIRoutes(a, mux)
 
 	// state
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, a.snapshot()) })
@@ -368,6 +369,84 @@ func (a *App) sseHandler(w http.ResponseWriter, r *http.Request) {
 			fl.Flush()
 		}
 	}
+}
+
+// ============================== AI routes ==============================
+//
+// These complement the LLM status route. They let the launcher UI offer
+// "Quick install" buttons for a curated set of Ollama models instead of
+// making the user type names by hand.
+
+func registerAIRoutes(a *App, mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/ai/models/recommended", func(w http.ResponseWriter, r *http.Request) {
+		// Merge "default" flag against the currently-selected model so the UI
+		// can highlight the active one.
+		llm := readLLMConfig()
+		out := recommendedAIModelsHandler()
+		// Inject an "installed" field by calling ollamaModels in the background.
+		// Best-effort: if Ollama is unreachable, leave installed=false.
+		installed := map[string]bool{}
+		if models, err := ollamaModels(); err == nil {
+			for _, m := range models {
+				installed[m] = true
+			}
+		}
+		// Build a richer response so the UI can show labels + size + installed status.
+		type row struct {
+			RecommendedModel
+			Installed   bool   `json:"installed"`
+			Active      bool   `json:"active"`
+		}
+		rows := make([]row, len(out))
+		for i, m := range out {
+			rows[i] = row{
+				RecommendedModel: m,
+				Installed:        installed[m.Tag],
+				Active:           llm.Model == m.Tag,
+			}
+		}
+		writeJSON(w, 200, map[string]interface{}{"models": rows})
+	})
+
+	mux.HandleFunc("POST /api/ai/install", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Model string `json:"model"`
+		}
+		if err := readBody(r, &req); err != nil || req.Model == "" {
+			writeJSON(w, 400, map[string]string{"error": "model required"})
+			return
+		}
+		if !validModelName(req.Model) {
+			writeJSON(w, 400, map[string]string{"error": "invalid model name"})
+			return
+		}
+		// Ensure Ollama is installed + running, then pull in a goroutine so
+		// the HTTP call returns immediately with progress streamed over SSE.
+		go func() {
+			if err := ensureOllama(req.Model, a); err != nil {
+				a.slog("ERROR", "AI install failed: "+err.Error())
+				a.hub.pub("ai-install", map[string]interface{}{
+					"model":  req.Model,
+					"status": "error",
+					"error":  err.Error(),
+					"done":   true,
+				})
+				return
+			}
+			a.slog("OK", "AI model installed: "+req.Model)
+			a.hub.pub("ai-install", map[string]interface{}{
+				"model":  req.Model,
+				"status": "ready",
+				"done":   true,
+			})
+			// Persist as the selected model
+			llm := readLLMConfig()
+			llm.Enabled = true
+			llm.Model = req.Model
+			_ = writeLLMConfig(llm.Enabled, llm.Model, llm.NoGPU)
+		}()
+		writeJSON(w, 202, map[string]string{"status": "started", "model": req.Model})
+	})
 }
 
 // authCancel is polled by the device-flow loop; guarded by a.mu.
