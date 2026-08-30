@@ -124,18 +124,32 @@
           <label class="field"><span class="micro">ENABLED</span>
             <label class="switch"><input type="checkbox" id="ai-enabled"><span class="slider"></span></label>
           </label>
-          <label class="field"><span class="micro">MODEL</span>
+          <label class="field"><span class="micro">ACTIVE MODEL</span>
             <select id="ai-model" class="input mono"></select>
           </label>
         </div>
+        <label class="check"><input type="checkbox" id="ai-no-gpu"> NO GPU · CPU ONLY</label>
+      </div>
+
+      <div class="panel chamfer pad">
+        <div class="row-head"><div class="micro">QUICK INSTALL · CURATED MODELS</div><button class="linkish" id="ai-models-refresh">REFRESH</button></div>
+        <p class="dim small">Click any model to download. The launcher will install Ollama if needed and stream progress to the live output below.</p>
+        <div id="ai-models-list" class="ai-models-list">
+          <div class="empty-state small dim">Fetching recommended models…</div>
+        </div>
+      </div>
+
+      <div class="panel chamfer pad">
+        <div class="row-head"><div class="micro">CUSTOM MODEL · ADVANCED</div></div>
         <div class="inline-row">
-          <button id="ai-save" class="btn-primary chamfer">SAVE CONFIG</button>
-          <button id="ai-test" class="btn chamfer">TEST</button>
-          <input id="ai-pull-model" class="input mono grow" placeholder="pull new model e.g. llama3.2:3b">
+          <input id="ai-pull-model" class="input mono grow" placeholder="custom model tag e.g. llama3.2:3b">
           <button id="ai-pull" class="btn chamfer">PULL</button>
         </div>
+        <div class="inline-row">
+          <button id="ai-save" class="btn-primary chamfer">SAVE CONFIG</button>
+          <button id="ai-test" class="btn chamfer">TEST MODEL</button>
+        </div>
         <pre class="out mono hidden" id="ai-out"></pre>
-        <label class="check"><input type="checkbox" id="ai-no-gpu"> NO GPU · CPU ONLY</label>
         <div class="helpbox dim small" id="ai-help">
           Ollama not detected. Install it, then run <span class="mono cyan">ollama serve</span> and
           <span class="mono cyan">ollama pull qwen2.5:1.5b</span> (~1.1&nbsp;GB).

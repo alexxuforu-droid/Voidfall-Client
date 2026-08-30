@@ -332,6 +332,85 @@ $("ai-pull").addEventListener("click", () => {
   post("/api/ai/pull", { model });
 });
 
+/* ---------------- AI: curated quick-install ---------------- */
+
+let recommendedCache = null;
+
+async function loadRecommendedModels() {
+  const list = $("ai-models-list");
+  if (!list) return;
+  list.innerHTML = `<div class="empty-state small dim">Fetching...</div>`;
+  try {
+    const r = await fetch("/api/ai/models/recommended");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    recommendedCache = data.models || [];
+    renderRecommendedModels();
+  } catch (e) {
+    list.innerHTML = `<div class="empty-state small bad">Failed to load: ${esc(String(e))}</div>`;
+  }
+}
+
+function renderRecommendedModels() {
+  const list = $("ai-models-list");
+  if (!list) return;
+  const models = recommendedCache || [];
+  if (!models.length) {
+    list.innerHTML = `<div class="empty-state small dim">No recommended models.</div>`;
+    return;
+  }
+  list.innerHTML = models.map(m => {
+    const badges = [];
+    if (m.installed) badges.push(`<span class="badge-installed">INSTALLED</span>`);
+    if (m.default && !m.installed) badges.push(`<span class="badge-default">DEFAULT</span>`);
+    badges.push(`<span class="badge-size">${m.sizeGB} GB</span>`);
+    const activeClass = m.active ? " active" : "";
+    const installedClass = m.installed ? " installed" : "";
+    const btn = m.installed
+      ? (m.active ? `<button class="btn chamfer ai-model-btn" disabled>ACTIVE</button>` : `<button class="btn chamfer ai-model-btn" disabled>READY</button>`)
+      : `<button class="btn-primary chamfer ai-model-btn" data-tag="${esc(m.tag)}">INSTALL</button>`;
+    return `
+      <div class="ai-model-row${activeClass}${installedClass}" data-tag="${esc(m.tag)}">
+        <div class="ai-model-meta">
+          <div class="ai-model-name">${esc(m.label)}</div>
+          <div class="ai-model-tag">${esc(m.tag)}</div>
+          <div class="ai-model-desc">${esc(m.description)}</div>
+        </div>
+        <div class="ai-model-badges">
+          ${badges.join(" ")}
+          ${btn}
+        </div>
+      </div>`;
+  }).join("");
+  // Wire install buttons
+  list.querySelectorAll(".ai-model-btn[data-tag]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const tag = btn.dataset.tag;
+      btn.disabled = true;
+      btn.textContent = "INSTALLING…";
+      showOut(`installing ${tag} …`);
+      try {
+        await post("/api/ai/install", { model: tag });
+        // Listen for completion via SSE
+        toast("install started — progress in live output");
+      } catch (e) {
+        toast("install failed: " + e.message, true);
+        btn.disabled = false;
+        btn.textContent = "INSTALL";
+      }
+    });
+  });
+}
+
+$("ai-models-refresh").addEventListener("click", loadRecommendedModels);
+
+// Auto-load when the AI view becomes visible
+document.querySelectorAll(".nav-item").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.view === "ai") setTimeout(loadRecommendedModels, 100);
+  });
+});
+
 /* ---------------- settings ---------------- */
 function renderSettings() {
   const s = S.settings || {};
