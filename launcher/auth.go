@@ -200,11 +200,19 @@ func requestDeviceCodeV2(url, clientID, scope string) (deviceCodeResp, error) {
 		"scope":     scope,
 	})
 	if err != nil {
-		// v2 returns errors as JSON with HTTP 400 — parse from body
+		// v2 returns errors as JSON with HTTP 400 — best effort parse the body
+		// to surface the structured error. postForm returns the body bytes
+		// inside the error string, after "HTTP <code>: ".
 		var dc deviceCodeResp
 		msg := err.Error()
-		_ = json.Unmarshal([]byte(strings.SplitN(msg, ": ", 2)[1]), &dc) // best effort
-		return deviceCodeResp{}, fmt.Errorf("%s: %s", dc.Error, dc.ErrorDescription)
+		if idx := strings.Index(msg, ": "); idx >= 0 && idx+2 < len(msg) {
+			body := msg[idx+2:]
+			_ = json.Unmarshal([]byte(body), &dc)
+		}
+		if dc.Error != "" || dc.ErrorDescription != "" {
+			return deviceCodeResp{}, fmt.Errorf("%s: %s", dc.Error, dc.ErrorDescription)
+		}
+		return deviceCodeResp{}, err
 	}
 	var dc deviceCodeResp
 	if e := json.Unmarshal(out, &dc); e != nil {
@@ -426,7 +434,7 @@ func (a *App) ensureFreshMC() (*Account, string, error) {
 		return acc, acc.MCAccess, nil
 	}
 	// refresh path
-	clientID, legacy := func() (string, bool) { return a.msaClientID() }()
+	clientID, legacy := a.msaClientID()
 	if acc.MsRefresh == "" {
 		return nil, "", fmt.Errorf("session expired — sign in again")
 	}

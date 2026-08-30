@@ -68,7 +68,7 @@ func ollamaBase() string {
 }
 
 func ollamaModels() ([]string, error) {
-	client := &http.Client{Timeout: 1200 * time.Millisecond}
+	client := &http.Client{Timeout: 5 * time.Second}
 	resp, err := client.Get(ollamaBase() + "/api/tags")
 	if err != nil {
 		return nil, err
@@ -133,7 +133,11 @@ func findOllamaCLI() string {
 }
 
 func ollamaUnavailable() bool {
-	return findOllamaCLI() == "" || func() bool { _, err := ollamaModels(); return err != nil }()
+	if findOllamaCLI() == "" {
+		return true
+	}
+	_, err := ollamaModels()
+	return err != nil
 }
 
 func aiPull(model string, a *App) {
