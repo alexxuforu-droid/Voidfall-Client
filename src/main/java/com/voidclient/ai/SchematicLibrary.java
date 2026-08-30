@@ -66,6 +66,9 @@ public class SchematicLibrary {
         new Schematic("villa",        "Villa",         "shelters",  "An elegant stone villa with garden.",   15, 8, 15),
         new Schematic("manor",        "Manor",         "shelters",  "A grand estate with multiple wings.",  21, 10, 21),
         new Schematic("castle",       "Castle",        "shelters",  "A large stone castle with towers.",    32, 24, 32),
+        // Tier 5 — small outposts / utilities (the ones the AI uses for PLAN chains)
+        new Schematic("starter_shelter","Starter Shelter", "shelters",  "A minimal 5x4x5 emergency overnight shelter.", 5, 4, 5),
+        new Schematic("village_house","Village House",   "shelters",  "A 7x6x7 small house in plains-village style.",  7, 6, 7),
 
         // Defensive (6)
         new Schematic("wall",         "Wall",          "defensive", "A 16-block-long stone wall section.",   16, 5, 1),
@@ -82,6 +85,8 @@ public class SchematicLibrary {
         new Schematic("farm_sugar_cane","Sugar Cane Farm","functional", "A stacked sugar cane auto-harvester.",     5, 8, 5),
         new Schematic("mob_farm",       "Mob Farm",       "functional", "A dark-room mob spawner with killer.",    15, 12, 15),
         new Schematic("enchanting_room","Enchanting Room","functional", "A room with 15 bookshelves and anvil.",    7, 5, 7),
+        new Schematic("farm_compound",  "Farm Compound",  "functional", "An 11x2x11 4-plot farm compound.",          11, 2, 11),
+        new Schematic("mining_outpost", "Mining Outpost", "functional", "A 7x4x7 small mining outpost with bed.",   7, 4, 7),
 
         // Storage (4)
         new Schematic("small_chest_room", "Small Chest Room", "storage", "A room with 8 double chests.",         5, 3, 5),
@@ -94,6 +99,7 @@ public class SchematicLibrary {
         new Schematic("statue",    "Statue",    "decoration", "A decorative quartz statue on a pedestal.",    3, 5, 3),
         new Schematic("fountain",  "Fountain",  "decoration", "A working water fountain with lighting.",       5, 4, 5),
         new Schematic("bridge",    "Bridge",    "decoration", "A stone bridge spanning 10 blocks.",          3, 3, 11),
+        new Schematic("bridge_long","Bridge Long","decoration", "A 3x3x24 stone brick bridge with side walls.", 3, 3, 24),
 
         // Special (2)
         new Schematic("nether_portal_frame", "Nether Portal Frame", "special", "A nether portal with obsidian frame.", 5, 7, 1),
@@ -111,6 +117,8 @@ public class SchematicLibrary {
         "mob_farm", "enchanting_room",
         // Tier 4 — storage & utility
         "large_chest_room", "library",
+        // Tier 5 — small outposts / utilities (the ones the AI actually uses for PLAN chains)
+        "starter_shelter", "mining_outpost", "farm_compound", "village_house", "bridge_long",
         // Shelters (already shipped)
         "small_house"
     };
@@ -123,12 +131,20 @@ public class SchematicLibrary {
             schematics.add(s);
         }
         // Load block data for schematics that have it
+        int missing = 0;
+        java.util.List<String> missingNames = new java.util.ArrayList<>();
         for (String name : WITH_BLOCKS) {
             List<BlockEntry> blocks = loadBlockDataFromResource(name);
-            if (blocks != null) blockData.put(name, blocks);
+            if (blocks != null) {
+                blockData.put(name, blocks);
+            } else {
+                missing++;
+                missingNames.add(name);
+            }
         }
         VoidClientMod.LOGGER.info("[SchematicLibrary] Loaded " + schematics.size()
-            + " metadata entries, " + blockData.size() + " with block data");
+            + " metadata entries, " + blockData.size() + " with block data"
+            + (missing > 0 ? " (missing: " + String.join(",", missingNames) + ")" : ""));
     }
 
     /**

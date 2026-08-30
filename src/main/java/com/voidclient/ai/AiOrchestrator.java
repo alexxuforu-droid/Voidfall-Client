@@ -741,10 +741,11 @@ private void executeCommand(AiCommand cmd) {
         sb.append("- {\"action\":\"ASK_CLARIFY\",\"question\":\"<text>\"}\n");
         sb.append("- {\"action\":\"NO_OP\",\"reason\":\"<text>\"}\n\n");
         sb.append("=== STRUCTURES (shipped with block data) ===\n");
-        sb.append("shelters: small_house, medium_house, large_house, cottage, castle, manor, fort\n");
+        sb.append("shelters: small_house, medium_house, large_house, cottage, castle, manor, fort, starter_shelter, village_house\n");
         sb.append("defensive: wall, watchtower, gate, drawbridge, bunker\n");
-        sb.append("functional: farm_wheat, farm_carrot, farm_potato, farm_sugar_cane, mob_farm, enchanting_room\n");
-        sb.append("storage: large_chest_room, library\n\n");
+        sb.append("functional: farm_wheat, farm_carrot, farm_potato, farm_sugar_cane, farm_compound, mining_outpost, mob_farm, enchanting_room\n");
+        sb.append("storage: large_chest_room, library\n");
+        sb.append("decoration: bridge_long\n\n");
         sb.append("=== CRAFTABLE ITEMS ===\n");
         sb.append("oak_planks, spruce_planks, stick, crafting_table, furnace, chest, bookshelf, ladder, ");
         sb.append("oak_door, oak_stairs, oak_slab, torch, cobblestone, stone, glass, shears, bucket\n\n");

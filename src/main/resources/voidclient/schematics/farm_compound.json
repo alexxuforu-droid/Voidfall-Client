@@ -1,0 +1,2393 @@
+{
+  "name": "farm_compound",
+  "displayName": "Farm Compound",
+  "category": "functional",
+  "sizeX": 11,
+  "sizeY": 2,
+  "sizeZ": 11,
+  "description": "An 11x2x11 4-plot farm compound with central water: wheat N, carrots S, potatoes E, beetroots W.",
+  "blocks": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 0,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 1,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 2,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 3,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 4,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 5,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 6,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 7,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 8,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 9,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 10,
+      "block": "farmland"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 3,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 4,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 5,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 5,
+      "block": "water"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 5,
+      "block": "water"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 5,
+      "block": "water"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 5,
+      "block": "water"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 5,
+      "block": "water"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 5,
+      "block": "water"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 5,
+      "block": "water"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 5,
+      "block": "water"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 5,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 6,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 6,
+      "block": "water"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 6,
+      "block": "water"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 6,
+      "block": "water"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 6,
+      "block": "water"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 6,
+      "block": "water"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 6,
+      "block": "water"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 6,
+      "block": "water"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 6,
+      "block": "water"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 6,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 7,
+      "block": "water"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 7,
+      "block": "water"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 7,
+      "block": "water"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 7,
+      "block": "water"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 7,
+      "block": "water"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 7,
+      "block": "water"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 7,
+      "block": "water"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 7,
+      "block": "water"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 7,
+      "block": "water"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 7,
+      "block": "water"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 1,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 2,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 3,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 3,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 4,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 4,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 5,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 5,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 6,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 6,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 7,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 7,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 8,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 8,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 9,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 9,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 0,
+      "block": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 10,
+      "block": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 1,
+      "block": "wheat"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 2,
+      "block": "wheat"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 1,
+      "block": "wheat"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 2,
+      "block": "wheat"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 1,
+      "block": "wheat"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 2,
+      "block": "wheat"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 1,
+      "block": "wheat"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 2,
+      "block": "wheat"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 1,
+      "block": "wheat"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 2,
+      "block": "wheat"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 1,
+      "block": "wheat"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 2,
+      "block": "wheat"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 1,
+      "block": "wheat"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 2,
+      "block": "wheat"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 8,
+      "block": "carrots"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 9,
+      "block": "carrots"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 8,
+      "block": "carrots"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 9,
+      "block": "carrots"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 8,
+      "block": "carrots"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 9,
+      "block": "carrots"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 8,
+      "block": "carrots"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 9,
+      "block": "carrots"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 8,
+      "block": "carrots"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 9,
+      "block": "carrots"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 8,
+      "block": "carrots"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 9,
+      "block": "carrots"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 8,
+      "block": "carrots"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 9,
+      "block": "carrots"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 2,
+      "block": "potatoes"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 2,
+      "block": "potatoes"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 3,
+      "block": "potatoes"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 3,
+      "block": "potatoes"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 4,
+      "block": "potatoes"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 4,
+      "block": "potatoes"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 5,
+      "block": "potatoes"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 5,
+      "block": "potatoes"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 6,
+      "block": "potatoes"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 6,
+      "block": "potatoes"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 7,
+      "block": "potatoes"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 7,
+      "block": "potatoes"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 8,
+      "block": "potatoes"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 8,
+      "block": "potatoes"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 2,
+      "block": "beetroots"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 2,
+      "block": "beetroots"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 3,
+      "block": "beetroots"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 3,
+      "block": "beetroots"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 4,
+      "block": "beetroots"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 4,
+      "block": "beetroots"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 5,
+      "block": "beetroots"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 5,
+      "block": "beetroots"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 6,
+      "block": "beetroots"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 6,
+      "block": "beetroots"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 7,
+      "block": "beetroots"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 7,
+      "block": "beetroots"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 8,
+      "block": "beetroots"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 8,
+      "block": "beetroots"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "z": 10,
+      "block": "chest"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "block": "torch"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 0,
+      "block": "torch"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 10,
+      "block": "torch"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "z": 10,
+      "block": "torch"
+    }
+  ]
+}

@@ -1,0 +1,563 @@
+{
+  "name": "starter_shelter",
+  "displayName": "Starter Shelter",
+  "category": "shelters",
+  "sizeX": 5,
+  "sizeY": 4,
+  "sizeZ": 5,
+  "description": "A minimal 5x4x5 emergency overnight shelter with dirt floor, oak walls, and a torch.",
+  "blocks": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "block": "dirt"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 0,
+      "block": "dirt"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "block": "dirt"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 0,
+      "block": "dirt"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "block": "dirt"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "block": "dirt"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "block": "dirt"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 1,
+      "block": "dirt"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 1,
+      "block": "dirt"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 1,
+      "block": "dirt"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "block": "dirt"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 2,
+      "block": "dirt"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 2,
+      "block": "dirt"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 2,
+      "block": "dirt"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 2,
+      "block": "dirt"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 3,
+      "block": "dirt"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 3,
+      "block": "dirt"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 3,
+      "block": "dirt"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 3,
+      "block": "dirt"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 3,
+      "block": "dirt"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 4,
+      "block": "dirt"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 4,
+      "block": "dirt"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 4,
+      "block": "dirt"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 4,
+      "block": "dirt"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 4,
+      "block": "dirt"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 1,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 1,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 2,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 2,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 3,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 3,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 1,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 1,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 2,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 2,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 3,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 3,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 0,
+      "block": "oak_planks"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 4,
+      "block": "oak_planks"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 0,
+      "block": "oak_slab"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 0,
+      "block": "oak_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 0,
+      "block": "oak_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 0,
+      "block": "oak_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 0,
+      "block": "oak_slab"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 1,
+      "block": "oak_slab"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 1,
+      "block": "oak_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 1,
+      "block": "oak_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 1,
+      "block": "oak_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 1,
+      "block": "oak_slab"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 2,
+      "block": "oak_slab"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 2,
+      "block": "oak_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 2,
+      "block": "oak_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 2,
+      "block": "oak_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 2,
+      "block": "oak_slab"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 3,
+      "block": "oak_slab"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 3,
+      "block": "oak_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 3,
+      "block": "oak_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 3,
+      "block": "oak_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 3,
+      "block": "oak_slab"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 4,
+      "block": "oak_slab"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 4,
+      "block": "oak_slab"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 4,
+      "block": "oak_slab"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 4,
+      "block": "oak_slab"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 4,
+      "block": "oak_slab"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 0,
+      "block": "air"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "z": 2,
+      "block": "torch"
+    }
+  ]
+}

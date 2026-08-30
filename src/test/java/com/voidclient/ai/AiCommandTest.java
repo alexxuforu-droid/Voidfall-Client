@@ -112,4 +112,61 @@ class AiCommandTest {
         assertEquals(AiAction.BUILD_STRUCTURE, cmd.action);
         assertTrue(cmd.isValid());
     }
+
+    @Test
+    void parsesPlanWithSubActions() {
+        String json = "{\"action\":\"PLAN\",\"steps\":["
+            + "{\"action\":\"MINE_TREE\",\"mtreeCount\":2},"
+            + "{\"action\":\"CRAFT\",\"craftItem\":\"oak_planks\",\"craftCount\":64},"
+            + "{\"action\":\"BUILD_STRUCTURE\",\"structure\":\"small_house\"}"
+            + "]}";
+        AiCommand cmd = AiCommand.fromJson(json);
+        assertNotNull(cmd);
+        assertEquals(AiAction.PLAN, cmd.action);
+        assertNotNull(cmd.subActions);
+        assertEquals(3, cmd.subActions.size());
+        assertEquals(AiAction.MINE_TREE,    cmd.subActions.get(0).action);
+        assertEquals(AiAction.CRAFT,        cmd.subActions.get(1).action);
+        assertEquals(AiAction.BUILD_STRUCTURE, cmd.subActions.get(2).action);
+        assertTrue(cmd.isValid());
+    }
+
+    @Test
+    void planWithoutStepsIsInvalid() {
+        AiCommand cmd = AiCommand.fromJson("{\"action\":\"PLAN\"}");
+        assertNotNull(cmd);
+        assertFalse(cmd.isValid());
+    }
+
+    @Test
+    void parsesMineTree() {
+        AiCommand cmd = AiCommand.fromJson(
+            "{\"action\":\"MINE_TREE\",\"mtreeCount\":3,\"mtreeRadius\":48}");
+        assertNotNull(cmd);
+        assertEquals(AiAction.MINE_TREE, cmd.action);
+        assertEquals(3, cmd.mtreeCount);
+        assertEquals(48, cmd.mtreeRadius);
+        assertTrue(cmd.isValid());
+    }
+
+    @Test
+    void parsesCraft() {
+        AiCommand cmd = AiCommand.fromJson(
+            "{\"action\":\"CRAFT\",\"craftItem\":\"oak_planks\",\"craftCount\":64}");
+        assertNotNull(cmd);
+        assertEquals(AiAction.CRAFT, cmd.action);
+        assertEquals("oak_planks", cmd.craftItem);
+        assertEquals(64, cmd.craftCount);
+        assertTrue(cmd.isValid());
+    }
+
+    @Test
+    void booleanActionsAreAlwaysValid() {
+        for (String a : new String[]{"EAT", "SLEEP", "EQUIP_ARMOR", "COLLECT_DROPS",
+                                       "FISH", "BREED_ANIMALS", "MINE_TREE"}) {
+            AiCommand cmd = AiCommand.fromJson("{\"action\":\"" + a + "\"}");
+            assertNotNull(cmd, a + " should parse");
+            assertTrue(cmd.isValid(), a + " should be valid");
+        }
+    }
 }

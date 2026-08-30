@@ -10,20 +10,20 @@ class SchematicLibraryTest {
 
     @Test
     void catalogHasAtLeastTwentySchematics() {
-        assertTrue(SchematicLibrary.getInstance().getCount() >= 20,
-            "Expected at least 20 schematic metadata entries, got "
+        assertTrue(SchematicLibrary.getInstance().getCount() >= 25,
+            "Expected at least 25 schematic metadata entries, got "
                 + SchematicLibrary.getInstance().getCount());
     }
 
     @Test
-    void atLeastTwentySchematicsShipWithBlockData() {
+    void atLeastTwentyFiveSchematicsShipWithBlockData() {
         SchematicLibrary lib = SchematicLibrary.getInstance();
         int withBlocks = 0;
         for (SchematicLibrary.Schematic s : lib.getAll()) {
             if (lib.hasBlockData(s.name)) withBlocks++;
         }
-        assertTrue(withBlocks >= 20,
-            "Expected at least 20 schematics with block data, got " + withBlocks);
+        assertTrue(withBlocks >= 25,
+            "Expected at least 25 schematics with block data, got " + withBlocks);
     }
 
     @Test
@@ -70,7 +70,8 @@ class SchematicLibraryTest {
             "gate", "drawbridge", "bunker",
             "farm_wheat", "farm_carrot", "farm_potato", "farm_sugar_cane",
             "mob_farm", "enchanting_room",
-            "large_chest_room", "library"
+            "large_chest_room", "library",
+            "starter_shelter", "mining_outpost", "farm_compound", "village_house", "bridge_long"
         };
         for (String name : expected) {
             assertTrue(lib.hasBlockData(name), name + " should ship with block data");
