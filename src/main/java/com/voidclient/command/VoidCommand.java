@@ -568,6 +568,77 @@ results.add("§a[PASS] PatternLearner accessible");
                                 return 1;
                             })
                         )
+                        .then(ClientCommandManager.literal("cancel")
+                            .executes(ctx -> {
+                                com.voidclient.ai.AiOrchestrator.getInstance().cancel();
+                                sendMessage("AI task cancelled.");
+                                return 1;
+                            })
+                        )
+                    )
+                    .then(ClientCommandManager.literal("browser")
+                        .then(ClientCommandManager.literal("open")
+                            .executes(ctx -> {
+                                var b = com.voidclient.ui.BrowserOverlay.getInstance();
+                                b.open(null);
+                                sendMessage("Browser opened.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("close")
+                            .executes(ctx -> {
+                                com.voidclient.ui.BrowserOverlay.getInstance().close();
+                                sendMessage("Browser closed.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("navigate")
+                            .then(ClientCommandManager.argument("target", StringArgumentType.greedyString())
+                                .executes(ctx -> {
+                                    String target = StringArgumentType.getString(ctx, "target");
+                                    var b = com.voidclient.ui.BrowserOverlay.getInstance();
+                                    if (!b.isAlive()) {
+                                        sendMessage("Browser is not open. Use /voidfall browser open first.");
+                                        return 0;
+                                    }
+                                    if (b.navigateTo(target)) {
+                                        sendMessage("Navigating to: " + target);
+                                    } else {
+                                        sendMessage("Failed to navigate to: " + target);
+                                    }
+                                    return 1;
+                                })
+                            )
+                        )
+                        .then(ClientCommandManager.literal("status")
+                            .executes(ctx -> {
+                                var b = com.voidclient.ui.BrowserOverlay.getInstance();
+                                sendMessage("Browser " + (b.isAlive() ? "alive" : "closed")
+                                    + " | URL: " + (b.getCurrentUrl() != null ? b.getCurrentUrl() : "none"));
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("quality")
+                            .executes(ctx -> {
+                                com.voidclient.ui.BrowserOverlay.getInstance().cycleQuality();
+                                return 1;
+                            })
+                        )
+                    )
+                    .then(ClientCommandManager.literal("blueprint")
+                        .then(ClientCommandManager.literal("status")
+                            .executes(ctx -> {
+                                sendMessage("Blueprint: " + com.voidclient.ai.BlueprintPlacer.getInstance().getStats());
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("cancel")
+                            .executes(ctx -> {
+                                com.voidclient.ai.BlueprintPlacer.getInstance().cancel();
+                                sendMessage("Blueprint cancelled.");
+                                return 1;
+                            })
+                        )
                     )
                     .then(ClientCommandManager.literal("wand")
                         .executes(ctx -> {

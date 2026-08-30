@@ -107,8 +107,44 @@ public class AiOrchestrator {
         if (!enabled) return;
         if (message == null || message.isBlank()) return;
         if (message.startsWith("/")) return;  // ignore commands
+        // If we're mid-task, cancel it and start the new one
+        if (currentState != State.IDLE && currentState != State.CLARIFYING) {
+            cancel();
+        }
         lastChatMessage = message;
         transitionTo(State.PLANNING);
+    }
+
+    /**
+     * Cancel any running task. Returns to IDLE. Stops BlueprintPlacer and
+     * PathFinder, clears pending state. Safe to call from any state.
+     */
+    public void cancel() {
+        if (currentState == State.IDLE) return;
+        BlueprintPlacer.getInstance().cancel();
+        com.voidclient.core.PathFinder.getInstance().stopPathing();
+        pendingFuture = null;
+        pendingCommand = null;
+        gatherTarget = null;
+        lastChatMessage = null;
+        // Stop any modules that may have been enabled for this task
+        stopOrchestratorModules();
+        transitionTo(State.IDLE);
+        VoidClientMod.LOGGER.info("[AiOrchestrator] Cancelled, returning to IDLE");
+    }
+
+    /**
+     * Disable any modules the orchestrator enabled during task execution.
+     * Best-effort: ignores modules that aren't found or already disabled.
+     */
+    private void stopOrchestratorModules() {
+        String[] names = {"Scaffold", "Nuker", "KillAura"};
+        for (String name : names) {
+            try {
+                var m = com.voidclient.module.ModuleManager.getInstance().getModule(name);
+                if (m != null && m.isEnabled()) m.disable();
+            } catch (Exception ignored) {}
+        }
     }
 
     /**
