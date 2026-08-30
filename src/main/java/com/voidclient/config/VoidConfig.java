@@ -55,6 +55,9 @@ public class VoidConfig {
     
     // Per-module hotkeys: moduleName -> GLFW keycode (Phase 1.3)
     public Map<String, Integer> moduleHotkeys = new HashMap<>();
+
+    // Per-module power levels: moduleName -> level (0-5)
+    public Map<String, Integer> modulePowerLevels = new HashMap<>();
     
     // Draggable HUD panel positions (Phase 1.4): panelId -> {x, y}
     public Map<String, int[]> hudPanelPositions = new HashMap<>();
@@ -78,6 +81,8 @@ public class VoidConfig {
         public int minDelay = 50;
         public int maxDelay = 200;
         public boolean autoSwapTools = true;
+        /** Global default power level for modules (0-5). Individual modules can override. */
+        public int defaultPowerLevel = 3;
     }
 
     public static class VisualConfig {
@@ -154,6 +159,9 @@ public class VoidConfig {
         // Load per-module settings
         instance.loadModuleSettings();
 
+        // Apply persisted power levels
+        instance.applyPowerLevels();
+
         return instance;
     }
 
@@ -174,6 +182,20 @@ public class VoidConfig {
                 }
             }
         }
+        int removedPowerLevels = 0;
+        if (modulePowerLevels != null) {
+            var it = modulePowerLevels.entrySet().iterator();
+            while (it.hasNext()) {
+                var entry = it.next();
+                if (!valid.contains(entry.getKey())) {
+                    it.remove();
+                    removedPowerLevels++;
+                } else if (entry.getValue() < 0 || entry.getValue() > 5) {
+                    it.remove();
+                    removedPowerLevels++;
+                }
+            }
+        }
         int removedSettings = 0;
         if (moduleSettings != null) {
             var it = moduleSettings.entrySet().iterator();
@@ -184,12 +206,34 @@ public class VoidConfig {
                 }
             }
         }
-        if (removedHotkeys > 0 || removedSettings > 0) {
+        if (removedHotkeys > 0 || removedSettings > 0 || removedPowerLevels > 0) {
             VoidClientMod.LOGGER.info(
                 "Config migration: dropped " + removedHotkeys
-                + " stale hotkey(s) and " + removedSettings + " stale module setting block(s)");
+                + " stale hotkey(s), " + removedPowerLevels
+                + " stale power level(s), and " + removedSettings + " stale module setting block(s)");
             save();
         }
+    }
+
+    /** Apply persisted power levels to all registered modules. */
+    public void applyPowerLevels() {
+        if (modulePowerLevels == null) return;
+        int defaultLevel = automation != null ? automation.defaultPowerLevel : 3;
+        for (Module module : ModuleManager.getInstance().getModules()) {
+            Integer saved = modulePowerLevels.get(module.getName());
+            if (saved != null) {
+                module.setPowerLevel(Math.max(0, Math.min(5, saved)));
+            } else {
+                module.setPowerLevel(defaultLevel);
+            }
+        }
+    }
+
+    /** Persist a single module's power level. */
+    public void setModulePowerLevel(String moduleName, int level) {
+        if (modulePowerLevels == null) modulePowerLevels = new HashMap<>();
+        modulePowerLevels.put(moduleName, Math.max(0, Math.min(5, level)));
+        save();
     }
 
     private static float clamp01(float value) {
@@ -290,6 +334,8 @@ public class VoidConfig {
         showNotifications = true;
         showHud = true;
         moduleSettings.clear();
+        if (modulePowerLevels != null) modulePowerLevels.clear();
+        if (moduleHotkeys != null) moduleHotkeys.clear();
         save();
     }
 }

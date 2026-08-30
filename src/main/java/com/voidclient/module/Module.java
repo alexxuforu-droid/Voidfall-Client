@@ -20,6 +20,7 @@ public abstract class Module {
     private ModuleCategory category;
     private boolean enabled;
     private boolean paused;
+    private int powerLevel = 3; // 0=off, 1=assist, 2=semi-auto, 3=current, 4=strong, 5=godlike
     
     protected int tickDelay;
     protected int tickCounter;
@@ -516,6 +517,37 @@ public abstract class Module {
     
     public boolean isPaused() {
         return paused;
+    }
+
+    /**
+     * Get the configured power level (0-5). 0=off, 1=assist, 2=semi-auto,
+     * 3=current (default), 4=strong, 5=godlike. May be capped lower by
+     * anti-detection on multiplayer servers.
+     */
+    public int getPowerLevel() {
+        return powerLevel;
+    }
+
+    public void setPowerLevel(int level) {
+        this.powerLevel = Math.max(0, Math.min(5, level));
+    }
+
+    /**
+     * Get the effective power level after applying anti-detection caps.
+     * On multiplayer servers with anti-detection enabled, level is capped at 1.
+     */
+    public int getEffectivePowerLevel() {
+        if (powerLevel <= 0) return 0;
+        try {
+            VoidConfig config = VoidConfig.getInstance();
+            if (config != null && config.automation != null && config.automation.antiDetection) {
+                MinecraftClient mc = MinecraftClient.getInstance();
+                if (mc != null && !mc.isInSingleplayer()) {
+                    return Math.min(powerLevel, 1);
+                }
+            }
+        } catch (Exception ignored) {}
+        return powerLevel;
     }
     
     // Status string
