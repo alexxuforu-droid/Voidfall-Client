@@ -307,7 +307,9 @@ public class HudOverlay {
             int a = (int) (140 * VoidMotion.fallIn("hud:open"));
             VoidRender.softFill(ctx, x, y, W, H, 10, VoidRender.withAlpha(VoidRender.SURFACE, a));
             ctx.drawTextWithShadow(tr, "VOIDFALL", x + 12, y + 6, VoidRender.withAlpha(VoidRender.TEXT_3, a));
-            ctx.drawTextWithShadow(tr, "V \u00b7 open", x + W - 42, y + 6, VoidRender.withAlpha(VoidRender.TEXT_3, a));
+            // GLASS_MARROW Vein 2 (MIRROR): the old hint said 'V · open' but
+            // nothing is bound to V — the menu opens via /voidfall.
+            ctx.drawTextWithShadow(tr, "\u2195 /voidfall", x + W - 62, y + 6, VoidRender.withAlpha(VoidRender.TEXT_3, a));
             return;
         }
 

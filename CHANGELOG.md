@@ -1,5 +1,47 @@
 # Changelog
 
+## [4.3.0] — GLASS MARROW: Vein 2 "MIRROR" (consistency sweep)
+
+The "same action behaves slightly differently everywhere" wave —
+including two REAL wrong-key bugs found while sweeping.
+
+### Fixed (real bugs found by the sweep)
+
+- **The launcher hotkey legend named an unbound key.** It showed
+  `V HUD` — nothing is bound to V; `H` toggles the HUD. Legend now:
+  `H HUD · ; AI · B BROWSER · F1 HELP`.
+- **The AI system prompt told players the wrong key too** — `[V]
+  Toggle HUD` (unbound). Now `[H]`. A player asking the AI "how do I
+  hide the HUD" got a key that does nothing.
+- **The HUD idle bar said `V · open`** — also unbound. Now names the
+  real entry point: `/voidfall`.
+
+### Changed (the sweep)
+
+- **Launcher CSS token migration** — all 61 legacy token uses
+  (`--cyan`/`--red`/`--green`/`--text`/`--dim`) in component rules now
+  use the canonical `--accent-brand`/`--accent-err`/`--accent-ok`/
+  `--text-primary`/`--text-secondary` names from Wave 2 DRIFT. The
+  `:root` alias block remains for one more release (v4.4.0) so any
+  external custom CSS keeps working, then dies per the STYLE.md
+  checklist.
+
+### Verified (already consistent — pinned so it stays)
+
+- Notification icons are glyph-only (`§7i`, `§a+`, `§e!`, `§cx`) in
+  both toasts and logs.
+- Help phrasing has no drift variants left (grep-swept).
+
+### Tests
+
+- `MirrorSweepTest` (5) — the legend shows the real keys (and not V,
+  not H=HELP), the prompt's HUD line is `[H]`, the idle-bar hint names
+  `/voidfall`, component CSS carries zero legacy token uses while the
+  alias block survives, and the notification glyph set is locked.
+
+**GLASS MARROW progress: 6/8 veins.** Total: 272 Java + 11 Go tests,
+all green.
+
 ## [4.3.0] — GLASS MARROW: Vein 6 "RIBBON" (local telemetry)
 
 The "we ship blind no more — but never leaky" wave. An opt-in, strictly

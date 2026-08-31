@@ -830,7 +830,7 @@ private void executeCommand(AiCommand cmd) {
         sb.append("[B]        Open browser\n");
         sb.append("[X]        Close browser\n");
         sb.append("[G]        Cycle browser quality\n");
-        sb.append("[V]        Toggle HUD\n");
+        sb.append("[H]        Toggle HUD\n");
         sb.append("[F1]       Open searchable help overlay\n\n");
 
         sb.append("# Behavior rules\n");
