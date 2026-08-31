@@ -130,6 +130,10 @@ type App struct {
 	logs       []string
 	hub        *Hub
 	prepMu     sync.Mutex
+	// GLASS_MARROW Vein 1 (WHISPER): mtime+size key of the mod jar at the
+	// time we last hashed it — lets /api/state skip re-hashing a multi-MB
+	// jar on every poll. Guarded by snapArtifactMu in routes.go.
+	lastHashFileKey int64
 }
 
 func logf(format string, a ...interface{}) {

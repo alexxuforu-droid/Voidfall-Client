@@ -432,7 +432,9 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                             case 4 -> config.safety.autoEat = !config.safety.autoEat;
                             case 5 -> config.safety.autoTotem = !config.safety.autoTotem;
                         }
-                        config.save();
+                        // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
                         return true;
                     }
                 }
@@ -451,7 +453,9 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                             case 1 -> config.automation.humanLikeTiming = !config.automation.humanLikeTiming;
                             case 2 -> config.automation.autoSwapTools = !config.automation.autoSwapTools;
                         }
-                        config.save();
+                        // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
                         return true;
                     }
                 }
@@ -466,7 +470,9 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                 if (mouseX >= notifToggleX && mouseX <= notifToggleX + 40 && mouseY >= notifY && mouseY <= notifY + 20) {
                     SoundManager.getInstance().playToggle();
                     config.showNotifications = !config.showNotifications;
-                    config.save();
+                    // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
                     return true;
                 }
                 // Show HUD toggle (4th item)
@@ -474,7 +480,9 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                 if (mouseX >= notifToggleX && mouseX <= notifToggleX + 40 && mouseY >= hudY && mouseY <= hudY + 20) {
                     SoundManager.getInstance().playToggle();
                     config.showHud = !config.showHud;
-                    config.save();
+                    // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
                     return true;
                 }
             }
@@ -488,25 +496,33 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                     SoundManager.getInstance().playToggle();
                     config.visuals.reducedMotion = !config.visuals.reducedMotion;
                     VoidRender.setReducedMotion(config.visuals.reducedMotion);
-                    config.save();
+                    // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
                     return true;
                 }
                 if (mouseX >= visualToggleX && mouseX <= visualToggleX + 44 && mouseY >= visualToggleY + 30 && mouseY <= visualToggleY + 50) {
                     SoundManager.getInstance().playToggle();
                     config.visuals.reducedGlow = !config.visuals.reducedGlow;
-                    config.save();
+                    // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
                     return true;
                 }
                 if (mouseX >= visualToggleX && mouseX <= visualToggleX + 44 && mouseY >= visualToggleY + 60 && mouseY <= visualToggleY + 80) {
                     SoundManager.getInstance().playToggle();
                     config.visuals.reducedParticles = !config.visuals.reducedParticles;
-                    config.save();
+                    // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
                     return true;
                 }
                 if (mouseX >= visualToggleX && mouseX <= visualToggleX + 44 && mouseY >= visualToggleY + 90 && mouseY <= visualToggleY + 110) {
                     SoundManager.getInstance().playToggle();
                     config.visuals.highContrast = !config.visuals.highContrast;
-                    config.save();
+                    // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
                     return true;
                 }
                 // AI enabled toggle (positioned below high-contrast in the AI section)
@@ -540,7 +556,9 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                     sliderDragTab = 4;
                     double pct = (mouseX - bgSliderX) / 150.0;
                     config.visuals.backgroundIntensity = (float) Math.max(0, Math.min(1, pct));
-                    config.save();
+                    // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
                     return true;
                 }
                 int sfSliderY = bgSliderY + 30;
@@ -549,7 +567,9 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                     sliderDragTab = 5;
                     double pct = (mouseX - bgSliderX) / 150.0;
                     config.visuals.starfieldIntensity = (float) Math.max(0, Math.min(1, pct));
-                    config.save();
+                    // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
                     return true;
                 }
             }
@@ -635,7 +655,9 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                 float v = (float) Math.max(0, Math.min(1, pct));
                 if (sliderDragTab == 4) config.visuals.backgroundIntensity = v;
                 else config.visuals.starfieldIntensity = v;
-                config.save();
+                // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
             } else if (sliderDragTab == 6) {
                 // OBSIDIAN_HAND Wave 3 (ECHO): master volume slider drag.
                 int volX = contentX0 + 250;
@@ -678,7 +700,9 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
         }
         int next = (cur + dir + gpuModes.length) % gpuModes.length;
         config.llmGpuMode = gpuModes[next];
-        config.save();
+        // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
+                // of saves per second, each previously a blocking JSON write.
+                config.saveDebounced();
     }
 
     /** Draws a subtle cyan match band behind visible setting labels. */

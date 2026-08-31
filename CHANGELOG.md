@@ -1,5 +1,73 @@
 # Changelog
 
+## [4.3.0] — GLASS MARROW: Vein 1 "WHISPER" (latency pass)
+
+The "everything takes a few ticks too long" wave. Every fix targets the
+input-to-render path: the orchestrator no longer runs its state machine
+when nothing is pending, the HUD stats panel stopped re-dereferencing
+the player 6× per frame, config saves from the settings screen coalesce,
+the module filter stopped allocating ~20,000 strings/second, and the
+launcher stopped re-hashing a multi-MB jar on every 4-second poll.
+
+### Fixed (mod)
+
+- **`AiOrchestrator.tick()` early-return** — IDLE and CLARIFYING do
+  literally nothing; the tick counter, throttle math, and switch are
+  now skipped when nothing is pending (runs 20×/second).
+- **`HudOverlay.renderStats` player hoist** — `mc.player` dereferenced
+  6× per render frame (60–240fps); now a single local + a null guard
+  that also covers world-unload races between frames.
+- **`NotificationManager.render` scaledWidth** — already hoisted;
+  verified, no change needed.
+- **`BrowserOverlay` title reflection cache** — `getMethod("getTitle")`
+  ran a class-registry scan every frame while the browser was open. The
+  `Method` is now resolved once per browser instance
+  (`cachedTitleMethod` + `titleMethodResolved`), reset on new-browser
+  creation, and a missing method stops retrying.
+
+### Added (mod)
+
+- **`VoidConfig.saveDebounced()`** — coalesces rapid save requests
+  (slider drags fired dozens of blocking JSON writes per second) into
+  one write per 200ms on a daemon thread. The daemon sleeps out the
+  burst window so N calls → exactly 1 write. All 13 SettingsUI save
+  sites now route through it; critical paths (shutdown hook,
+  BrowserOverlay panel persistence) keep the immediate `save()`.
+  `flushDebouncedSaves()` is the shutdown-path companion.
+- **`ModuleListUI` filter haystack cache** — `matchesQuery` built
+  `name + " " + description` and lowercased it on **every call**, 5–6
+  calls per module per frame ≈ 20,000 allocations/second while the
+  screen was open. Haystacks are now lowercased once per module
+  (lazily, `haystackCache`), the needle once per search change
+  (`searchLower`, refreshed in `armCascade`).
+- **Parallelized cold-start** — the four file-IO-bound inits
+  (Statistics, PresetManager, MacroSystem, HotkeyManager — each reads
+  a JSON from disk) now run on a 4-worker pool with a `CountDownLatch`
+  join (5s timeout) before anything that depends on them. Everything
+  else stays sequential.
+
+### Fixed (launcher)
+
+- **`/api/state` mod-hash cache** — each poll re-hashed the entire mod
+  jar (`sha256File` over a multi-MB file) + re-read `llm.json` +
+  re-scanned the mods dir. `cachedModHash` keeps the last SHA-256 and
+  invalidates only when the jar's mtime+size key changes or the 500ms
+  window lapses with a different artifact — a `stat()` per poll
+  instead of a full hash. `App.lastHashFileKey` pins the file identity.
+
+### Tests
+
+- `DebouncedSaveTest` (6, Java) — flush never throws; source-pins for
+  the coalescing contract (savePending short-circuit, 200ms window,
+  lastSaveQueuedAt refresh), SettingsUI routing, orchestrator tick
+  early-return, title-reflection cache, and filter haystack cache.
+- `snapshot_cache_test.go` (4, Go) — hash reuse within window,
+  invalidation on jar change, empty-path short-circuit, and 16-way
+  concurrent polls agreeing.
+
+**GLASS MARROW progress: 1/8 veins.** Total: 220 Java + 11 Go tests,
+all green.
+
 ## [4.1.0] — AI Expansion
 
 ### Added

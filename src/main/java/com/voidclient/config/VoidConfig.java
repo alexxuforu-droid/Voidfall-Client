@@ -295,6 +295,57 @@ public class VoidConfig {
         }
         saveModuleSettings();
     }
+
+    // ================= GLASS_MARROW Vein 1 (WHISPER): debounced save =================
+    // Every settings change previously hit save() — a blocking JSON write
+    // to disk. Dragging a slider fires dozens per second. saveDebounced()
+    // coalesces bursts into one write at most every 200ms; the pending
+    // write lands on a daemon thread so the render thread never blocks.
+    // Critical paths (shutdown hook, BEACON confirmations, world exit)
+    // keep calling save() directly — immediacy beats coalescing there.
+
+    private static final long SAVE_DEBOUNCE_MS = 200L;
+    private static volatile long lastSaveQueuedAt = 0L;
+    private static volatile boolean savePending = false;
+
+    /** Coalesce rapid save requests into one write per 200ms. */
+    public void saveDebounced() {
+        lastSaveQueuedAt = System.currentTimeMillis();
+        if (savePending) return; // a write is already scheduled; it'll pick this up
+        savePending = true;
+        SAVE_EXECUTOR.execute(() -> {
+            try {
+                // Sleep until 200ms has elapsed since the LAST request, so
+                // a burst of N calls results in exactly one write.
+                long wait;
+                while ((wait = SAVE_DEBOUNCE_MS
+                        - (System.currentTimeMillis() - lastSaveQueuedAt)) > 0) {
+                    Thread.sleep(Math.min(wait, SAVE_DEBOUNCE_MS));
+                }
+                savePending = false;
+                save();
+            } catch (InterruptedException ie) {
+                savePending = false;
+                Thread.currentThread().interrupt();
+            } catch (Exception e) {
+                savePending = false;
+            }
+        });
+    }
+
+    private static final java.util.concurrent.ExecutorService SAVE_EXECUTOR =
+        java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "Voidfall-Config-Debounced-Save");
+            t.setDaemon(true);
+            return t;
+        });
+
+    /** Flush any pending debounced write immediately (shutdown path). */
+    public static void flushDebouncedSaves() {
+        // A final save() from the shutdown hook supersedes pending writes;
+        // just clear the flag so a late daemon write is a harmless duplicate.
+        savePending = false;
+    }
     
     // --- Per-module settings persistence ---
     

@@ -371,6 +371,13 @@ public class HudOverlay {
         int W = 114, H = 80; // 4 stat rows only — no FPS/TPS/ping/coords/biome wall
         int barW = W - 14;
 
+        // GLASS_MARROW Vein 1 (WHISPER): hoist the player ref once per frame.
+        // This method runs every render frame (60-240fps) and previously
+        // dereferenced mc.player 6+ times (each a null-checked field lookup).
+        var player = mc.player;
+        if (player == null) return; // render() checks, but a world-unload race
+                                    // between frames makes this cheap insurance.
+
         VoidRender.softPanel(ctx, x, y, W, H, 8,
             VoidRender.withAlpha(VoidRender.SURFACE, 235), VoidRender.LINE);
 
@@ -378,7 +385,7 @@ public class HudOverlay {
         VoidRender.softKeycap(ctx, tr, x + 4, y + 3, "S");
 
         // HP
-        float hp = mc.player.getHealth(), maxHp = mc.player.getMaxHealth();
+        float hp = player.getHealth(), maxHp = player.getMaxHealth();
         float hpR = VoidRender.ease("hud:hp", hp / maxHp, 0.14f);
         if (lastHp >= 0 && hp < lastHp - 2f) dmgAt = now;
         lastHp = hp;
@@ -393,7 +400,7 @@ public class HudOverlay {
         VoidRender.softBar(ctx, x + 7, y + 14 + hpBlock, barW, 4, hpR, hColor);
 
         // Hunger
-        int food = mc.player.getHungerManager().getFoodLevel();
+        int food = player.getHungerManager().getFoodLevel();
         float fdR = VoidRender.ease("hud:food", food / 20f, 0.14f);
         int fBlock = (int) (4 * VoidMotion.fallIn("hud:s:food", 70L, 160L));
         int fColor = fdR < 0.35f ? VoidRender.WARN : 0xFFC98A5B;
@@ -406,8 +413,8 @@ public class HudOverlay {
 
         // XP + armor pips
         int xpBlock = (int) (4 * VoidMotion.fallIn("hud:s:xp", 140L, 160L));
-        int xp = mc.player.experienceLevel;
-        float armor = mc.player.getArmor();
+        int xp = player.experienceLevel;
+        float armor = player.getArmor();
         String lvStr = "Lv." + xp;
         ctx.drawTextWithShadow(tr, lvStr, x + 7, y + 49 + xpBlock, VoidRender.INFO);
         int px = x + 34;

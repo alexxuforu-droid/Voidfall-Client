@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -421,6 +423,19 @@ type snapshot struct {
 	Version     string      `json:"versionInfo"`
 }
 
+// GLASS_MARROW Vein 1 (WHISPER): /api/state cache. The UI polls every 4s
+// and each snapshot() previously re-hashed the entire mod jar (sha256File
+// over a multi-MB file) + re-read llm.json + re-scanned the mods dir. The
+// hash changes only when the artifact changes, so cache the artifact
+// triplet (path/build/hash) keyed on the jar's mtime+size — a stat() call
+// per poll instead of a full hash.
+var (
+	snapArtifactMu   sync.Mutex
+	snapArtifactAt   time.Time
+	snapArtifactMod modArtifact
+	snapArtifactHash string
+)
+
 func (a *App) snapshot() snapshot {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -432,16 +447,45 @@ func (a *App) snapshot() snapshot {
 	if artifact.Path != "" {
 		v = base(artifact.Path)
 	}
-	modHash := ""
-	if artifact.Path != "" {
-		modHash = sha256File(artifact.Path)
-	}
+	modHash := a.cachedModHash(artifact)
 	return snapshot{
 		Settings: settings, Accounts: a.accounts, Selected: a.selected,
 		AuthFlow: a.authFlow, Game: a.game, ModJar: v, ModBuild: artifact.Build,
 		ModSHA256: modHash, ModVerified: modHash != "", LLM: llm,
 		Version: mcVersion + " · Fabric " + loaderVer,
 	}
+}
+
+// cachedModHash returns the SHA-256 of the artifact, recomputed only when
+// the jar's mtime or size changed since the last computation. Results are
+// valid for 500ms minimum, so bursts of /api/state calls coalesce.
+func (a *App) cachedModHash(artifact modArtifact) string {
+	if artifact.Path == "" {
+		return ""
+	}
+	snapArtifactMu.Lock()
+	defer snapArtifactMu.Unlock()
+	now := time.Now()
+	if now.Sub(snapArtifactAt) < 500*time.Millisecond &&
+		snapArtifactMod.Path == artifact.Path &&
+		snapArtifactMod.Build == artifact.Build {
+		return snapArtifactHash
+	}
+	// Re-verify against the file's actual mtime+size: if the jar was
+	// replaced since we hashed it, the cached hash is stale.
+	if st, err := os.Stat(artifact.Path); err == nil {
+		key := st.ModTime().UnixNano() ^ st.Size()
+		if a.lastHashFileKey == key && snapArtifactMod.Path == artifact.Path && snapArtifactHash != "" {
+			snapArtifactAt = now
+			return snapArtifactHash
+		}
+		a.lastHashFileKey = key
+	}
+	h := sha256File(artifact.Path)
+	snapArtifactMod = artifact
+	snapArtifactHash = h
+	snapArtifactAt = now
+	return h
 }
 
 func (a *App) addAccount(acc *Account) {

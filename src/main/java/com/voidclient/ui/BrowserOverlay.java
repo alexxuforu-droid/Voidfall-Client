@@ -61,6 +61,12 @@ public class BrowserOverlay {
     // Dead flag for cleanup
     private boolean dead = false;
 
+    // GLASS_MARROW Vein 1 (WHISPER): cache the reflected getTitle Method.
+    // The lookup previously ran every render frame while the browser was
+    // open — a class-registry scan per frame for a method that never moves.
+    private java.lang.reflect.Method cachedTitleMethod;
+    private boolean titleMethodResolved = false;
+
     // Quality modes: 0=360p, 1=480p, 2=720p
     private int qualityMode = 1;
     private static final int[][] QUALITY_SIZES = {
@@ -188,6 +194,10 @@ public class BrowserOverlay {
                 VoidClientMod.LOGGER.error("Failed to create MCEF browser");
                 return;
             }
+            // GLASS_MARROW Vein 1 (WHISPER): re-resolve the cached title
+            // Method for the new browser instance.
+            titleMethodResolved = false;
+            cachedTitleMethod = null;
             // Apply quality size
             int[] sz = QUALITY_SIZES[qualityMode];
             browser.resize(sz[0], sz[1]);
@@ -311,9 +321,18 @@ public class BrowserOverlay {
         String titleStr = null;
         if (browser != null) {
             try {
-                java.lang.reflect.Method m = browser.getClass().getMethod("getTitle");
-                Object t = m.invoke(browser);
-                titleStr = t == null ? null : t.toString();
+                if (!titleMethodResolved) {
+                    try {
+                        cachedTitleMethod = browser.getClass().getMethod("getTitle");
+                    } catch (Throwable ignored) {
+                        cachedTitleMethod = null; // MCEF without getTitle — stop retrying
+                    }
+                    titleMethodResolved = true;
+                }
+                if (cachedTitleMethod != null) {
+                    Object t = cachedTitleMethod.invoke(browser);
+                    titleStr = t == null ? null : t.toString();
+                }
             } catch (Throwable ignored) {}
         }
         if (titleStr != null && !titleStr.isBlank()) {

@@ -175,6 +175,10 @@ public class AiOrchestrator {
      */
     public void tick() {
         if (!enabled) return;
+        // GLASS_MARROW Vein 1 (WHISPER): IDLE + CLARIFYING do literally
+        // nothing — skip the throttle math, the switch, and the counter
+        // increment when nothing is pending. This runs 20x/second.
+        if (currentState == State.IDLE || currentState == State.CLARIFYING) return;
         tickCounter++;
         boolean throttled = isServerContext() && tickCounter % SERVER_THROTTLE_TICKS != 0;
         if (throttled) return;

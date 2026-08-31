@@ -132,10 +132,23 @@ public class ModuleListUI extends VoidScreen {
 
     // ==================== helpers ====================
 
+    // GLASS_MARROW Vein 1 (WHISPER): matchesQuery ran 5-6x per module per
+    // frame, each call doing 2 string allocations (concat + toLowerCase).
+    // With 28 modules at 60fps that's ~20,000 allocations/second while the
+    // screen is open. Now: haystack lowercased once per module (lazily),
+    // needle lowercased once per search-string change.
+    private String searchLower = "";
+    private final java.util.Map<String, String> haystackCache = new java.util.HashMap<>();
+
+    private String haystackFor(Module m) {
+        String key = m.getName();
+        return haystackCache.computeIfAbsent(key,
+            k -> (m.getName() + " " + m.getDescription()).toLowerCase(java.util.Locale.ROOT));
+    }
+
     private boolean matchesQuery(Module m) {
         if (search.isEmpty()) return true;
-        return (m.getName() + " " + m.getDescription()).toLowerCase()
-            .contains(search.toLowerCase());
+        return haystackFor(m).contains(searchLower);
     }
 
     /** Advance one eased step toward the M06 target (call once per frame, in order). */
@@ -157,6 +170,9 @@ public class ModuleListUI extends VoidScreen {
 
     /** M06 — re-arm the cascade so matching rows fall into place on every filter change. */
     private void armCascade() {
+        // GLASS_MARROW Vein 1 (WHISPER): refresh the cached lowercased
+        // needle here — armCascade runs on every search-string change.
+        searchLower = search.toLowerCase(java.util.Locale.ROOT);
         int vi = 0;
         for (Module m : modules) {
             boolean match = matchesQuery(m);

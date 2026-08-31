@@ -95,18 +95,38 @@ public class VoidClientMod implements ClientModInitializer {
         try { moduleManager = ModuleManager.getInstance(); } catch (Exception e) { LOGGER.error("ModuleManager failed", e); moduleManager = null; }
         try { automationEngine = AutomationEngine.getInstance(); } catch (Exception e) { LOGGER.error("AutomationEngine failed", e); }
         // Other systems — each guarded
-        try { Statistics.getInstance(); } catch (Exception e) { LOGGER.error("Statistics failed", e); }
+        // GLASS_MARROW Vein 1 (WHISPER): the four file-IO-bound inits
+        // (Statistics / PresetManager / MacroSystem / HotkeyManager each
+        // read a JSON from disk) run in parallel on a 4-worker pool and join
+        // before anything that depends on them. Everything else stays
+        // sequential — Fabric init is single-threaded and most singletons
+        // here assume ordered construction.
+        java.util.concurrent.CountDownLatch ioLatch = new java.util.concurrent.CountDownLatch(4);
+        java.util.concurrent.ExecutorService ioPool =
+            java.util.concurrent.Executors.newFixedThreadPool(4, r -> {
+                Thread t = new Thread(r, "Voidfall-ColdStart-IO");
+                t.setDaemon(true);
+                return t;
+            });
+        try {
+            ioPool.execute(() -> { try { Statistics.getInstance(); } catch (Exception e) { LOGGER.error("Statistics failed", e); } finally { ioLatch.countDown(); } });
+            ioPool.execute(() -> { try { PresetManager.getInstance(); } catch (Exception e) { LOGGER.error("PresetManager failed", e); } finally { ioLatch.countDown(); } });
+            ioPool.execute(() -> { try { MacroSystem.getInstance(); } catch (Exception e) { LOGGER.error("MacroSystem failed", e); } finally { ioLatch.countDown(); } });
+            ioPool.execute(() -> { try { HotkeyManager.getInstance().loadFromConfig(); } catch (Exception e) { LOGGER.error("HotkeyManager failed", e); } finally { ioLatch.countDown(); } });
+        } finally {
+            ioPool.shutdown();
+        }
+        try { ioLatch.await(5, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
         try { com.voidclient.integration.IntegrationManager.getInstance().detectModpacks(); }
         catch (Exception e) { LOGGER.error("IntegrationManager failed", e); }
-        try { PresetManager.getInstance(); } catch (Exception e) { LOGGER.error("PresetManager failed", e); }
         try { NotificationManager.getInstance(); } catch (Exception e) { LOGGER.error("NotificationManager failed", e); }
         try { HudOverlay.getInstance(); } catch (Exception e) { LOGGER.error("HudOverlay failed", e); }
         try { ToolManager.getInstance(); } catch (Exception e) { LOGGER.error("ToolManager failed", e); }
         try { HumanLikeMovement.getInstance(); } catch (Exception e) { LOGGER.error("HumanLikeMovement failed", e); }
         try { FallClutch.getInstance(); } catch (Exception e) { LOGGER.error("FallClutch failed", e); }
         try { AlertSystem.getInstance(); } catch (Exception e) { LOGGER.error("AlertSystem failed", e); }
-        try { MacroSystem.getInstance(); } catch (Exception e) { LOGGER.error("MacroSystem failed", e); }
-        try { HotkeyManager.getInstance().loadFromConfig(); } catch (Exception e) { LOGGER.error("HotkeyManager failed", e); }
         // OBSIDIAN_HAND Wave 3 (ECHO): audibility preferences (volume + per-type
         // mute flags) live in voidclient/preferences.json and apply on boot.
         try {
