@@ -59,6 +59,17 @@ public class ConfirmOverlay extends VoidScreen {
         return false;
     }
 
+    @Override
+    public void init() {
+        super.init();
+        // OBSIDIAN_HAND follow-up: the ominous confirmation blip was added
+        // in Wave 3 (ECHO) but never played by the modal. One low note on
+        // open tells the player this is a destructive gate.
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playConfirmDestructive();
+        } catch (Exception ignored) {}
+    }
+
     /** Has the user made a decision yet? */
     public boolean isDecided() {
         return decided;
@@ -219,6 +230,15 @@ public class ConfirmOverlay extends VoidScreen {
         if (decided) return;
         decided = true;
         result = yes;
+        // OBSIDIAN_HAND follow-up: persist the "don't ask again for this
+        // session" choice when the user ticked the checkbox — previously the
+        // checkbox rendered + toggled but nothing honored it, so every
+        // BEACON prompt re-asked despite the promise.
+        if (dontAskAgain) {
+            try {
+                com.voidclient.config.VoidConfig.setRuntimeSkipConfirmations(true);
+            } catch (Exception ignored) {}
+        }
         try {
             if (yes && onYes != null) onYes.run();
             if (!yes && onNo != null) onNo.run();
