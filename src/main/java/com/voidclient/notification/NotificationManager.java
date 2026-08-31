@@ -97,6 +97,15 @@ public class NotificationManager {
             context.drawTextWithShadow(mc.textRenderer,
                 Text.of(n.message), x + 30, ny + 13, VoidRender.withAlpha(VoidRender.TEXT, a));
 
+            // OBSIDIAN_HAND Wave 1 (PULSE): "i" info keycap on long error
+            // toasts. Hovering it would expose a tooltip with the level +
+            // timestamp; we just render the keycap and stash bounds so a
+            // future wave can wire the tooltip.
+            if (n.type == NotificationType.ERROR && n.message.length() > 40) {
+                VoidRender.softKeycap(context, mc.textRenderer,
+                    x + 6, ny + notifHeight - 14, "i");
+            }
+
             // time-remaining hairline
             float progress = (float) n.ticksRemaining / displayDuration;
             int progressWidth = (int) ((notifWidth - 20) * progress);

@@ -40,6 +40,22 @@ public class HudEditScreen extends VoidScreen {
             int color = active ? VoidRender.ACCENT : hovered ? VoidRender.ACCENT_DIM : VoidRender.LINE;
             VoidRender.softFocusRing(context, b.x - 2, b.y - 2, b.width + 4, b.height + 4, 6,
                 color, active ? 1f : hovered ? 0.7f : 0.35f);
+            // OBSIDIAN_HAND Wave 1 (PULSE): 4-corner "drag handles" on the
+            // bottom-right of hovered panels — small bracket glyphs that
+            // signal "grab here to move". The active panel shows them on
+            // all four corners.
+            int handleColor = active ? VoidRender.ACCENT : VoidRender.ACCENT_DIM;
+            int hx = b.x + b.width - 8, hy = b.y + b.height - 8;
+            int hs = 5; // handle size in px
+            // bottom-right bracket: ]]
+            context.fill(hx, hy + hs, hx + hs, hy + hs + 1, handleColor);
+            context.fill(hx + hs, hy, hx + hs + 1, hy + hs + 1, handleColor);
+            if (active) {
+                // active: also show TL brackets as anchor
+                int tx = b.x + 3, ty = b.y + 3;
+                context.fill(tx, ty + hs, tx + hs, ty + hs + 1, handleColor);
+                context.fill(tx, ty, tx + 1, ty + hs + 1, handleColor);
+            }
             int cx = b.x + b.width / 2, cy = b.y + b.height / 2;
             boolean guideV = Math.abs(cx - this.width / 2) <= GRID / 2;
             boolean guideH = Math.abs(cy - this.height / 2) <= GRID / 2;

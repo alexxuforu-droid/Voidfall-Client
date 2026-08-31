@@ -331,12 +331,17 @@ public class BrowserOverlay {
         int btnX = panelX + panelW - NAV_BUTTON_SIZE - 8;
         // Close button (rightmost)
         drawNavButton(ctx, tr, "✕", btnX, btnY, true);
+        // OBSIDIAN_HAND Wave 1 (PULSE): keycap sticker for "X" close key in
+        // the close-button's corner. Anchored at the bottom-left of the button.
+        VoidRender.softKeycap(ctx, tr, btnX + 1, btnY + NAV_BUTTON_SIZE - 7, "X");
         btnX -= NAV_BUTTON_SIZE + NAV_BUTTON_GAP;
         // Forward
         drawNavButton(ctx, tr, "→", btnX, btnY, browser != null && browser.canGoForward());
         btnX -= NAV_BUTTON_SIZE + NAV_BUTTON_GAP;
         // Back
         drawNavButton(ctx, tr, "←", btnX, btnY, browser != null && browser.canGoBack());
+        // OBSIDIAN_HAND Wave 1 (PULSE): "B" keycap on the back button.
+        VoidRender.softKeycap(ctx, tr, btnX + 1, btnY + NAV_BUTTON_SIZE - 7, "B");
 
         // Render browser texture
         Identifier texLoc = browser.getTextureLocation();

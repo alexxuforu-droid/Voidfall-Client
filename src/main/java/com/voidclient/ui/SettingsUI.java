@@ -140,8 +140,9 @@ public class SettingsUI extends VoidScreen {
                 };
                 for (String[] kb : keybinds) {
                     context.drawTextWithShadow(this.textRenderer, Text.of("§f" + kb[0]), cx, y + 5, VoidRender.COLOR_TEXT);
-                    VoidRender.softPanel(context, cx + 250, y, 40, 20, 6, VoidRender.COLOR_HOVER, VoidRender.COLOR_ACCENT);
-                    context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§f" + kb[1]), cx + 270, y + 5, VoidRender.COLOR_TEXT);
+                    // OBSIDIAN_HAND Wave 1 (PULSE): the bound key now appears as
+                    // a real keycap sticker instead of a softPanel with text.
+                    VoidRender.softKeycap(context, this.textRenderer, cx + 258, y + 4, kb[1]);
                     y += 30;
                 }
                 y += 10;

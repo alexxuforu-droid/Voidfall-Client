@@ -9,6 +9,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Random;
 
 /**
@@ -370,6 +371,79 @@ public final class VoidRender {
         ctx.fill(x + 2, y, x + tw + 6, y + 1, withAlpha(color, 110));
         ctx.fill(x + 2, y + 11, x + tw + 6, y + 12, withAlpha(color, 110));
         ctx.drawTextWithShadow(tr, text, x + 4, y + 2, color);
+    }
+
+    // ============================== PULSE: KEYCAP / BADGE / HINT ==============================
+    // OBSIDIAN_HAND Wave 1 (PULSE): affordances players can see. The keycap
+    // is a tiny rounded-rect with a glyph in it (like a keycap sticker);
+    // badges and hints are sibling primitives for tag-like and inline-help
+    // usage. All three follow the soft-* family: SURFACE alpha + accent top
+    // rule + small label.
+
+    /**
+     * Small keycap-shaped tag: rounded-rect border with a 1px top highlight
+     * and a centered 1-char glyph. The "sticker" you see on a physical
+     * keyboard key. Pass {@code label == null} or {@code "—"} for the
+     * "unbound" placeholder.
+     */
+    public static void softKeycap(DrawContext ctx, TextRenderer tr, int x, int y, String label) {
+        boolean unbound = label == null || label.isBlank() || label.equals("-") || label.equals("\u2014");
+        String text = unbound ? "\u2014" : label.toUpperCase(Locale.ROOT);
+        int tw = tr.getWidth(text);
+        int w = Math.max(13, tw + 8);
+        int h = 13;
+        int r = 4;
+        int fill = unbound ? mix(SURFACE, BG, 0.4f) : SURFACE_2;
+        int border = unbound ? LINE : ACCENT_DIM;
+        softFill(ctx, x, y, w, h, r, fill);
+        // 1px outline
+        ctx.fill(x, y, x + w, y + 1, withAlpha(border, 180));
+        ctx.fill(x, y + h - 1, x + w, y + h, withAlpha(border, 140));
+        ctx.fill(x, y + 1, x + 1, y + h - 1, withAlpha(border, 140));
+        ctx.fill(x + w - 1, y + 1, x + w, y + h - 1, withAlpha(border, 140));
+        // 1px top highlight
+        ctx.fill(x + 2, y + 1, x + w - 2, y + 2, withAlpha(TEXT, 28));
+        int textColor = unbound ? TEXT_3 : TEXT_2;
+        ctx.drawText(tr, text, x + (w - tw) / 2, y + (h - 9) / 2 + 1, textColor, false);
+    }
+
+    /** Convenience overload: anchor the keycap at a fixed vertical center. */
+    public static void softKeycap(DrawContext ctx, TextRenderer tr, int x, int yCenter, String label, int heightHint) {
+        softKeycap(ctx, tr, x, yCenter - 6, label);
+    }
+
+    /**
+     * Soft badge: a status pill (e.g., "ON", "OFF", "BUSY") with an accent
+     * stripe. The label is drawn in TEXT; the chip body uses {@code color}
+     * at 18% alpha so the stripe is the loud part.
+     */
+    public static void softBadge(DrawContext ctx, TextRenderer tr, int x, int y, String label, int color) {
+        int tw = tr.getWidth(label);
+        int w = tw + 12;
+        int h = 14;
+        int r = 7;
+        softFill(ctx, x, y, w, h, r, withAlpha(color, 40));
+        // accent stripe on the leading edge
+        ctx.fill(x + 2, y + 3, x + 3, y + h - 3, color);
+        ctx.drawText(tr, label, x + 7, y + (h - 9) / 2 + 1, TEXT, false);
+    }
+
+    /**
+     * Soft inline hint: a small subdued chip for one-line hints like
+     * "Press M to toggle modules" or "drop a schematic file here".
+     * Lighter than {@link #softChip}; uses TEXT_3 to avoid competing with
+     * primary labels.
+     */
+    public static void softHint(DrawContext ctx, TextRenderer tr, int x, int y, String text, int color) {
+        int tw = tr.getWidth(text);
+        int w = tw + 10;
+        int h = 11;
+        int r = 5;
+        softFill(ctx, x, y, w, h, r, withAlpha(BG, 180));
+        // top hairline + bottom hairline
+        ctx.fill(x + 3, y, x + w - 3, y + 1, withAlpha(color, 70));
+        ctx.fill(x + 3, y + h - 1, x + w - 3, y + h, withAlpha(color, 40));
+        ctx.drawText(tr, text, x + 5, y + (h - 9) / 2 + 1, TEXT_3, false);
     }
 
     /**

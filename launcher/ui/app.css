@@ -82,6 +82,36 @@ body {
 @keyframes pulse { 50% { opacity: 0.45; } }
 .status-progress { flex: 1; max-width: 420px; }
 
+/* OBSIDIAN_HAND Wave 1 (PULSE): hotkey legend in the launcher status bar.
+   Each .kc is a small keycap sticker; .kc-label is the action it triggers. */
+.status-hotkeys {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 18px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.status-hotkeys .kc {
+  display: inline-block;
+  min-width: 18px;
+  padding: 2px 5px;
+  text-align: center;
+  background: var(--surface, #14171c);
+  border: 1px solid var(--line, #2c3038);
+  border-radius: 4px;
+  color: var(--text, #f7f8fa);
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+.status-hotkeys .kc-label {
+  margin-right: 8px;
+  color: var(--dim);
+  text-transform: uppercase;
+}
+.status-hotkeys .kc-label:last-of-type { margin-right: 0; }
+
 /* ---------- sidebar ---------- */
 .side {
   background: var(--panel); border-right: 1px solid var(--line);
@@ -126,6 +156,57 @@ body {
 .micro {
   font-size: 9px; letter-spacing: 0.24em; color: var(--dim); text-transform: uppercase;
 }
+
+/* OBSIDIAN_HAND Wave 1 (PULSE): inline info icon (ⓘ) next to field labels.
+   Hover reveals a one-line description tooltip. */
+.info-tip {
+  display: inline-block;
+  margin-left: 6px;
+  width: 13px; height: 13px;
+  line-height: 13px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--dim);
+  background: var(--surface, #14171c);
+  border: 1px solid var(--line, #2c3038);
+  border-radius: 50%;
+  cursor: help;
+  position: relative;
+  user-select: none;
+  vertical-align: middle;
+}
+.info-tip:hover {
+  color: var(--cyan);
+  border-color: var(--cyan);
+}
+.info-tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg, #0a0c10);
+  color: var(--text, #f7f8fa);
+  border: 1px solid var(--line, #2c3038);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  line-height: 1.4;
+  min-width: 220px;
+  max-width: 320px;
+  text-align: left;
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+  z-index: 1000;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.info-tip:hover::after { opacity: 1; }
 
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 14px 0; }

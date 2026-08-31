@@ -509,7 +509,13 @@ public class ModuleListUI extends VoidScreen {
         }
 
         // ---- name with M07 highlight ----
+        int nameW = tr.getWidth(n);
         drawNameHighlighted(ctx, tr, n, nameX, y + 10, VoidRender.withAlpha(VoidRender.TEXT, a));
+        // OBSIDIAN_HAND Wave 1 (PULSE): keycap sticker showing the bound hotkey
+        // next to the module name. Hovering the row brightens the cap via
+        // the keycap's own accent border. Passes null when no binding exists.
+        String keyName = com.voidclient.core.HotkeyManager.getInstance().getBoundKeyName(n);
+        VoidRender.softKeycap(ctx, tr, nameX + nameW + 8, y + 4, keyName);
         ctx.drawTextWithShadow(tr, Text.of("\u00a77" + module.getDescription()),
             45 + indent, y + 24, VoidRender.withAlpha(VoidRender.TEXT_2, a));
 

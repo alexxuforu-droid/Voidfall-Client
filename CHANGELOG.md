@@ -244,3 +244,46 @@ the cross-thread reads of shared state.
   the race coming back.
 
 Total: 180 tests, all green (`gradlew test` + `go test ./...`).
+
+### [4.2.0] — OBSIDIAN HAND: Wave 1 "PULSE" (visible input affordances)
+
+The "feels good to touch" wave — every interactive surface gets a visible
+affordance so players can see at a glance what does what.
+
+### Added
+
+- **`VoidRender.softKeycap(...)`** — a tiny rounded-rect "keycap sticker"
+  with a centered glyph. Three primitives total: `softKeycap`, `softBadge`
+  (status pill with accent stripe), `softHint` (subdued one-line hint).
+  Unbound keycaps render `—` (U+2014 EM DASH) in TEXT_3 so they read as
+  "nothing here" without looking like a bug.
+- **ModuleListUI module rows** — every module row gets a `softKeycap`
+  next to its name showing the bound hotkey, fetched via
+  `HotkeyManager.getBoundKeyName(n)`. Passes `null` when unbound.
+- **HudOverlay modules panel header** — leading "M" keycap mnemonic.
+- **HudOverlay stats panel header** — leading "S" keycap mnemonic.
+- **SettingsUI Controls tab** — the existing softPanel-with-text key
+  legend is replaced with real `softKeycap` stickers for visual rhythm.
+- **AiChatScreen input bar** — right-aligned "ENTER" keycap so the send
+  action is obvious.
+- **HudEditScreen** — every panel gets bottom-right corner brackets
+  (drag-handle glyphs) on hover; the active panel also shows top-left
+  brackets as a position anchor.
+- **BrowserOverlay** — "B" keycap on the back button, "X" keycap on the
+  close button (anchored at the bottom-left corner of each button).
+- **NotificationManager** — long error toasts (>40 chars) get a small
+  "i" keycap in the bottom-left, ready for a future tooltip wire-up.
+- **Launcher status bar** — hotkey legend (`V HUD · ; AI · B BROWSER ·
+  H HELP`) with keycap stickers next to each label.
+- **Launcher AI panel** — `.info-tip` circles next to "BACKEND" and
+  "LAYERS OFFLOAD" labels with hover tooltips describing what each does.
+  CSS uses `:hover::after` + `data-tip` attribute; no JS needed.
+
+### Tests
+
+- `VoidRenderAffordancePrimitivesTest` (4) — pins the public/static
+  contract on `softKeycap`, `softBadge`, `softHint`; verifies the unbound
+  placeholder is U+2014; verifies uppercase normalization; pins the
+  badge body alpha to 0x28 so the stripe stays louder.
+
+Total: 184 tests, all green.

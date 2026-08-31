@@ -142,7 +142,7 @@
         </div>
         <p class="dim small" id="ai-gpu-detected">Detecting GPU…</p>
         <div class="grid-2">
-          <label class="field"><span class="micro">BACKEND</span>
+          <label class="field"><span class="micro">BACKEND<span class="info-tip" data-tip="Which GPU backend Ollama should use. AUTO picks the best detected hardware; CPU forces CPU-only. Vulkan is the fallback when CUDA/ROCm drivers are missing.">?</span></span>
             <select id="ai-gpu-mode" class="input mono">
               <option value="auto">AUTO (recommended)</option>
               <option value="cpu">CPU ONLY (slow, no GPU)</option>
@@ -151,7 +151,7 @@
               <option value="vulkan">INTEL/AMD VULKAN</option>
             </select>
           </label>
-          <label class="field"><span class="micro">LAYERS OFFLOAD <span id="ai-gpu-layers-label">all</span></span>
+          <label class="field"><span class="micro">LAYERS OFFLOAD <span id="ai-gpu-layers-label">all</span><span class="info-tip" data-tip="How many model layers to push onto the GPU. -1 = all (fastest, most VRAM). 0 = none (CPU-only). N = first N layers (split between CPU and GPU).">?</span></span>
             <input type="range" id="ai-gpu-layers" min="-1" max="100" value="-1" step="1" class="input">
           </label>
         </div>
@@ -253,6 +253,15 @@
     <span class="mono dim" id="status-stage"></span>
   </div>
   <div class="status-progress"><div class="progress-fill" id="status-bar"></div></div>
+  <!-- OBSIDIAN_HAND Wave 1 (PULSE): in-game hotkey legend with keycap
+       stickers so launcher users can see at a glance which keys do what
+       in the mod. -->
+  <div class="status-hotkeys mono dim" aria-label="In-game hotkeys">
+    <span class="kc">V</span><span class="kc-label">HUD</span>
+    <span class="kc">;</span><span class="kc-label">AI</span>
+    <span class="kc">B</span><span class="kc-label">BROWSER</span>
+    <span class="kc">H</span><span class="kc-label">HELP</span>
+  </div>
   <div class="status-right mono dim" id="status-account"></div>
 </footer>
 

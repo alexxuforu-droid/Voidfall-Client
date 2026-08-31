@@ -276,7 +276,10 @@ public class HudOverlay {
 
         // Header
         int headerA = (int) (255 * open);
-        ctx.drawTextWithShadow(tr, "\u00a7lVOIDFALL", x + 19, y + 6,
+        // OBSIDIAN_HAND Wave 1 (PULSE): "M" keycap icon for the modules panel
+        // (V toggles the HUD; this is just a visual mnemonic).
+        VoidRender.softKeycap(ctx, tr, x + 6, y + 4, "M");
+        ctx.drawTextWithShadow(tr, "\u00a7lVOIDFALL", x + 25, y + 6,
             VoidRender.withAlpha(VoidRender.TEXT, headerA));
         String cnt = active.size() + " ON";
         ctx.drawTextWithShadow(tr, cnt, x + W - tr.getWidth(cnt) - 7, y + 6,
@@ -368,6 +371,9 @@ public class HudOverlay {
 
         VoidRender.softPanel(ctx, x, y, W, H, 8,
             VoidRender.withAlpha(VoidRender.SURFACE, 235), VoidRender.LINE);
+
+        // OBSIDIAN_HAND Wave 1 (PULSE): "S" keycap mnemonic for the stats panel.
+        VoidRender.softKeycap(ctx, tr, x + 4, y + 3, "S");
 
         // HP
         float hp = mc.player.getHealth(), maxHp = mc.player.getMaxHealth();

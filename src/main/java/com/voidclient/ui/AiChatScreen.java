@@ -371,6 +371,11 @@ public class AiChatScreen extends Screen {
         // Prompt
         context.drawTextWithShadow(tr, "\u00a7b> \u00a7f", x + PADDING + 4, inputY + 6, VoidRender.ACCENT);
 
+        // OBSIDIAN_HAND Wave 1 (PULSE): "⏎" keycap hint at the right end of
+        // the input bar so players know Enter sends (Shift+Enter = newline).
+        VoidRender.softKeycap(context, tr,
+            x + PADDING + (PANEL_W - PADDING * 2) - 22, inputY + 1, "ENTER");
+
         // Input text with cursor (handles multi-line via scroll if needed)
         String visibleInput = inputBuffer;
         int maxInputWidth = PANEL_W - PADDING * 2 - 4 - tr.getWidth("> ") - 4;
