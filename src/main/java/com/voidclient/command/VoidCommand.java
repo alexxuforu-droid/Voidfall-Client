@@ -271,6 +271,56 @@ public class VoidCommand {
                             )
                         )
                     )
+                    // GLASS_MARROW Vein 6 (RIBBON): local-only, opt-in
+                    // telemetry. OFF by default; 'on' starts collecting to
+                    // voidclient/telemetry.jsonl (append-only, capped 1000
+                    // lines); 'show' prints the local log so the user can
+                    // see exactly what's collected; 'clear' wipes it.
+                    .then(ClientCommandManager.literal("telemetry")
+                        .then(ClientCommandManager.literal("on")
+                            .executes(ctx -> {
+                                com.voidclient.telemetry.Telemetry.setEnabled(true);
+                                sendMessage("Telemetry ON (local file only — never sent anywhere). /voidfall telemetry show to inspect.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("off")
+                            .executes(ctx -> {
+                                com.voidclient.telemetry.Telemetry.setEnabled(false);
+                                sendMessage("Telemetry OFF.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("status")
+                            .executes(ctx -> {
+                                sendMessage("Telemetry: " + (com.voidclient.telemetry.Telemetry.isEnabled()
+                                    ? "§aON (local only)" : "§7OFF (default)"));
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("show")
+                            .executes(ctx -> {
+                                String log = com.voidclient.telemetry.Telemetry.readLog();
+                                sendMessage("§6=== Local telemetry log ===");
+                                String[] lines = log.split("\n");
+                                int shown = 0;
+                                for (int i = lines.length - 1; i >= 0 && shown < 15; i--, shown++) {
+                                    sendMessage("§7" + lines[i]);
+                                }
+                                if (lines.length > 15) {
+                                    sendMessage("§7... (" + (lines.length - 15) + " older line(s))");
+                                }
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("clear")
+                            .executes(ctx -> {
+                                com.voidclient.telemetry.Telemetry.clear();
+                                sendMessage("Telemetry log wiped.");
+                                return 1;
+                            })
+                        )
+                    )
                     .then(ClientCommandManager.literal("modules")
                         .executes(ctx -> { listModules(""); return 1; })
                         .then(ClientCommandManager.argument("query", StringArgumentType.greedyString())

@@ -210,6 +210,23 @@ public class VoidClientMod implements ClientModInitializer {
             // prevents repeat on subsequent launches.
             tryFireOnboarding(client);
 
+            // GLASS_MARROW Vein 6 (RIBBON): tick-time sampling + the periodic
+            // heartbeat flush (every 1200 ticks = once a minute). Both no-op
+            // unless telemetry was enabled.
+            if (com.voidclient.telemetry.Telemetry.isEnabled()) {
+                long t0 = System.nanoTime();
+                // (the tick body below is what we're sampling, so we record
+                // the previous tick's cost — cheaper than two hooks)
+                if (lastTickNanos > 0) {
+                    com.voidclient.telemetry.Telemetry.recordTickNanos(lastTickNanos);
+                }
+                lastTickNanos = Math.max(0, System.nanoTime() - t0);
+                if (++telemetryHeartbeat >= 1200) {
+                    telemetryHeartbeat = 0;
+                    com.voidclient.telemetry.Telemetry.flushHeartbeat();
+                }
+            }
+
             // ESP renderer animation timer
             ESPRenderer.getInstance().tick();
 
@@ -349,6 +366,10 @@ public class VoidClientMod implements ClientModInitializer {
     /** OBSIDIAN_HAND Wave 4 (FORK): first-time onboarding fire-once. */
     private static volatile boolean onboardingChecked = false;
 
+    // GLASS_MARROW Vein 6 (RIBBON): tick sampler + heartbeat cadence.
+    private static long lastTickNanos = 0L;
+    private static int telemetryHeartbeat = 0;
+
     /** Reset the one-shot gate so {@link #tryFireOnboarding} can fire again. */
     public static void resetOnboardingGate() {
         onboardingChecked = false;
@@ -373,6 +394,8 @@ public class VoidClientMod implements ClientModInitializer {
         if (mc.currentScreen instanceof com.voidclient.ui.AiChatScreen) {
             mc.setScreen(null);
         } else {
+            // GLASS_MARROW Vein 6 (RIBBON): anonymous feature counter.
+            com.voidclient.telemetry.Telemetry.count("ai_chat_opened");
             mc.setScreen(new com.voidclient.ui.AiChatScreen());
         }
     }

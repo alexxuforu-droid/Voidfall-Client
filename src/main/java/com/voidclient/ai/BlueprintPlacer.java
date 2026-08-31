@@ -99,6 +99,8 @@ public class BlueprintPlacer {
         currentStructure = structureName;
         VoidClientMod.LOGGER.info("[BlueprintPlacer] Starting " + structureName
             + " at " + origin + " (" + totalBlocks + " blocks)");
+        // GLASS_MARROW Vein 6 (RIBBON): anonymous feature counter.
+        com.voidclient.telemetry.Telemetry.count("blueprint_started");
         // OBSIDIAN_HAND Wave 3 (ECHO): blueprint-start blip so the player
         // hears "I'm now placing blocks" distinctly from the success/error
         // toasts.

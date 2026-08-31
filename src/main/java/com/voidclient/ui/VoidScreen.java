@@ -42,6 +42,9 @@ public abstract class VoidScreen extends Screen {
                 renderContent(ctx, mouseX, mouseY, delta);
             } catch (Exception e) {
                 faulted = true;
+                // GLASS_MARROW Vein 6 (RIBBON): feed the caught fault into
+                // local telemetry (no-op when disabled).
+                com.voidclient.telemetry.Telemetry.recordCrash(e, getClass().getSimpleName());
                 if (!faultLogged) {
                     faultLogged = true;
                     VoidClientMod.LOGGER.error(

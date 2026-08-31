@@ -83,7 +83,15 @@ public class OnboardingScreen extends VoidScreen {
             new Step("Try a build command",
                 "Run a blueprint command from chat:\n"
                     + "  /voidfall blueprint small_house\n\n"
-                    + "Tip: The placer has a 1px progress bar at the top of the screen.")
+                    + "Tip: The placer has a 1px progress bar at the top of the screen."),
+            // GLASS_MARROW Vein 6 (RIBBON): telemetry opt-in on the FIRST-RUN
+            // tour only (this step shows once; /voidfall telemetry manages it
+            // afterwards). Default OFF; this is the single opt-in prompt.
+            new Step("Help improve Voidfall (optional)",
+                "Anonymous LOCAL-ONLY telemetry can record what features get used\n"
+                    + "and what crashes, to a file on your disk. Nothing is ever sent\n"
+                    + "anywhere — you can read it with /voidfall telemetry show.\n\n"
+                    + "It's OFF by default. Type /voidfall telemetry on to enable.")
         );
         this.currentStep = 0;
     }

@@ -466,6 +466,8 @@ public abstract class Module {
             enabled = true;
             onEnable();
             VoidClientMod.LOGGER.info("Module enabled: " + name);
+            // GLASS_MARROW Vein 6 (RIBBON): anonymous feature counter.
+            com.voidclient.telemetry.Telemetry.count("module_enabled");
             // OBSIDIAN_HAND Wave 3 (ECHO): play the module-on blip.
             try {
                 com.voidclient.ui.sound.SoundManager.getInstance().playModuleOn();

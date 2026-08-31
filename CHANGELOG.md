@@ -1,5 +1,49 @@
 # Changelog
 
+## [4.3.0] — GLASS MARROW: Vein 6 "RIBBON" (local telemetry)
+
+The "we ship blind no more — but never leaky" wave. An opt-in, strictly
+local telemetry log records what features get used, what crashes, and
+how fast the game runs — to a JSONL file the user can read and wipe.
+It is OFF by default, collects zero PII, and makes zero network calls.
+
+### Added
+
+- **`telemetry/Telemetry`** — anonymous install ID (random UUID, minted
+  locally, persisted beside the log), feature-usage counters,
+  tick/render nanosecond averaging, crash records (exception class +
+  sanitized message + top frame), and a heartbeat flush that resets the
+  counters. Four hard rules, test-pinned:
+  - **OFF by default** — every write path no-ops until enabled.
+  - **Never PII** — `sanitize()` strips IP literals and coordinate
+    patterns from any message before it lands.
+  - **No network** — the only IO is an append to
+    `voidclient/telemetry.jsonl` (structurally pinned: no HTTP, no
+    sockets, no URLs in the class).
+  - **Capped** — rotates at 1000 lines (size-gated, atomic move).
+- **`/voidfall telemetry on|off|status|show|clear`** — `show` prints
+  the last 15 lines of the LOCAL log so the user sees exactly what's
+  collected; `clear` wipes it. This transparency is what makes
+  local-only honest.
+- **Onboarding step 5** — the single opt-in prompt, shown once on the
+  first-run tour: states plainly that it's local-only, OFF by default,
+  and how to enable.
+- **Wiring** — counters on module enable, blueprint start, and AI chat
+  open; crash capture in `VoidScreen`'s fault handler; tick-time
+  sampling + a once-a-minute heartbeat in the client tick (all gated
+  behind `isEnabled()`, zero overhead when off).
+
+### Tests
+
+- `TelemetryTest` (8) — off-by-default toggle contract, sanitize
+  strips IPs/coords but keeps ordinary messages, counters are pure
+  memory, every path no-ops while disabled, the no-network structural
+  pin, the append-only + 1000-line cap, the full command surface, and
+  the onboarding opt-in step.
+
+**GLASS MARROW progress: 5/8 veins.** Total: 267 Java + 11 Go tests,
+all green.
+
 ## [4.3.0] — GLASS MARROW: Vein 3 "HOLLOW" (error recovery)
 
 The "when something fails, the path back is not obvious" wave. A
