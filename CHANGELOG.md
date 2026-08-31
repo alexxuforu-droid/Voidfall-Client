@@ -1,5 +1,73 @@
 # Changelog
 
+## [4.3.0] — GLASS MARROW: Vein 3 "HOLLOW" (error recovery)
+
+The "when something fails, the path back is not obvious" wave. A
+friendly crash screen replaces the raw stack dump, the blueprint undo
+stack survives stops and crashes, `/voidfall doctor` sweeps every
+subsystem, blocked modules show a persistent HUD warning, and the AI
+queue overflow tells you what it dropped — plus one real recursion bug
+found and fixed along the way.
+
+### Added
+
+- **`CrashRecoveryScreen`** — calm crash modal for mod-side throwables
+  caught at top level: a one-liner ("Your world and items are safe"),
+  the exception summary, a collapsible full trace ([+] / T key), KEEP
+  PLAYING (close) and QUIT GAME (vanilla `scheduleStop`) buttons, ESC =
+  keep playing, and a footer pointing at `latest.log`. Pauses the game
+  (something is broken). Opens via
+  `CrashRecoveryScreen.open(mc, throwable, where)` — never throws. Per
+  the plan's risk note: this can only catch OUR throwables; if the JVM
+  dies, no screen can render.
+- **Blueprint undo autosave** — every 10th placement flushes the undo
+  stack to `voidclient/blueprint_undo.json` (position + previous-block
+  id per entry, structure name for context). `restoreUndoStack()` runs
+  at boot, skips unresolvable block ids, and logs the restored count.
+  A mid-build `/voidfall stop` or a crash no longer wipes undo history.
+- **`/voidfall doctor` extended** — now runs the AI doctor THEN a new
+  System Doctor sweep: config schema (v5 current / outdated), server
+  vs singleplayer context, module-hotkey count, orphan module
+  references (dead-name hotkeys + settings blocks), blueprint undo
+  stack size, dependency-blocked module count, and last-exit
+  cleanliness (recovery snapshot pending → points at
+  `/voidfall recovery restore|clear`).
+- **Broken-state HUD strip** — when any module is dependency-blocked, a
+  pulsing WARN strip sits above the hotbar ("N module(s) blocked by
+  failed dependencies · click to dismiss"). Click-to-dismiss latches
+  (`brokenStateAcknowledged`) but re-arms when a new module blocks.
+  Routing via `HudOverlay.handleClickAt`.
+- **AI queue-overflow toast** — when the LLM executor's rejection
+  handler drops the oldest pending request, a rate-limited (1 per 10s)
+  warning toast says so: "AI request queue full — dropped the oldest
+  pending request." Silent cancellation looked like the AI ignoring
+  the player.
+
+### Fixed
+
+- **Rejection-handler recursion (real bug, found by the Wave 5 test
+  after this vein's toast landed)** — the LLM executor's overflow
+  handler retried `execute()` after cancelling the oldest task, but
+  `cancel()` does NOT remove a queued task — the retry could reject
+  again, re-entering the handler infinitely (`StackOverflowError`
+  observed in `LLMBridgeBoundedExecutorTest`). Both the production
+  handler and its test mirror now guard with an `inOverflowHandler`
+  re-entrance flag: a nested rejection runs the task inline instead of
+  retrying.
+
+### Tests
+
+- `HollowRecoveryTest` (6) — crash screen exists with both exits +
+  collapsible trace + pause; undo autosave pins N=10, the target file,
+  and the Nth-placement trigger; boot restore exists and skips
+  unresolvable ids; the system doctor sweeps all six checks and
+  `/voidfall doctor` runs both doctors; the HUD strip latches on
+  dismissal and keys on `ModuleLifecycle.BLOCKED`; the overflow toast
+  is rate-limited and says what was dropped.
+
+**GLASS MARROW progress: 4/8 veins.** Total: 256 Java + 11 Go tests,
+all green.
+
 ## [4.3.0] — GLASS MARROW: Vein 4 "TIDE" (data hygiene)
 
 The "state in four places, all drifting" wave. Module settings now

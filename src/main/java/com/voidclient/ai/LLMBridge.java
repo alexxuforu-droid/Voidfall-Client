@@ -47,6 +47,10 @@ public class LLMBridge {
     // behaviour) + max queue = MAX_PENDING.
     private static final int MAX_PENDING = 8;
     private final ConcurrentLinkedDeque<Future<?>> inFlight = new ConcurrentLinkedDeque<>();
+    /** GLASS_MARROW Vein 3 (HOLLOW): guards the rejection handler against
+     *  re-entrant recursion (a retry execute() that rejects again). */
+    private final java.util.concurrent.atomic.AtomicBoolean inOverflowHandler =
+        new java.util.concurrent.atomic.AtomicBoolean(false);
 
     private LLMBridge() {
         this.httpClient = HttpClient.newBuilder()
@@ -69,14 +73,46 @@ public class LLMBridge {
                     Future<?> oldest = inFlight.peekFirst();
                     if (oldest != null && !oldest.isDone()) {
                         oldest.cancel(true);
+                        // GLASS_MARROW Vein 3 (HOLLOW): tell the player the
+                        // AI queue overflowed and the stalest request was
+                        // dropped — silent cancellation looks like the AI
+                        // ignoring them. Rate-limited to one toast per 10s.
+                        notifyQueueOverflow();
                     }
+                    // GLASS_MARROW Vein 3 (HOLLOW): the retry execute() can
+                    // itself reject (cancel() does NOT remove a queued task),
+                    // which would re-enter this handler and recurse forever.
+                    // Guard with a re-entrance flag: on the nested rejection,
+                    // run inline instead of retrying.
+                    if (inOverflowHandler.get()) {
+                        r.run();
+                        return;
+                    }
+                    inOverflowHandler.set(true);
                     try {
                         exec.execute(r);
                     } catch (RejectedExecutionException retryFail) {
                         // Last resort: run inline on the caller thread.
                         r.run();
+                    } finally {
+                        inOverflowHandler.set(false);
                     }
                 });
+    }
+
+    /**
+     * GLASS_MARROW Vein 3 (HOLLOW): overflow toast, rate-limited to one
+     * per 10 seconds so a burst of rejections doesn't toast-spam.
+     */
+    private static volatile long lastOverflowToastAt = 0L;
+    private static void notifyQueueOverflow() {
+        long now = System.currentTimeMillis();
+        if (now - lastOverflowToastAt < 10_000L) return;
+        lastOverflowToastAt = now;
+        try {
+            com.voidclient.notification.NotificationManager.getInstance().warning(
+                "AI request queue full — dropped the oldest pending request");
+        } catch (Throwable ignored) {}
     }
 
     /** Submit a task to the bounded executor and track it for overflow eviction. */

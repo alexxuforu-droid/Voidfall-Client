@@ -260,12 +260,93 @@ private void placeBlock(SchematicLibrary.BlockEntry entry) {
                 if (undoStack.size() >= MAX_UNDO) undoStack.removeFirst();
                 undoStack.push(new UndoEntry(worldPos, previousBlock));
                 placedBlocks++;
+                // GLASS_MARROW Vein 3 (HOLLOW): autosave the undo stack every
+                // Nth placement so a mid-build /voidfall stop (which cancels
+                // the job) or a crash can't silently wipe the undo history.
+                if (placedBlocks % UNDO_AUTOSAVE_EVERY == 0) {
+                    saveUndoStack();
+                }
                 return;
             }
         } catch (Exception ignored) {}
 
         // Fallback: just count it placed (no-op for visual purposes)
         placedBlocks++;
+    }
+
+    // ================= GLASS_MARROW Vein 3 (HOLLOW): undo autosave =================
+    // The undo stack lived only in memory; /voidfall stop mid-build or a
+    // crash wiped it. Now every Nth placement flushes the stack to
+    // voidclient/blueprint_undo.json and the stack reloads on boot.
+
+    private static final int UNDO_AUTOSAVE_EVERY = 10;
+
+    private static java.nio.file.Path undoPath() {
+        return net.fabricmc.loader.api.FabricLoader.getInstance()
+            .getConfigDir().resolve("voidclient/blueprint_undo.json");
+    }
+
+    /** Flush the undo stack to disk. Never throws; failures log only. */
+    public void saveUndoStack() {
+        try {
+            var arr = new com.google.gson.JsonArray();
+            for (UndoEntry e : undoStack) {
+                var obj = new com.google.gson.JsonObject();
+                obj.addProperty("x", e.pos().getX());
+                obj.addProperty("y", e.pos().getY());
+                obj.addProperty("z", e.pos().getZ());
+                String id = net.minecraft.registry.Registries.BLOCK.getId(e.previousBlock()).toString();
+                obj.addProperty("block", id);
+                arr.add(obj);
+            }
+            var root = new com.google.gson.JsonObject();
+            root.addProperty("structure", currentStructure == null ? "" : currentStructure);
+            root.add("entries", arr);
+            var p = undoPath();
+            java.nio.file.Files.createDirectories(p.getParent());
+            java.nio.file.Files.writeString(p, com.voidclient.config.VoidConfig.GSON.toJson(root));
+        } catch (Exception ex) {
+            VoidClientMod.LOGGER.debug("[BlueprintPlacer] undo autosave failed: " + ex.getMessage());
+        }
+    }
+
+    /**
+     * Reload the autosaved undo stack (call once at boot, after Registries
+     * are available). Entries whose block id can't be resolved are dropped.
+     * Returns the number of entries restored.
+     */
+    public int restoreUndoStack() {
+        try {
+            var p = undoPath();
+            if (!java.nio.file.Files.exists(p)) return 0;
+            var root = com.voidclient.config.VoidConfig.GSON
+                .fromJson(java.nio.file.Files.readString(p), com.google.gson.JsonObject.class);
+            if (root == null || !root.has("entries")) return 0;
+            var arr = root.getAsJsonArray("entries");
+            int restored = 0;
+            for (var el : arr) {
+                try {
+                    var obj = el.getAsJsonObject();
+                    var pos = new BlockPos(
+                        obj.get("x").getAsInt(),
+                        obj.get("y").getAsInt(),
+                        obj.get("z").getAsInt());
+                    var id = net.minecraft.util.Identifier.of(obj.get("block").getAsString());
+                    var block = net.minecraft.registry.Registries.BLOCK.get(id);
+                    if (block == null || block == net.minecraft.block.Blocks.AIR) continue;
+                    if (undoStack.size() >= MAX_UNDO) undoStack.removeFirst();
+                    undoStack.push(new UndoEntry(pos, block));
+                    restored++;
+                } catch (Exception ignored) {}
+            }
+            if (restored > 0) {
+                VoidClientMod.LOGGER.info("[BlueprintPlacer] restored " + restored
+                    + " undo entr(ies) from blueprint_undo.json");
+            }
+            return restored;
+        } catch (Exception ex) {
+            return 0;
+        }
     }
 
     private Block resolveBlock(String name) {

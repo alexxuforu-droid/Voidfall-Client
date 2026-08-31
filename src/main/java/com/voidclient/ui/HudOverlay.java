@@ -249,6 +249,51 @@ public class HudOverlay {
                 VoidRender.softFill(ctx, sx2 - 1, sy3 - 1, 26, 26, 6, col);
             }
         }
+
+        // GLASS_MARROW Vein 3 (HOLLOW): persistent broken-state warning.
+        // If any module is dependency-blocked, a warning strip sits above
+        // the hotbar until clicked (acknowledged). Re-appears on the next
+        // blocked module.
+        if (!brokenStateAcknowledged) {
+            int broken = 0;
+            for (var m : moduleFacade.snapshot()) {
+                if (m.lifecycle() == com.voidclient.ui.domain.ModuleLifecycle.BLOCKED) broken++;
+            }
+            if (broken > 0) {
+                String msg = "\u26a0 " + broken + " module(s) blocked by failed dependencies \u00b7 click to dismiss";
+                int w = tr.getWidth(msg) + 16;
+                int wx = (sw - w) / 2;
+                int wy = sh - 42;
+                float pulse = 0.6f + 0.4f * VoidRender.pulse(1.2f);
+                VoidRender.softPanel(ctx, wx, wy, w, 16, 4,
+                    VoidRender.withAlpha(VoidRender.SURFACE, 235),
+                    VoidRender.withAlpha(VoidRender.WARN, (int) (200 * pulse)));
+                ctx.drawTextWithShadow(tr, msg, wx + 8, wy + 4,
+                    VoidRender.withAlpha(VoidRender.WARN, 255));
+            }
+        }
+    }
+
+    /** GLASS_MARROW Vein 3 (HOLLOW): set when the broken-state strip is clicked. */
+    private boolean brokenStateAcknowledged = false;
+
+    /** HUD click routing: acknowledge the broken-state strip when hit. */
+    public boolean handleClickAt(double mx, double my, int sw, int sh, TextRenderer tr) {
+        if (brokenStateAcknowledged) return false;
+        int broken = 0;
+        for (var m : moduleFacade.snapshot()) {
+            if (m.lifecycle() == com.voidclient.ui.domain.ModuleLifecycle.BLOCKED) broken++;
+        }
+        if (broken == 0) return false;
+        String msg = "\u26a0 " + broken + " module(s) blocked by failed dependencies \u00b7 click to dismiss";
+        int w = tr.getWidth(msg) + 16;
+        int wx = (sw - w) / 2;
+        int wy = sh - 42;
+        if (mx >= wx && mx <= wx + w && my >= wy && my <= wy + 16) {
+            brokenStateAcknowledged = true;
+            return true;
+        }
+        return false;
     }
 
     // ==================== MODULES PANEL ====================

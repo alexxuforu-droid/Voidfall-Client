@@ -114,20 +114,28 @@ class LLMBridgeBoundedExecutorTest {
     }
 
     /** Mirror LLMBridge's handler: cancel the oldest QUEUED pending task,
-     *  then resubmit. The inflight deque should contain ONLY tasks that
-     *  are sitting in the queue waiting for a worker — running tasks are
-     *  not in the deque (they've been dequeued by a worker). */
+     *  then resubmit with a re-entrance guard (GLASS_MARROW Vein 3: the
+     *  retry execute() can itself reject — cancel() does NOT remove a
+     *  queued task — which would recurse forever without the guard). */
     private static void installOverflowHandler(ThreadPoolExecutor exec,
                                                ConcurrentLinkedDeque<Future<?>> inflight) {
+        java.util.concurrent.atomic.AtomicBoolean inHandler = new java.util.concurrent.atomic.AtomicBoolean(false);
         exec.setRejectedExecutionHandler((r, e) -> {
             Future<?> oldest = inflight.peekFirst();
             if (oldest != null && !oldest.isDone()) {
                 oldest.cancel(true);
             }
+            if (inHandler.get()) {
+                r.run();
+                return;
+            }
+            inHandler.set(true);
             try {
                 e.execute(r);
             } catch (RejectedExecutionException retryFail) {
                 r.run();
+            } finally {
+                inHandler.set(false);
             }
         });
     }

@@ -757,7 +757,11 @@ results.add("§a[PASS] PatternLearner accessible");
                         // Batch 3: AI diagnostic
                         .then(ClientCommandManager.literal("doctor")
                             .executes(ctx -> {
+                                // GLASS_MARROW Vein 3 (HOLLOW): /voidfall doctor
+                                // is now the general system health check —
+                                // AI diagnostics first, then the full sweep.
                                 runAiDoctor();
+                                runSystemDoctor();
                                 return 1;
                             })
                         )
@@ -1167,6 +1171,58 @@ results.add("§a[PASS] PatternLearner accessible");
             MinecraftClient.getInstance().execute(() -> sendMessage(
                 "§7Ollama reachable: " + (reachable ? "§ayes" : "§cno")));
         });
+    }
+
+    /**
+     * GLASS_MARROW Vein 3 (HOLLOW): the general system health check —
+     * config validity, keybind registration, orphan module references,
+     * undo-stack autosave presence, and singleplayer/server context.
+     * Runs after the AI doctor in /voidfall doctor.
+     */
+    private static void runSystemDoctor() {
+        sendMessage("§6=== System Doctor ===");
+        try {
+            // Config
+            var cfg = com.voidclient.config.VoidConfig.getInstance();
+            sendMessage("§7Config schema: §f v" + cfg.configVersion
+                + (cfg.configVersion >= 5 ? " §a(current)" : " §c(outdated — will migrate on next load)"));
+            sendMessage("§7Config root: §f" + (com.voidclient.core.SafetyContext.isServer()
+                ? "server context (anti-detection active)"
+                : "singleplayer/LAN"));
+            // Keybinds
+            int bound = com.voidclient.core.HotkeyManager.getInstance().getBindings().size();
+            sendMessage("§7Module hotkeys bound: §f" + bound);
+            // Orphan references (config entries pointing at dead modules)
+            var valid = new java.util.HashSet<>(
+                com.voidclient.module.ModuleManager.getInstance().getModuleNames());
+            int orphans = 0;
+            for (String name : cfg.moduleHotkeys.keySet()) {
+                if (!valid.contains(name)) orphans++;
+            }
+            for (String name : cfg.getModuleSettings().keySet()) {
+                if (!valid.contains(name)) orphans++;
+            }
+            sendMessage("§7Orphan module references: " + (orphans == 0
+                ? "§a0 (clean)" : "§c" + orphans + " (will drop on next save)"));
+            // Undo autosave
+            int undoSize = com.voidclient.ai.BlueprintPlacer.getInstance().getUndoSize();
+            sendMessage("§7Blueprint undo stack: §f" + undoSize + " entr(ies)");
+            // Broken modules
+            int broken = 0;
+            for (var m : com.voidclient.module.ModuleManager.getInstance().getModules()) {
+                if (m.wasAutoDisabledByDeps()) broken++;
+            }
+            sendMessage("§7Dependency-blocked modules: " + (broken == 0
+                ? "§anone" : "§c" + broken + " (HUD shows a persistent warning)"));
+            // Last-exit cleanliness
+            boolean crashedLastTime = com.voidclient.integration.IntegrationManager
+                .getInstance().hasCrashRecovery();
+            sendMessage("§7Last exit: " + (crashedLastTime
+                ? "§cunclean (recovery snapshot pending — /voidfall recovery restore|clear)"
+                : "§aclean"));
+        } catch (Exception e) {
+            sendError("System doctor failed: " + e.getMessage());
+        }
     }
 
     /** Batch 4: list installed Ollama models on the endpoint. */

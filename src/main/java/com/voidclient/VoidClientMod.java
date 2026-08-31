@@ -129,10 +129,13 @@ public class VoidClientMod implements ClientModInitializer {
         try { AlertSystem.getInstance(); } catch (Exception e) { LOGGER.error("AlertSystem failed", e); }
         // OBSIDIAN_HAND Wave 3 (ECHO): audibility preferences (volume + per-type
         // mute flags) live in voidclient/preferences.json and apply on boot.
-        try {
-            com.voidclient.ui.sound.SoundPreferences prefs = com.voidclient.ui.sound.SoundPreferences.load();
+        try { com.voidclient.ui.sound.SoundPreferences prefs = com.voidclient.ui.sound.SoundPreferences.load();
             prefs.apply();
         } catch (Exception e) { LOGGER.warn("SoundPreferences load failed; using defaults", e); }
+        // GLASS_MARROW Vein 3 (HOLLOW): restore the autosaved blueprint undo
+        // stack so a mid-build stop/crash doesn't wipe undo history.
+        try { com.voidclient.ai.BlueprintPlacer.getInstance().restoreUndoStack(); }
+        catch (Exception e) { LOGGER.warn("Blueprint undo restore failed", e); }
         try { HudOverlay.getInstance().loadPositions(); } catch (Exception e) { LOGGER.error("HudOverlay loadPositions failed", e); }
         // Phase 3: AI Systems — each guarded, start() last
         try { AIDecisionEngine.getInstance().start(); } catch (Exception e) { LOGGER.error("AIDecisionEngine failed", e); }
