@@ -5,7 +5,9 @@ import com.voidclient.module.Module;
 import com.voidclient.module.ModuleManager;
 import com.voidclient.quality.ModuleSmokeTestRunner;
 import com.voidclient.ui.VoidUI;
+import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import java.util.List;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.minecraft.command.CommandSource;
@@ -17,9 +19,14 @@ import net.minecraft.text.Text;
 
 public class VoidCommand {
 
+    // GLASS_MARROW Vein 7 (WELD): captured at registration so
+    // showHelp() can introspect the REAL tree instead of a hand-list.
+    private static CommandDispatcher<?> activeDispatcher;
+
     public static void register() {
         try {
             ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+                activeDispatcher = dispatcher;
                 dispatcher.register(ClientCommandManager.literal("voidfall")
                     .executes(ctx -> {
                         var mc = MinecraftClient.getInstance();
@@ -971,6 +978,26 @@ results.add("§a[PASS] PatternLearner accessible");
     }
 
     private static void showHelp() {
+        // GLASS_MARROW Vein 7 (WELD): render the REAL command tree from the
+        // captured dispatcher. The old hand-list drifted (missing `ai`,
+        // `browser`, `tour`, `help`… while listing aliases that no longer
+        // exist). Fallback to the static list only when introspection is
+        // unavailable (dispatcher not yet captured — e.g. help called
+        // before register).
+        List<String> lines;
+        try {
+            lines = com.voidclient.core.CommandIntrospector.renderChatLines(activeDispatcher);
+        } catch (Throwable introspectionFailed) {
+            lines = null;
+        }
+        if (lines != null && !lines.isEmpty()) {
+            sendMessage("=== VOIDFALL CLIENT HELP ===");
+            for (String line : lines) {
+                sendMessage(line);
+            }
+            return;
+        }
+        // Fallback: legacy static list (dispatcher unavailable).
         sendMessage("=== VOIDFALL CLIENT HELP ===");
         sendMessage("/voidfall - Open UI");
         sendMessage("/voidfall start <module> - Start module");

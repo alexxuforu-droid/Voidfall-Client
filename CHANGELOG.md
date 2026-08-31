@@ -1,5 +1,63 @@
 # Changelog
 
+## [4.3.0] — GLASS MARROW: Vein 7 "WELD" (modularity consolidation)
+
+The "we copy-pasted logic and it drifted" wave. Three scattered
+"where am I / what am I allowed to do" decisions now live in one
+class, HP formatting lives in one util, and command help renders from
+the live dispatcher instead of a hand-list that lied.
+
+### Added
+
+- **`core/VoidFormat`** — shared formatters. HP formatting previously
+  lived in 5 places with 3 precisions (`%.0f/%.0f` in HudOverlay /
+  StatusUI / ESPRenderer, `%.1f/%.1f` in the AI prompt). Now:
+  `hp()` (whole numbers), `hpPrecise()` (one decimal),
+  `hpPercent()`, `duration()` (m:ss), `durationCompact()` (<1s…2d),
+  `pct()`. All locale-pinned to `Locale.ROOT` so the decimal separator
+  never flips under a Turkish locale, null/NaN/Inf-safe with a `?`
+  placeholder. All 4 sites swept.
+- **`core/SafetyContext`** — the single source of truth for "is this a
+  server / is anti-detection active / what's my capped power." Three
+  sites previously decided independently and could disagree:
+  `AiOrchestrator.isServerContext()` (throttle decision),
+  `Module.getEffectivePowerLevel()` (inlined its own
+  `isInSingleplayer()` read), and the `antiDetection` toggle readers.
+  All delegate now. Per the plan's risk note, the power-cap behavior
+  was pinned by test BEFORE the refactor — this is observationally a
+  no-op.
+- **`core/CommandIntrospector`** — walks a Brigadier dispatcher and
+  renders the command tree (`inspect` / `renderChatLines` /
+  `renderMarkdown`). `/voidfall help` now prints the REAL tree from
+  the captured `activeDispatcher`; the old hand-maintained list had
+  drifted (missing `ai`, `browser`, `tour`, `help` while listing
+  dead aliases). The static list remains as a fallback for the
+  pre-registration window.
+- **`docs/validation-spec.md`** — the shared validation + filesystem
+  layout rules both processes agree on: model-name whitelist (1–100
+  ASCII + `.:_-/`), the config-dir layout table, the
+  `llm.json`-is-the-only-shared-file rule, marker-file conventions,
+  and the docs-regeneration note.
+
+### Verified
+
+- **`BlueprintPlacer.applySpeedMode`** — already consolidated to an
+  enum with `intervalMs` (v4.0.2 work); no duplicate logic remained.
+
+### Tests
+
+- `WeldConsolidationTest` (9) — VoidFormat: whole/precise/percent HP,
+  Turkish-locale stability, non-finite guards, duration formats, pct
+  clamping. SafetyContext: headless power-cap pin (the plan-mandated
+  pre-refactor pin — no client → no cap), zero-stays-zero,
+  permissive-headless `isServer()`. Source-pins: Module + orchestrator
+  delegate to SafetyContext, no inline singleplayer checks remain,
+  CommandIntrospector's public API, and showHelp's introspection +
+  fallback wiring.
+
+**GLASS MARROW progress: 2/8 veins.** Total: 229 Java + 11 Go tests,
+all green.
+
 ## [4.3.0] — GLASS MARROW: Vein 1 "WHISPER" (latency pass)
 
 The "everything takes a few ticks too long" wave. Every fix targets the

@@ -543,19 +543,11 @@ public abstract class Module {
     /**
      * Get the effective power level after applying anti-detection caps.
      * On multiplayer servers with anti-detection enabled, level is capped at 1.
+     * GLASS_MARROW Vein 7 (WELD): delegates to SafetyContext — the single
+     * source of truth shared with the orchestrator and HumanLikeMovement.
      */
     public int getEffectivePowerLevel() {
-        if (powerLevel <= 0) return 0;
-        try {
-            VoidConfig config = VoidConfig.getInstance();
-            if (config != null && config.automation != null && config.automation.antiDetection) {
-                MinecraftClient mc = MinecraftClient.getInstance();
-                if (mc != null && !mc.isInSingleplayer()) {
-                    return Math.min(powerLevel, 1);
-                }
-            }
-        } catch (Exception ignored) {}
-        return powerLevel;
+        return com.voidclient.core.SafetyContext.capPowerLevel(powerLevel);
     }
     
     // Status string

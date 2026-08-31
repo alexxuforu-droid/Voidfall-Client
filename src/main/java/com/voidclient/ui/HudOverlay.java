@@ -394,7 +394,8 @@ public class HudOverlay {
         int hpKey2 = (int) hp ^ ((int) maxHp << 16);
         if (hpKey2 != hpKey) {
             hpKey = hpKey2;
-            hpLine = String.format("%.0f/%.0f", hp, maxHp);
+            // GLASS_MARROW Vein 7 (WELD): shared formatter.
+            hpLine = com.voidclient.core.VoidFormat.hp(hp, maxHp);
         }
         ctx.drawTextWithShadow(tr, hpLine, x + 7, y + 4 + hpBlock, VoidRender.TEXT);
         VoidRender.softBar(ctx, x + 7, y + 14 + hpBlock, barW, 4, hpR, hColor);

@@ -70,7 +70,7 @@ public class StatusUI extends VoidScreen {
         if (client.player != null) {
             sy += 5;
             drawStat(context, leftX + 12, sy, "Health",
-                String.format("%.0f/%.0f", client.player.getHealth(), client.player.getMaxHealth())); sy += 16;
+                com.voidclient.core.VoidFormat.hp(client.player.getHealth(), client.player.getMaxHealth())); sy += 16;
             drawStat(context, leftX + 12, sy, "Hunger",
                 String.valueOf(client.player.getHungerManager().getFoodLevel())); sy += 16;
             drawStat(context, leftX + 12, sy, "XP Level",

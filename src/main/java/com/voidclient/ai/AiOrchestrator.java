@@ -725,12 +725,11 @@ private void executeCommand(AiCommand cmd) {
     }
 
     private boolean isServerContext() {
-        try {
-            var mc = net.minecraft.client.MinecraftClient.getInstance();
-            return mc != null && !mc.isInSingleplayer();
-        } catch (Exception e) {
-            return false;
-        }
+        // GLASS_MARROW Vein 7 (WELD): delegates to SafetyContext — the single
+        // source shared with Module.getEffectivePowerLevel and
+        // HumanLikeMovement, so the throttle decision and the power cap can
+        // never disagree about where we are.
+        return com.voidclient.core.SafetyContext.isServer();
     }
 
     /**
@@ -915,7 +914,7 @@ private void executeCommand(AiCommand cmd) {
             float hp = player.getHealth();
             float maxHp = player.getMaxHealth();
             int hunger = player.getHungerManager().getFoodLevel();
-            sb.append("- Health: ").append(String.format("%.1f", hp)).append("/").append(String.format("%.1f", maxHp))
+            sb.append("- Health: ").append(com.voidclient.core.VoidFormat.hpPrecise(hp, maxHp))
               .append("  Hunger: ").append(hunger).append("/20\n");
 
             boolean sleeping = player.isSleeping();

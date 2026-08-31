@@ -545,7 +545,7 @@ public class ESPRenderer {
             int filled = (int)(barW * ratio);
             int col = ratio > 0.5 ? 0xFF00E676 : ratio > 0.25 ? 0xFFFFEB3B : 0xFFFF5F57;
             context.fill(barX, barY, barX+filled, barY+barH, col);
-            String hpStr = String.format("%.0f/%.0f", hp, max);
+            String hpStr = com.voidclient.core.VoidFormat.hp(hp, max);
             context.drawTextWithShadow(mc.textRenderer, hpStr, x+6, y+29, 0xFFFFFFFF);
         }
     }
