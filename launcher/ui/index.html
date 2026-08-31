@@ -37,6 +37,25 @@
 
     <!-- PLAY -->
     <section class="view active" data-view="play">
+      <!-- OBSIDIAN_HAND Wave 4 (FORK): WELCOME card for first-time launcher
+           users. Dismissed by clicking the X; persists via localStorage. -->
+      <div class="panel chamfer pad welcome-card" id="welcome-card">
+        <div class="row-head">
+          <div class="micro">WELCOME TO VOIDFALL</div>
+          <button class="linkish" id="welcome-dismiss" aria-label="Dismiss">✕ DISMISS</button>
+        </div>
+        <div class="welcome-body">
+          <p class="dim small">This launcher handles <strong>installation</strong>, <strong>updates</strong>, and <strong>AI setup</strong> for the Voidfall Minecraft mod.</p>
+          <ul class="welcome-list">
+            <li><strong>PLAY</strong> — start the game. Your instance is preconfigured.</li>
+            <li><strong>MOD LIBRARY</strong> — add Fabric mods from Modrinth.</li>
+            <li><strong>AI</strong> — install Ollama + a recommended model for the in-game assistant.</li>
+            <li><strong>SETTINGS</strong> — Java path, GPU mode, theme.</li>
+          </ul>
+          <p class="dim small">In-game, press <span class="kc-mini">RSHIFT</span> for the main menu, <span class="kc-mini">F1</span> for searchable help, or type <code>/voidfall tour</code> to replay the first-time tour.</p>
+        </div>
+      </div>
+
       <div class="hero panel chamfer">
         <div class="hero-left">
           <div class="micro">INSTANCE · DEFAULT</div>

@@ -110,6 +110,32 @@ body {
   color: var(--dim);
   text-transform: uppercase;
 }
+/* OBSIDIAN_HAND Wave 4 (FORK): WELCOME card on the launcher home tab.
+   Dismissable; the dismiss state persists in localStorage so it only
+   shows once. */
+.welcome-card {
+  margin-bottom: 16px;
+  border: 1px solid var(--accent, #4dd6c4);
+}
+.welcome-card.hidden { display: none; }
+.welcome-body { display: flex; flex-direction: column; gap: 8px; }
+.welcome-list { margin: 4px 0 4px 18px; padding: 0; color: var(--text, #f7f8fa); font-size: 13px; line-height: 1.6; }
+.welcome-list li { margin-bottom: 2px; }
+.welcome-list strong { color: var(--cyan, #4dd6c4); }
+.welcome-body code { background: var(--surface, #14171c); padding: 1px 6px; border-radius: 3px; font-size: 12px; }
+.kc-mini {
+  display: inline-block;
+  min-width: 14px;
+  padding: 1px 5px;
+  margin: 0 2px;
+  text-align: center;
+  background: var(--surface, #14171c);
+  border: 1px solid var(--line, #2c3038);
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
 .status-hotkeys .kc-label:last-of-type { margin-right: 0; }
 
 /* ---------- sidebar ---------- */

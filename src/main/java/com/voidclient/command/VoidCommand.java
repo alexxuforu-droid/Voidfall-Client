@@ -117,6 +117,48 @@ public class VoidCommand {
                     )
                     .then(ClientCommandManager.literal("help")
                         .executes(ctx -> { showHelp(); return 1; })
+                        .then(ClientCommandManager.literal("search")
+                            .then(ClientCommandManager.argument("query", StringArgumentType.greedyString())
+                                .executes(ctx -> {
+                                    String q = StringArgumentType.getString(ctx, "query");
+                                    // OBSIDIAN_HAND Wave 4 (FORK): open
+                                    // the searchable HelpOverlay with the
+                                    // query pre-filled.
+                                    MinecraftClient client = MinecraftClient.getInstance();
+                                    if (client == null) return 0;
+                                    final String fq = q;
+                                    client.execute(() -> {
+                                        com.voidclient.ui.HelpOverlay overlay =
+                                            new com.voidclient.ui.HelpOverlay();
+                                        overlay.setSearchQuery(fq);
+                                        client.setScreen(overlay);
+                                    });
+                                    return 1;
+                                })
+                            )
+                        )
+                    )
+                    .then(ClientCommandManager.literal("tour")
+                        // OBSIDIAN_HAND Wave 4 (FORK): replay the first-time
+                        // tour. Resets the .onboarded marker so the tour
+                        // shows again even if it was previously completed.
+                        .executes(ctx -> {
+                            com.voidclient.ui.OnboardingScreen.markOnboarded();
+                            // Reverse the marker so the tour actually shows
+                            // on next open. (markOnboarded writes the file;
+                            // to force a replay we delete it.)
+                            try {
+                                java.nio.file.Files.deleteIfExists(
+                                    com.voidclient.ui.OnboardingScreen.onboardedMarkerPath());
+                            } catch (Exception ignored) {}
+                            com.voidclient.VoidClientMod.resetOnboardingGate();
+                            MinecraftClient client = MinecraftClient.getInstance();
+                            if (client != null) {
+                                client.execute(() -> client.setScreen(
+                                    new com.voidclient.ui.OnboardingScreen()));
+                            }
+                            return 1;
+                        })
                     )
                     .then(ClientCommandManager.literal("modules")
                         .executes(ctx -> { listModules(""); return 1; })

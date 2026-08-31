@@ -346,3 +346,44 @@ ones, and the AI refuses to mine near a player-marked "base" waypoint.
   outside 32-block radius, Y-only offset doesn't trigger the guard.
 
 Total: 194 tests, all green.
+
+### [4.2.0] — OBSIDIAN HAND: Wave 4 "FORK" (onboarding)
+
+The "what do I click first" wave. New players no longer land on a sea of
+modules with no idea where to start; returning players get a searchable
+help that beats the old static F1 list.
+
+### Added
+
+- **`OnboardingScreen`** — 4-step guided tour shown on first launch:
+  (1) Pick a module and enable it, (2) Bind a hotkey, (3) Open AI chat,
+  (4) Try a build command. SKIP/ESC = dismiss; PREV/NEXT + arrow keys
+  for navigation. Completion is detected by writing an empty file at
+  `voidclient/.onboarded`. Fresh installs (no `config.json`) and
+  upgrades (no `.onboarded`) both get the tour.
+- **`HelpOverlay`** — searchable F1-replacement. Three source kinds
+  ([key], [cmd], [module]) with kind-specific accent colors. Builds its
+  index from `HotkeyManager.getBindings()`, a static command list, and
+  `ModuleManager.getModuleNames()`. Type to filter, arrow keys / Enter to
+  scroll, ESC to close. Has `setSearchQuery(String)` for `/voidfall
+  help search <q>` integration.
+- **`/voidfall tour`** — replays the tour. Deletes the `.onboarded`
+  marker + resets the in-process one-shot gate so the screen reopens.
+- **`/voidfall help search <query>`** — opens HelpOverlay with the
+  query pre-filled.
+- **`F1`** now opens `HelpOverlay` (was `KeybindHelpScreen`).
+- **`ModuleListUI`** empty-state hint — when the current filter
+  matches zero modules, show "No modules match … Try /voidfall modules
+  <keyword> or browse categories."
+- **Launcher WELCOME card** — appears on the home tab for first-time
+  launcher users; clicking ✕ persists the dismissal in localStorage so
+  it only shows once.
+
+### Tests
+
+- `Wave4OnboardingTest` (5) — OnboardingScreen is public + marker path
+  pins filename/location, markOnboarded is idempotent, HelpOverlay is
+  public with `setSearchQuery(String)`, `VoidClientMod.resetOnboardingGate`
+  is public static.
+
+Total: 199 tests, all green.

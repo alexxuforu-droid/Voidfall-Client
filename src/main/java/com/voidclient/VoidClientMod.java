@@ -176,6 +176,11 @@ public class VoidClientMod implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.world == null) return;
 
+            // OBSIDIAN_HAND Wave 4 (FORK): first-time onboarding tour. Fires
+            // exactly once after the player joins a world; .onboarded marker
+            // prevents repeat on subsequent launches.
+            tryFireOnboarding(client);
+
             // ESP renderer animation timer
             ESPRenderer.getInstance().tick();
 
@@ -312,6 +317,24 @@ public class VoidClientMod implements ClientModInitializer {
         BrowserOverlay.getInstance().close();
     }
 
+    /** OBSIDIAN_HAND Wave 4 (FORK): first-time onboarding fire-once. */
+    private static volatile boolean onboardingChecked = false;
+
+    /** Reset the one-shot gate so {@link #tryFireOnboarding} can fire again. */
+    public static void resetOnboardingGate() {
+        onboardingChecked = false;
+    }
+
+    private void tryFireOnboarding(MinecraftClient client) {
+        if (onboardingChecked) return;
+        if (!com.voidclient.ui.OnboardingScreen.shouldShowOnLaunch()) {
+            onboardingChecked = true;
+            return;
+        }
+        onboardingChecked = true;
+        client.execute(() -> client.setScreen(new com.voidclient.ui.OnboardingScreen()));
+    }
+
     private void handleCycleQuality() {
         BrowserOverlay.getInstance().cycleQuality();
     }
@@ -327,10 +350,12 @@ public class VoidClientMod implements ClientModInitializer {
 
     private void handleKeybindHelp() {
         var mc = MinecraftClient.getInstance();
-        if (mc.currentScreen instanceof com.voidclient.ui.KeybindHelpScreen) {
+        // OBSIDIAN_HAND Wave 4 (FORK): F1 now opens the searchable
+        // HelpOverlay (replaces the static KeybindHelpScreen).
+        if (mc.currentScreen instanceof com.voidclient.ui.HelpOverlay) {
             mc.setScreen(null);
         } else {
-            mc.setScreen(new com.voidclient.ui.KeybindHelpScreen());
+            mc.setScreen(new com.voidclient.ui.HelpOverlay());
         }
     }
 

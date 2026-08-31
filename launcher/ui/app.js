@@ -45,6 +45,22 @@ fetchState().then(() => {
   setInterval(fetchState, 4000);
 });
 connectSSE();
+
+// OBSIDIAN_HAND Wave 4 (FORK): hide the WELCOME card on the home tab if
+// the user previously dismissed it (localStorage). Otherwise leave it
+// visible until they click the ✕ button.
+(function initWelcome() {
+  const card = $("welcome-card");
+  const btn = $("welcome-dismiss");
+  if (!card || !btn) return;
+  if (localStorage.getItem("voidfall:welcomeDismissed") === "1") {
+    card.classList.add("hidden");
+  }
+  btn.addEventListener("click", () => {
+    card.classList.add("hidden");
+    try { localStorage.setItem("voidfall:welcomeDismissed", "1"); } catch {}
+  });
+})();
 loadLogs();
 
 /* ---------------- state ---------------- */

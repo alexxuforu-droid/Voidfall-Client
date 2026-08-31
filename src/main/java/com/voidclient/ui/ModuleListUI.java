@@ -309,6 +309,20 @@ public class ModuleListUI extends VoidScreen {
         int visibleIndex = 0;
         boolean anyHover = lastFrameAnyHover;
 
+        // OBSIDIAN_HAND Wave 4 (FORK): empty-state hint when nothing matches.
+        // Compute visible count up front so we can show a friendly message.
+        int visibleCount = 0;
+        for (Module m : modules) {
+            if (matchesQuery(m)) visibleCount++;
+        }
+        if (visibleCount == 0) {
+            String msg = search.isBlank()
+                ? "No modules match. Try /voidfall modules <keyword> or browse categories."
+                : "No modules match '" + search + "'. Try /voidfall modules <keyword> or clear the filter.";
+            context.drawCenteredTextWithShadow(tr, Text.of("\u00a77" + msg),
+                this.width / 2, y + 40, VoidRender.TEXT_3);
+        }
+
         for (int i = 0; i < modules.size(); i++) {
             Module module = modules.get(i);
             float f = visPeek(module);
