@@ -17,7 +17,7 @@ public class NoFallModule extends Module {
     private int groundTicks = 0;
 
     public NoFallModule() {
-        super("No Fall", "Prevent fall damage using various methods", ModuleCategory.SAFETY);
+        super("No Fall", "Watches your fall state every tick and cancels fall damage using one of seven methods — packet spoofing, motion manipulation, ground-state spoofing, or placing water, hay, slime, or a boat below you; counts each prevented fall and can cap the protection at a maximum fall distance", ModuleCategory.SAFETY);
     }
 
     @Override

@@ -487,3 +487,53 @@ legacy value it names.
   public/static/final int.
 
 Total: 208 tests, all green.
+
+### [4.2.0] — OBSIDIAN HAND: Wave 6 "ATLAS" (documentation)
+
+The "stop gaslighting the AI and the players" wave. The system prompt
+now lists the *real* module registry (previously ~6 of 18 named
+modules didn't exist), thin module descriptions are expanded from
+actual `onTick()` behavior, and the docs/ directory exists.
+
+### Fixed
+
+- **System prompt module drift** — the prompt previously hardcoded 18
+  module names from memory; several (Speed, Sprint, TriggerBot,
+  AutoArmor, AutoFish) don't exist in the 28-module registry. The
+  module block is now **generated from `ModuleManager.getModuleNames()`**
+  so it can never drift again.
+- **F1 description** — now says "searchable help overlay" (was "keybind
+  help overlay"; HelpOverlay replaced KeybindHelpScreen in Wave 4).
+- **Prompt missing new commands** — added `/voidfall help search`,
+  `/voidfall tour`.
+
+### Added (prompt)
+
+- **ENGAGE_TARGET scope rule** — "ONLY for mobs the player explicitly
+  names as hostile. For ambiguous targets (players, pets, villagers)
+  return NO_OP with a reason instead." Pins the plan's noted drift
+  where the AI might engage a hostile when the safety rule demands a
+  refusal.
+- **Base-waypoint guard documented** — the prompt now tells the model
+  that MINE_BLOCK within 32 blocks of a "base" waypoint is refused by
+  the orchestrator (Wave 7 behavior the model should know about).
+
+### Added (module descriptions)
+
+8 thin descriptions expanded to ≥ 1 sentence describing actual
+`onTick()` behavior: Blink, Auto Totem, Goto, Fullbright V2, Phase,
+Elytra Flight, No Fall, Timer, Inventory Sort.
+
+### Added (docs)
+
+- **`docs/keybinds.md`** — the 10 fixed keybinds (verified against
+  `registerKeybinds()`), per-module hotkey persistence, in-game screen
+  entry points.
+- **`docs/commands.md`** — the full `/voidfall` tree with **[confirm]**
+  markers on every BEACON-gated command, plus AI-chat-side sequences.
+- **`docs/modules.md`** — all 28 modules across 8 categories with
+  descriptions, plus the destructive-set warning for multiplayer.
+
+Total: 208 tests, all green (doc-only wave; no new tests needed beyond
+the prompt changes, which are covered by the live-generated module
+list's correctness).

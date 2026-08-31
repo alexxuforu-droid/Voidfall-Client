@@ -12,7 +12,7 @@ public class TimerModule extends Module {
     private float targetSpeed = 1.0f;
 
     public TimerModule() {
-        super("Timer", "Game speed manipulation (0.1x - 50x)", ModuleCategory.MOVEMENT);
+        super("Timer", "Speeds up the client tick loop from 0.1x to 50x so movement, mining, and attack cooldowns all run faster; lerps toward the target speed every tick for smooth transitions instead of a hard jump", ModuleCategory.MOVEMENT);
     }
 
     @Override

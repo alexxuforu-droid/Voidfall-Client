@@ -16,7 +16,7 @@ public class AutoTotemModule extends Module {
     private int totemCheckCooldown = 0;
 
     public AutoTotemModule() {
-        super("Auto Totem", "Keep totem of undying in offhand", ModuleCategory.SAFETY);
+        super("Auto Totem", "Checks once per second whether your offhand holds a Totem of Undying, and swaps one from your inventory the moment the slot is empty so you always survive a lethal hit; falls back to a golden apple if no totem remains", ModuleCategory.SAFETY);
     }
 
     @Override

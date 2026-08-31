@@ -784,16 +784,19 @@ private void executeCommand(AiCommand cmd) {
         sb.append("# Player context\n");
         sb.append(getPlayerContext()).append("\n\n");
 
-        sb.append("# Available modules (a few examples; you may mention any by name)\n");
-        sb.append("- KillAura (combat, power 0-5)\n");
-        sb.append("- Nuker (mining, power 0-5)\n");
-        sb.append("- VeinMiner (chops connected logs/ores)\n");
-        sb.append("- AutoTool (auto-equip best tool)\n");
-        sb.append("- Scaffold (walk-and-place blocks under feet)\n");
-        sb.append("- Freecam (camera detach)\n");
-        sb.append("- AutoTotem, AutoEat, AutoArmor, AutoFish, AntiKnockback\n");
-        sb.append("- Elytra, Fly, Phase, Speed, Sprint, Timer, NoSlow\n");
-        sb.append("- Reach, CriticalHits, AutoBlock, HitBox, Velocity, TriggerBot\n\n");
+        sb.append("# Available modules (the complete registry, all 28)\n");
+        // OBSIDIAN_HAND Wave 6 (ATLAS): the prompt previously listed ~18
+        // module names from memory, several of which don't exist (Speed,
+        // Sprint, TriggerBot, AutoArmor, AutoFish). This block is
+        // generated from the live ModuleManager so it can never drift.
+        try {
+            var modMgr = com.voidclient.module.ModuleManager.getInstance();
+            java.util.List<String> names = modMgr.getModuleNames();
+            sb.append(String.join(", ", names)).append("\n");
+        } catch (Exception ignored) {
+            sb.append("(module list unavailable)\n");
+        }
+        sb.append("Notable capabilities: VeinMiner (chops connected logs/ores), AutoTool (auto-equip best tool), Scaffold (walk-and-place blocks under feet), Freecam (camera detach), KillAura + Nuker (power 0-5).\n\n");
 
         sb.append("# Available schematics (build by name via BUILD_STRUCTURE)\n");
         sb.append(String.join(", ", SchematicLibrary.getInstance().getNamesForPrompt()));
@@ -812,6 +815,8 @@ private void executeCommand(AiCommand cmd) {
         sb.append("/voidfall browser open|close|navigate|quality\n");
         sb.append("/voidfall blueprint status|cancel\n");
         sb.append("/voidfall start|stop|enable|disable|toggle <module>\n");
+        sb.append("/voidfall help [search <query>]  (searchable help overlay)\n");
+        sb.append("/voidfall tour  (replay the first-time tour)\n");
         sb.append("/voidfall hud  (open draggable HUD editor)\n\n");
         sb.append("# Default keybinds\n");
         sb.append("[RSHIFT]   Open main UI\n");
@@ -820,7 +825,7 @@ private void executeCommand(AiCommand cmd) {
         sb.append("[X]        Close browser\n");
         sb.append("[G]        Cycle browser quality\n");
         sb.append("[V]        Toggle HUD\n");
-        sb.append("[F1]       Open keybind help overlay\n\n");
+        sb.append("[F1]       Open searchable help overlay\n\n");
 
         sb.append("# Behavior rules\n");
         sb.append("- Respond with JSON only. No prose, no markdown, no explanation outside the JSON.\n");
@@ -829,7 +834,9 @@ private void executeCommand(AiCommand cmd) {
         sb.append("- Confirm destructive actions (\"break your castle\") with ASK_CLARIFY first.\n");
         sb.append("- If you don't know an answer, return ASK_CLARIFY. Never invent actions or coordinates.\n");
         sb.append("- You never act on the world directly; each action delegates to a module or service.\n");
-        sb.append("- Safety: refuse to fly/teleport/creative on multiplayer servers. Use NO_OP with a reason.\n\n");
+        sb.append("- Safety: refuse to fly/teleport/creative on multiplayer servers. Use NO_OP with a reason.\n");
+        sb.append("- ENGAGE_TARGET is ONLY for mobs the player explicitly names as hostile. For ambiguous targets (players, pets, villagers) return NO_OP with a reason instead.\n");
+        sb.append("- MINE_BLOCK near a player waypoint named \"base\" (within 32 blocks) is refused by the orchestrator. If the player wants to mine there, tell them to move or rename the waypoint first.\n\n");
 
         sb.append("# Actions (vocabulary)\n");
         sb.append("- {\"action\":\"PLAN\",\"steps\":[<sub-action-json>, ...]}\n");

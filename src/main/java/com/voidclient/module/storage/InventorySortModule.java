@@ -37,7 +37,7 @@ public class InventorySortModule extends Module {
     private int currentSlot = 0;
 
     public InventorySortModule() {
-        super("Inventory Sort", "Automatically sort inventory and containers", ModuleCategory.STORAGE);
+        super("Inventory Sort", "Rearranges your inventory a few slots per tick so the game never freezes: merges partial stacks, sorts by type, name, stack size, or value, handles the hotbar separately, and can drop or void trash items or move overflow into nearby containers", ModuleCategory.STORAGE);
     }
 
     @Override

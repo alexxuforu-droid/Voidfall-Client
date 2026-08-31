@@ -22,7 +22,7 @@ public class ElytraModule extends Module {
     private int fireworkCount = 0;
 
     public ElytraModule() {
-        super("Elytra Flight", "Auto-elytra travel with rockets", ModuleCategory.TRAVEL);
+        super("Elytra Flight", "Keeps you airborne on an elytra: auto-equips the elytra if it's in your inventory, jumps to take off, then fires a firework rocket on a configurable tick interval to maintain speed; requires both an elytra and rockets to enable", ModuleCategory.TRAVEL);
         inventory = InventoryManager.getInstance();
     }
     

@@ -14,7 +14,7 @@ public class BlinkModule extends Module {
     private boolean wasEnabled = false;
 
     public BlinkModule() {
-        super("Blink", "Buffer packets for teleport desync", ModuleCategory.COMBAT);
+        super("Blink", "Hold your movement packets back so you appear frozen to enemies, then flush them all at once to teleport ahead; buffers movement-only by default and auto-flushes when the buffer fills, on disable, or after taking damage", ModuleCategory.COMBAT);
     }
 
     @Override

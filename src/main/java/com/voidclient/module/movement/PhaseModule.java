@@ -12,7 +12,7 @@ public class PhaseModule extends Module {
     private boolean wasNoClip = false;
 
     public PhaseModule() {
-        super("Phase", "NoClip - walk through any block", ModuleCategory.MOVEMENT);
+        super("Phase", "Flips the client's noClip flag on every tick so you can walk straight through any block, including obsidian and bedrock when 'All Blocks' is on; restores the original flag on disable and applies a push strength so you can exit blocks again", ModuleCategory.MOVEMENT);
     }
 
     @Override

@@ -21,7 +21,7 @@ public class GotoModule extends Module {
     private int blocksTraveled;
     
     public GotoModule() {
-        super("Goto", "Navigate to specified coordinates", ModuleCategory.TRAVEL);
+        super("Goto", "Walks you to exact coordinates using the A* pathfinder: every tick it re-checks progress, sprints when the route is clear, and disables itself the moment you arrive within the arrival distance", ModuleCategory.TRAVEL);
         
         controller = PlayerController.getInstance();
         pathFinder = PathFinder.getInstance();

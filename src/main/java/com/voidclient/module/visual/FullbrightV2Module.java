@@ -13,7 +13,7 @@ public class FullbrightV2Module extends Module {
     private double originalGamma = -1;
 
     public FullbrightV2Module() {
-        super("Fullbright V2", "Maximum brightness — gamma 16", ModuleCategory.VISUAL);
+        super("Fullbright V2", "Pushes the gamma option to 16 so caves and night are fully lit without torches; remembers your previous gamma on enable, re-asserts it every tick in case the options screen or another mod resets it, and restores the original value on disable", ModuleCategory.VISUAL);
     }
 
     @Override
