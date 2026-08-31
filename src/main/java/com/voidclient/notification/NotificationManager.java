@@ -183,8 +183,10 @@ public class NotificationManager {
 
         // Batch 3: track recent errors
         if (type == NotificationType.ERROR) {
-            if (recentErrors.size() >= MAX_RECENT_ERRORS) recentErrors.removeLast();
-            recentErrors.addFirst(message);
+            synchronized (recentErrors) {
+                if (recentErrors.size() >= MAX_RECENT_ERRORS) recentErrors.removeLast();
+                recentErrors.addFirst(message);
+            }
         }
 
         VoidClientMod.LOGGER.info(type.name() + ": " + message);
@@ -212,7 +214,13 @@ public class NotificationManager {
 
     /** Batch 3: most recent N error messages, newest first. */
     public java.util.List<String> getLastErrors(int n) {
-        java.util.List<String> out = new java.util.ArrayList<>(recentErrors);
+        // OBSIDIAN_HAND Wave 5 (LANTERN): ArrayDeque is not thread-safe; the
+        // error() write path and this read can race (render thread vs chat
+        // thread). Snapshot under the same monitor the writer uses.
+        java.util.List<String> out;
+        synchronized (recentErrors) {
+            out = new java.util.ArrayList<>(recentErrors);
+        }
         if (out.size() > n) return out.subList(0, n);
         return out;
     }

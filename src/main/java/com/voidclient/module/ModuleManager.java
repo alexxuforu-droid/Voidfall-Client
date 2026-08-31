@@ -24,11 +24,18 @@ public class ModuleManager {
     private List<Module> modules;
     private Map<ModuleCategory, List<Module>> modulesByCategory;
     private List<Module> activeModules;
+    // OBSIDIAN_HAND Wave 5 (LANTERN): index by normalized module name so
+    // getModule(String) is O(1) instead of O(n) per call. The old impl did
+    // a linear scan AND called normalizeModuleName (which allocated a fresh
+    // String) on every module per call — terrible in the chat tick path
+    // where the orchestrator looks up modules by name on every AI tick.
+    private Map<String, Module> modulesByNormalized;
 
     private ModuleManager() {
         modules = new ArrayList<>();
         modulesByCategory = new HashMap<>();
         activeModules = new ArrayList<>();
+        modulesByNormalized = new HashMap<>();
 
         registerModules();
     }
@@ -92,6 +99,11 @@ public class ModuleManager {
         modules.add(module);
 
         modulesByCategory.computeIfAbsent(module.getCategory(), k -> new ArrayList<>()).add(module);
+
+        // Populate the normalized-name index. Same name registered twice
+        // would clobber the first; modules have unique names so this is safe.
+        String norm = normalizeModuleName(module.getName());
+        modulesByNormalized.put(norm, module);
     }
 
     public void tick() {
@@ -176,11 +188,10 @@ public class ModuleManager {
         if (name == null || name.isBlank()) {
             return null;
         }
-        return modules.stream()
-            .filter(m -> m.getName().equalsIgnoreCase(name)
-                || normalizeModuleName(m.getName()).equals(normalizeModuleName(name)))
-            .findFirst()
-            .orElse(null);
+        // Fast path: exact (case-insensitive) match in a pre-built index of
+        // normalized names. O(1), no allocation.
+        String norm = normalizeModuleName(name);
+        return modulesByNormalized.get(norm);
     }
 
     public static String normalizeModuleName(String name) {

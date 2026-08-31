@@ -84,6 +84,35 @@ public final class VoidRender {
     private static final int[] STARS = buildStars();
     private static final int STAR_COUNT = 150;
 
+    // OBSIDIAN_HAND Wave 5 (LANTERN): cache projected star coordinates per
+    // (width, height) pair so starfield() doesn't redo 150 divisions +
+    // multiplies every frame. Invalidated on resize via
+    // invalidateStarfieldCache() — call from screen resize hooks.
+    private static int starfieldW = -1;
+    private static int starfieldH = -1;
+    private static int[] projectedX = new int[STAR_COUNT];
+    private static int[] projectedY = new int[STAR_COUNT];
+
+    /** Drop the cached starfield projection. Call on window/screen resize. */
+    public static void invalidateStarfieldCache() {
+        starfieldW = -1;
+        starfieldH = -1;
+    }
+
+    private static void ensureStarfieldCache(int width, int height) {
+        if (width == starfieldW && height == starfieldH && projectedX.length == STAR_COUNT) return;
+        starfieldW = width;
+        starfieldH = height;
+        if (projectedX.length != STAR_COUNT) {
+            projectedX = new int[STAR_COUNT];
+            projectedY = new int[STAR_COUNT];
+        }
+        for (int i = 0; i < STAR_COUNT; i++) {
+            projectedX[i] = (int) ((STARS[i*4] / 10000f) * (width  - 1));
+            projectedY[i] = (int) ((STARS[i*4+1] / 10000f) * (height - 1));
+        }
+    }
+
     private static int[] buildStars() {
         Random r = new Random(0x00D4AAAL);
         int[] s = new int[STAR_COUNT * 4]; // x,y (normalized 0..10000), tier, phase
@@ -412,14 +441,13 @@ public final class VoidRender {
     /** Static seeded starfield. Zero per-frame allocation, zero flicker. */
     public static void starfield(DrawContext ctx, int width, int height, float masterAlpha) {
         if (masterAlpha <= 0.01f) return;
+        ensureStarfieldCache(width, height);
         for (int i = 0; i < STAR_COUNT; i++) {
-            int sx = STARS[i*4], sy = STARS[i*4+1], tier = STARS[i*4+2];
-            int x = (int) ((sx / 10000f) * (width  - 1));
-            int y = (int) ((sy / 10000f) * (height - 1));
+            int tier = STARS[i*4+2];
             int a = switch (tier) {
                 case 2 -> 150; case 1 -> 80; default -> 38;
             };
-            ctx.fill(x, y, x + 1, y + 1, withAlpha(TEXT, (int) (a * masterAlpha)));
+            ctx.fill(projectedX[i], projectedY[i], projectedX[i] + 1, projectedY[i] + 1, withAlpha(TEXT, (int) (a * masterAlpha)));
         }
     }
 

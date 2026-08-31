@@ -13,9 +13,16 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 
 public class LLMBridge {
 
@@ -32,15 +39,58 @@ public class LLMBridge {
     private final AtomicLong lastWarmupAt = new AtomicLong(0L);
     private static final long WARMUP_TTL_MS = 5L * 60L * 1000L;
 
+    // OBSIDIAN_HAND Wave 5 (LANTERN): bound the executor queue. Rapid ticks
+    // can pile up faster than Ollama answers (each query is up to 30s +
+    // retries). When the queue overflows, the OLDEST pending task is
+    // cancelled — that work is stale by definition — and the new task is
+    // submitted. Threads = 1 (preserves Ollama-friendly single-stream
+    // behaviour) + max queue = MAX_PENDING.
+    private static final int MAX_PENDING = 8;
+    private final ConcurrentLinkedDeque<Future<?>> inFlight = new ConcurrentLinkedDeque<>();
+
     private LLMBridge() {
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(2))
                 .build();
-        this.executor = Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "Voidfall-LLM-Bridge");
-            t.setDaemon(true);
-            return t;
-        });
+        // Single worker, bounded queue with a custom RejectedExecutionHandler
+        // that cancels the OLDEST pending task before re-submitting. Note:
+        // we deliberately cancel only the head — newer pending requests are
+        // presumably newer player intent and shouldn't be dropped together.
+        this.executor = new ThreadPoolExecutor(
+                1, 1,
+                0L, TimeUnit.MILLISECONDS,
+                new LinkedBlockingQueue<>(MAX_PENDING),
+                r -> {
+                    Thread t = new Thread(r, "Voidfall-LLM-Bridge");
+                    t.setDaemon(true);
+                    return t;
+                },
+                (r, exec) -> {
+                    Future<?> oldest = inFlight.peekFirst();
+                    if (oldest != null && !oldest.isDone()) {
+                        oldest.cancel(true);
+                    }
+                    try {
+                        exec.execute(r);
+                    } catch (RejectedExecutionException retryFail) {
+                        // Last resort: run inline on the caller thread.
+                        r.run();
+                    }
+                });
+    }
+
+    /** Submit a task to the bounded executor and track it for overflow eviction. */
+    private FutureTask<Void> submitTracked(Runnable body) {
+        FutureTask<Void> ft = new FutureTask<>(body, null);
+        inFlight.offerLast(ft);
+        Future<?> f;
+        while ((f = inFlight.peekFirst()) != null && f.isDone()) inFlight.pollFirst();
+        try {
+            executor.execute(ft);
+        } catch (RejectedExecutionException ignored) {
+            ft.run();
+        }
+        return ft;
     }
 
     public static LLMBridge getInstance() {
@@ -77,7 +127,7 @@ public class LLMBridge {
                 .POST(HttpRequest.BodyPublishers.ofString(json))
                 .build();
 
-        return CompletableFuture.supplyAsync(() -> {
+        return supplyTracked(() -> {
             // Batch 5: retry with exponential backoff on connection failure
             for (int attempt = 0; attempt < MAX_QUERY_ATTEMPTS; attempt++) {
                 try {
@@ -104,7 +154,20 @@ public class LLMBridge {
                 }
             }
             return null;
-        }, executor);
+        });
+    }
+
+    /** Wrap the bounded, tracked executor in a CompletableFuture-shaped API. */
+    private <T> CompletableFuture<T> supplyTracked(java.util.function.Supplier<T> body) {
+        CompletableFuture<T> fut = new CompletableFuture<>();
+        submitTracked(() -> {
+            try {
+                fut.complete(body.get());
+            } catch (Throwable t) {
+                fut.completeExceptionally(t);
+            }
+        });
+        return fut;
     }
 
     public CompletableFuture<Boolean> healthCheck() {
@@ -121,14 +184,14 @@ public class LLMBridge {
                 .GET()
                 .build();
 
-        return CompletableFuture.supplyAsync(() -> {
+        return supplyTracked(() -> {
             try {
                 HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
                 return response.statusCode() == 200;
             } catch (Exception e) {
                 return false;
             }
-        }, executor);
+        });
     }
 
     /**
@@ -156,7 +219,7 @@ public class LLMBridge {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json))
                 .build();
-        return CompletableFuture.supplyAsync(() -> {
+        return supplyTracked(() -> {
             try {
                 HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
                 if (response.statusCode() == 200) {
@@ -165,7 +228,7 @@ public class LLMBridge {
                 }
             } catch (Exception ignored) {}
             return false;
-        }, executor);
+        });
     }
 
     /** Whether the warmup cache is fresh (last successful ping < TTL). */
@@ -189,7 +252,7 @@ public class LLMBridge {
                 .timeout(Duration.ofSeconds(5))
                 .GET()
                 .build();
-        return CompletableFuture.supplyAsync(() -> {
+        return supplyTracked(() -> {
             List<String> out = new ArrayList<>();
             try {
                 HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -229,7 +292,7 @@ public class LLMBridge {
                 VoidClientMod.LOGGER.debug(TAG + "getInstalledModels failed: " + e.getMessage());
             }
             return out;
-        }, executor);
+        });
     }
 
     private String extractResponse(String body) {

@@ -188,3 +188,59 @@ All block coordinates verified in-bounds via `scripts/verify_schematics.py`. Blu
 - QA focus-ring check now tracks the reducer-backed `focusIndex` contract.
 - A same-size stale client jar could remain in the instance mods folder.
 - Module category cards hid the useful `0 active` state when nothing was enabled.
+
+---
+
+## [4.2.0] — OBSIDIAN HAND: Wave 5 "LANTERN" (performance + stability)
+
+The first OBSIDIAN HAND wave targets the bugs you only notice in week two:
+the race we just shipped with the GPU toggle, the unbounded LLM executor
+that could pile up queries, the per-frame allocations in hot paths, and
+the cross-thread reads of shared state.
+
+### Added
+
+- **`LLMBridge` bounded executor** with a rejection policy that cancels
+  the oldest queued query when a fresh request would overflow. Queue cap
+  is `MAX_PENDING = 8`; the LLM worker stays single-threaded so Ollama's
+  friendly single-stream contract is preserved. A `ConcurrentLinkedDeque`
+  tracks in-flight requests so the handler knows which is oldest.
+- **`VoidRender` starfield projection cache.** The backdrop renders 150
+  stars per frame across `StatusUI`, `SettingsUI`, `ModulesUI`, and
+  `ModuleListUI`. Cached `(x, y)` per star per `(width, height)` pair;
+  invalidated via the new public `invalidateStarfieldCache()` hook on
+  resize. Drops 150 divisions + multiplies from the per-frame path.
+- **`ModuleManager` normalized-name index.** `getModule(String)` is now
+  `O(1)` via a `HashMap<String, Module>` keyed by `normalizeModuleName`.
+  The previous impl did an `O(n)` linear scan and allocated a fresh
+  normalized `String` per module per call — fine for `/voidfall module`
+  lookups, terrible for the AI orchestrator's per-tick name resolution.
+- **`NotificationManager.recentErrors` synchronization.** `ArrayDeque` is
+  not thread-safe; the render thread reads `getLastErrors(int)` while the
+  chat thread writes via `error(String)`. Both now share a `synchronized`
+  monitor on the deque instance.
+
+### Fixed
+
+- **`launcher/ai.go` GPU toggle race.** `runningOllamaMu` + `runningOllamaCmd`
+  + `runningOllamaPath` were three globals guarded by a single `sync.Mutex`
+  read by both `applyGPUEnv` (writer of env vars) and `restartOllama`
+  (writer of `cmd`). Under a concurrent GPU-mode change (UI handler + SSE
+  event) we could read a stale `cmd` pointer. Replaced with a single
+  `ollamaProc` struct guarded by `sync.RWMutex` plus `snapshot()`,
+  `set(cmd, path)`, and `clear()` methods. Readers (RLock) and writers
+  (Lock) now have non-overlapping access.
+
+### Tests
+
+- `LLMBridgeBoundedExecutorTest` (4) — queue cap, queue type,
+  overflow-handler cancels-oldest, deque tracking.
+- `VoidRenderStarfieldCacheTest` (4) — invalidate hook is public, no-op
+  repeated calls, STAR_COUNT is sane.
+- `ModuleNameNormalizationTest` (4) — pinning contract that the index key
+  matches the matcher output.
+- `launcher/ai_test.go::TestOllamaProcSnapshotRace` + `TestOllamaProcSnapshotEmpty`
+  — exercises 50-way concurrent `snapshot`/`set`/`clear` to guard against
+  the race coming back.
+
+Total: 180 tests, all green (`gradlew test` + `go test ./...`).

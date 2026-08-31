@@ -19,14 +19,46 @@ import (
 
 // ============================== llm.json (mod contract) ==============================
 
-// runningOllama tracks the Ollama process spawned by ensureOllama so we can
+// ollamaProc tracks the Ollama process spawned by ensureOllama so we can
 // restart it when the user changes GPU mode via /api/ai/gpu (env vars only
 // take effect on a fresh "ollama serve" invocation).
-var (
-	runningOllamaMu   sync.Mutex
-	runningOllamaCmd  *exec.Cmd
-	runningOllamaPath string
-)
+//
+// Concurrency: both applyGPUEnv (read-only at call time, but called while
+// another goroutine may be mutating the cmd) and restartOllama (writer) used
+// to share a single Mutex; under concurrent GPU-mode changes (UI handler
+// + SSE event) we could read a stale cmd pointer or race the
+// runningOllamaCmd nil-out with restart's read. The fix is a single struct
+// guarded by RWMutex: readers (applyGPUEnv, ensureOllama, aiStatus) take
+// RLock; writers (restartOllama spawn/kill, ensureOllama spawn) take Lock.
+type ollamaProc struct {
+	mu   sync.RWMutex
+	cmd  *exec.Cmd
+	path string
+}
+
+var runningOllama ollamaProc
+
+// snapshot returns the current (cmd, path) atomically.
+func (o *ollamaProc) snapshot() (*exec.Cmd, string) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	return o.cmd, o.path
+}
+
+// set replaces the current cmd+path atomically.
+func (o *ollamaProc) set(cmd *exec.Cmd, path string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.cmd = cmd
+	o.path = path
+}
+
+// clear wipes cmd but keeps path (for restart from a known CLI).
+func (o *ollamaProc) clear() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.cmd = nil
+}
 
 type LLMConfig struct {
 	Enabled   bool   `json:"enabled"`
@@ -384,10 +416,7 @@ func ensureOllama(model string, a *App) error {
 		if err := serve.Start(); err != nil {
 			return fmt.Errorf("could not start Ollama: %w", err)
 		}
-		runningOllamaMu.Lock()
-		runningOllamaCmd = serve
-		runningOllamaPath = cli
-		runningOllamaMu.Unlock()
+		runningOllama.set(serve, cli)
 		deadline := time.Now().Add(20 * time.Second)
 		for time.Now().Before(deadline) {
 			if _, err := ollamaModels(); err == nil {
@@ -474,17 +503,12 @@ func applyGPUEnv(cmd *exec.Cmd) {
 // started by us (e.g., user is running their own). Returns nil if Ollama
 // comes back up within 20s.
 func restartOllama(a *App) error {
-	runningOllamaMu.Lock()
-	cmd := runningOllamaCmd
-	cli := runningOllamaPath
-	runningOllamaMu.Unlock()
+	cmd, cli := runningOllama.snapshot()
 
 	if cmd != nil && cmd.Process != nil {
 		_ = cmd.Process.Kill()
 		_, _ = cmd.Process.Wait()
-		runningOllamaMu.Lock()
-		runningOllamaCmd = nil
-		runningOllamaMu.Unlock()
+		runningOllama.clear()
 		a.slog("INFO", "restarting Ollama to apply new GPU env")
 	} else {
 		// Ollama may be running but not tracked by us — try to detect by CLI path.
@@ -506,10 +530,7 @@ func restartOllama(a *App) error {
 	if err := serve.Start(); err != nil {
 		return fmt.Errorf("could not restart Ollama: %w", err)
 	}
-	runningOllamaMu.Lock()
-	runningOllamaCmd = serve
-	runningOllamaPath = cli
-	runningOllamaMu.Unlock()
+	runningOllama.set(serve, cli)
 
 	deadline := time.Now().Add(20 * time.Second)
 	for time.Now().Before(deadline) {
