@@ -3,21 +3,34 @@
 @font-face { font-family: "Chakra Petch"; src: url("fonts/chakra_petch_semibold.ttf") format("truetype"); font-weight: 600; }
 @font-face { font-family: "Russo One"; src: url("fonts/russo_one.ttf") format("truetype"); font-weight: 400; }
 :root {
+  /* OBSIDIAN_HAND Wave 2 (DRIFT): canonical token names. The legacy
+     names below remain as aliases for one release — new CSS should use
+     the --accent-* / --text-* scheme documented in launcher/STYLE.md. */
+  --text-primary: #f2f2f2;
+  --text-secondary: #9a9aa2;
+  --text-muted: #6b717c;
+  --accent-brand: #00d4aa;
+  --accent-brand-dim: rgba(0, 212, 170, 0.14);
+  --accent-ok: #00e676;
+  --accent-err: #ff3b5c;
+  --accent-warn: #ffb300;
   --bg: #000000;
   --panel: #0c0c10;
   --panel2: #141419;
   --surface3: #1d1d24;
   --line: #26262e;
   --line-strong: rgba(242, 242, 242, 0.22);
-  --cyan: #00d4aa;
-  --cyan-dim: rgba(0, 212, 170, 0.14);
-  --text: #f2f2f2;
-  --dim: #9a9aa2;
-  --red: #ff3b5c;
-  --green: #00e676;
   --mono: "Chakra Petch", "Cascadia Mono", Consolas, monospace;
   --pointer-x: 0px;
   --pointer-y: 0px;
+
+  /* ---- Legacy aliases (deprecated v4.2.0; remove in v4.3) ---- */
+  --cyan: var(--accent-brand);
+  --cyan-dim: var(--accent-brand-dim);
+  --text: var(--text-primary);
+  --dim: var(--text-secondary);
+  --red: var(--accent-err);
+  --green: var(--accent-ok);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; }

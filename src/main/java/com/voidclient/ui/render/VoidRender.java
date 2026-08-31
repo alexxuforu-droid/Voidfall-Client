@@ -54,22 +54,91 @@ public final class VoidRender {
     public static final int TEXT_2      = 0xFFADB3BC;
     public static final int TEXT_3      = 0xFF6B717C;
 
-    public static final int LINE        = 0xFF2C3038;
+public static final int LINE        = 0xFF2C3038;
 
     // ==== Legacy aliases (migration shims) ====
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_PRIMARY         = VOID;
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_BACKGROUND      = BG;
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_SURFACE         = SURFACE;
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_BORDER          = LINE;
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_HOVER           = SURFACE_2;
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_ACCENT          = ACCENT;
     /** Was magenta, then sky-blue — now neutral gray (THE BLACK LOCK: cyan is the only color). */
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_ACCENT2         = INFO;
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_SUCCESS         = OK;
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_WARNING         = WARN;
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_ERROR           = ERROR;
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_TEXT            = TEXT;
+    @Deprecated(since = "4.2.0", forRemoval = false)
     public static final int COLOR_TEXT_SECONDARY  = TEXT_2;
+
+    /**
+     * OBSIDIAN_HAND Wave 2 (DRIFT): the canonical color palette, expressed
+     * with the full naming scheme from the typography/color spec. Every
+     * value here is identical to the legacy constant it names — this class
+     * is the single source of truth going forward; the flat constants and
+     * COLOR_* aliases above are shims for one release.
+     *
+     * <p>New screens should reference {@code VoidRender.ColorTokens.*}
+     * exclusively. See {@code ui/render/typography-spec.md} for the
+     * documented usage of each token.</p>
+     */
+    public static final class ColorTokens {
+        private ColorTokens() {}
+
+        // ---- Text ----
+        /** Primary copy — headings, labels, active values. */
+        public static final int TEXT_PRIMARY   = VoidRender.TEXT;
+        /** Secondary copy — descriptions, meta rows. */
+        public static final int TEXT_SECONDARY = VoidRender.TEXT_2;
+        /** Muted copy — hints, placeholders, disabled rows. */
+        public static final int TEXT_MUTED     = VoidRender.TEXT_3;
+        /** Disabled controls — dimmer than muted; never used for hints. */
+        public static final int TEXT_DISABLED  = 0xFF494E57;
+        /** Inline links / "go" affordances — brand cyan. */
+        public static final int TEXT_LINK      = VoidRender.ACCENT;
+
+        // ---- Surfaces ----
+        /** Level-1 surface — panels on the void background. */
+        public static final int SURFACE_1      = VoidRender.SURFACE;
+        /** Level-2 surface — raised panels, input fields, hover fills. */
+        public static final int SURFACE_2      = VoidRender.SURFACE_2;
+        /** Level-3 surface — highest elevation (popovers, dropdowns). */
+        public static final int SURFACE_3      = VoidRender.SURFACE_3;
+        /** Scrim over the world behind modals. Use with alpha. */
+        public static final int OVERLAY         = VoidRender.VOID;
+
+        // ---- Lines ----
+        /** Default hairline separators + panel borders. */
+        public static final int LINE_DEFAULT   = VoidRender.LINE;
+        /** Strong line — section dividers, active panel borders. */
+        public static final int LINE_STRONG    = 0xFF3A404A;
+        /** Focus line — the accent border used while an element is focused. */
+        public static final int LINE_FOCUS     = VoidRender.ACCENT_DIM;
+
+        // ---- Accents ----
+        /** Success signal. */
+        public static final int ACCENT_OK      = VoidRender.OK;
+        /** Warning signal. */
+        public static final int ACCENT_WARN    = VoidRender.WARN;
+        /** Error signal. */
+        public static final int ACCENT_ERR     = VoidRender.ERROR;
+        /** Neutral info — deliberately not blue (THE BLACK LOCK). */
+        public static final int ACCENT_INFO    = VoidRender.INFO;
+        /** The brand accent. Cyan is the only color. */
+        public static final int ACCENT_BRAND  = VoidRender.ACCENT;
+    }
 
     // ================= STATE =================
 

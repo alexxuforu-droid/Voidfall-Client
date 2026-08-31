@@ -442,3 +442,48 @@ open/close — all procedural (no asset files), all mutable per-type.
   apply() restores full manager state.
 
 Total: 203 tests, all green.
+
+### [4.2.0] — OBSIDIAN HAND: Wave 2 "DRIFT" (visual identity pass)
+
+The "colors are tribal knowledge no more" wave. A canonical palette +
+a one-page spec, with zero visual change — every token maps to the
+legacy value it names.
+
+### Added
+
+- **`VoidRender.ColorTokens`** — the canonical palette expressed with
+  the full naming scheme: `TEXT_PRIMARY/SECONDARY/MUTED/DISABLED/LINK`,
+  `SURFACE_1/2/3`, `OVERLAY`, `LINE_DEFAULT/STRONG/FOCUS`,
+  `ACCENT_OK/WARN/ERR/INFO/BRAND`. Every value equals its legacy
+  constant — this wave is documentation, not a redesign.
+  - Two tokens are genuinely new: `TEXT_DISABLED` (dimmer than muted —
+    "muted for hints, disabled for controls" is now enforceable) and
+    `LINE_STRONG` (section dividers between LINE and LINE_FOCUS).
+- **`ui/render/typography-spec.md`** — the one-page spec: full palette
+  tables, the 5-style type scale (Display/Header/Body/Meta/Signal),
+  alpha conventions, and the `§x` chat-code → token mapping.
+- **`launcher/STYLE.md`** — launcher-side companion: CSS token tables,
+  type scale, the 5 rules ("cyan is the only color", "micro is always
+  uppercase 0.24em", "danger buttons outline never fill", "mono is for
+  machine text", "new hex literals are a bug"), and the v4.3.0
+  migration checklist.
+- **Launcher CSS canonical tokens** — `--text-primary/secondary/muted`,
+  `--accent-brand/-ok/-err/-warn` (+ dim) defined first in `:root`.
+  Legacy `--cyan`/`--red`/`--green`/`--text`/`--dim` kept as aliases for
+  one release, per the plan's `@Deprecated`-for-one-release strategy.
+
+### Deprecated
+
+- All 12 `COLOR_*` aliases on `VoidRender` now carry
+  `@Deprecated(since = "4.2.0", forRemoval = false)` — existing callers
+  compile, IDEs warn on new use, and v4.3 sweeps the stragglers.
+
+### Tests
+
+- `ColorTokensTest` (5) — tokens match legacy values exactly (pins
+  "zero visual change"), TEXT_DISABLED dimmer-than-muted and
+  LINE_STRONG stronger-than-default orderings, all 12 COLOR_* aliases
+  carry @Deprecated, ColorTokens class + fields are
+  public/static/final int.
+
+Total: 208 tests, all green.
