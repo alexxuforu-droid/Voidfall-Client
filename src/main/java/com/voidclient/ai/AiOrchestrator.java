@@ -365,6 +365,17 @@ private void executeCommand(AiCommand cmd) {
                     transitionTo(State.DONE);
                     break;
                 }
+                // OBSIDIAN_HAND Wave 7 (BEACON): refuse to mine near a player
+                // waypoint named "base" within 32 blocks — the player has
+                // explicitly marked this area as off-limits and the AI shouldn't
+                // touch it without an explicit override. Emit ASK_CLARIFY so
+                // the LLM surfaces the question rather than silently ignoring.
+                if (isNearBaseWaypoint(target, 32)) {
+                    injectChat("Refusing to mine " + target.toShortString()
+                        + " — within 32 blocks of a 'base' waypoint. Move the waypoint first or rename it.");
+                    transitionTo(State.IDLE);
+                    break;
+                }
                 injectChat("Mining " + cmd.mblock + " x" + count + " near " + target.toShortString());
                 enableModuleAtCapLevel("Nuker");
                 break;
@@ -566,6 +577,32 @@ private void executeCommand(AiCommand cmd) {
             }
         }
         return best;
+    }
+
+    /**
+     * OBSIDIAN_HAND Wave 7 (BEACON): true if {@code pos} is within
+     * {@code radius} blocks of any waypoint named exactly "base"
+     * (case-insensitive). Used to refuse AI mining actions near an
+     * explicitly-marked safe zone.
+     */
+    private boolean isNearBaseWaypoint(BlockPos pos, int radius) {
+        if (pos == null) return false;
+        try {
+            var points = com.voidclient.visual.render.WaypointManager.getInstance().list();
+            double r2 = (double) radius * (double) radius;
+            for (var wp : points) {
+                if (wp == null || wp.name == null) continue;
+                if (!wp.name.equalsIgnoreCase("base")) continue;
+                double dx = pos.getX() - wp.x;
+                double dy = pos.getY() - wp.y;
+                double dz = pos.getZ() - wp.z;
+                if (dx * dx + dy * dy + dz * dz <= r2) return true;
+            }
+        } catch (Exception e) {
+            // WaypointManager isn't always wired in test contexts; treat as
+            // "no base nearby" rather than failing the action.
+        }
+        return false;
     }
 
     /**

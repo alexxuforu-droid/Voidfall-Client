@@ -55,8 +55,18 @@ public class VoidCommand {
                                                 String condition = StringArgumentType.getString(ctx, "condition");
                                                 String action = StringArgumentType.getString(ctx, "action");
                                                 int cooldown = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "cooldown");
-                                                com.voidclient.core.ConditionalTriggerEngine.getInstance().addTrigger(name, condition, action, cooldown);
-                                                sendMessage("Added trigger: " + name);
+                                                // OBSIDIAN_HAND Wave 7 (BEACON):
+                                                // confirm before registering a
+                                                // new trigger — could automate
+                                                // hostile actions on a server.
+                                                final String n2 = name, c2 = condition, a2 = action;
+                                                final int cd2 = cooldown;
+                                                requestIrreversibleConfirmation(
+                                                    "Register trigger '" + n2 + "'? (runs automatically)",
+                                                    () -> {
+                                                        com.voidclient.core.ConditionalTriggerEngine.getInstance().addTrigger(n2, c2, a2, cd2);
+                                                        sendMessage("Added trigger: " + n2);
+                                                    });
                                                 return 1;
                                             })
                                         )
@@ -92,8 +102,15 @@ public class VoidCommand {
                         .then(ClientCommandManager.argument("name", StringArgumentType.word())
                             .executes(ctx -> {
                                 String name = StringArgumentType.getString(ctx, "name");
-                                applyPreset(name);
-                                sendMessage("Applied preset: " + name);
+                                // OBSIDIAN_HAND Wave 7 (BEACON): presets turn
+                                // on multiple modules at once; confirm
+                                // before applying on servers.
+                                requestConfirmation(
+                                    "Apply preset '" + name + "' (turns on multiple modules)?",
+                                    () -> {
+                                        applyPreset(name);
+                                        sendMessage("Applied preset: " + name);
+                                    });
                                 return 1;
                             })
                         )
@@ -507,9 +524,18 @@ results.add("§a[PASS] PatternLearner accessible");
                     )
                     .then(ClientCommandManager.literal("stop")
                         .executes(ctx -> {
-                            ModuleSmokeTestRunner.getInstance().cancel();
-                            ModuleManager.getInstance().stopAll();
-                            sendMessage("All modules stopped");
+                            // OBSIDIAN_HAND Wave 7 (BEACON): confirm before
+                            // disabling every module. Honours
+                            // SafetyConfig.requireConfirmation (default true
+                            // on servers, false in singleplayer — see the
+                            // helper below).
+                            requestConfirmation(
+                                "Stop ALL modules?",
+                                () -> {
+                                    ModuleSmokeTestRunner.getInstance().cancel();
+                                    ModuleManager.getInstance().stopAll();
+                                    sendMessage("All modules stopped");
+                                });
                             return 1;
                         })
                     )
@@ -667,13 +693,20 @@ results.add("§a[PASS] PatternLearner accessible");
                     )
                     .then(ClientCommandManager.literal("wand")
                         .executes(ctx -> {
-                            MinecraftClient client = MinecraftClient.getInstance();
-                            if (client.player != null) {
-                                ItemStack wandStack = new ItemStack(Items.BLAZE_ROD);
-                                wandStack.set(DataComponentTypes.CUSTOM_NAME, Text.of("§5§l[§dVOIDFALL§5§l] §dWand"));
-                                client.player.getInventory().offerOrDrop(wandStack);
-                                sendMessage("Voidfall Wand given!");
-                            }
+                            // OBSIDIAN_HAND Wave 7 (BEACON): confirm before
+                            // spawning an item — could be flagged by some
+                            // anti-cheat heuristics on servers.
+                            requestConfirmation(
+                                "Spawn Voidfall Wand in inventory?",
+                                () -> {
+                                    MinecraftClient client = MinecraftClient.getInstance();
+                                    if (client.player != null) {
+                                        ItemStack wandStack = new ItemStack(Items.BLAZE_ROD);
+                                        wandStack.set(DataComponentTypes.CUSTOM_NAME, Text.of("§5§l[§dVOIDFALL§5§l] §dWand"));
+                                        client.player.getInventory().offerOrDrop(wandStack);
+                                        sendMessage("Voidfall Wand given!");
+                                    }
+                                });
                             return 1;
                         })
                     )
@@ -752,14 +785,42 @@ results.add("§a[PASS] PatternLearner accessible");
 
     private static boolean startModule(String name) {
         Module module = ModuleManager.getInstance().getModule(name);
-        if (module != null) {
-            module.enable();
-            sendMessage("Started: " + module.getName());
-            return true;
-        } else {
+        if (module == null) {
             sendMessage("Module not found: " + name);
             return false;
         }
+        // OBSIDIAN_HAND Wave 7 (BEACON): confirm before enabling a module in
+        // the "destructive" set on servers. The set is small and intentionally
+        // conservative — better to nag for harmless modules than miss a real
+        // anti-cheat flag.
+        if (isDestructive(module.getName())) {
+            final Module m = module;
+            requestConfirmation(
+                "Enable " + m.getName() + "? (destructive on servers)",
+                () -> {
+                    m.enable();
+                    sendMessage("Started: " + m.getName());
+                });
+            return true;
+        }
+        module.enable();
+        sendMessage("Started: " + module.getName());
+        return true;
+    }
+
+    /**
+     * OBSIDIAN_HAND Wave 7 (BEACON): the set of modules whose enable action
+     * warrants a confirmation prompt. Conservative — better to nag too often
+     * than miss a real anti-cheat surface. Case-insensitive match.
+     */
+    private static final java.util.Set<String> DESTRUCTIVE_MODULES = java.util.Set.of(
+        "killaura", "autocrystal", "nuker", "packetmine", "reach",
+        "killauralegit", "velocity", "antiknockback", "fly", "phase"
+    );
+
+    private static boolean isDestructive(String moduleName) {
+        if (moduleName == null) return false;
+        return DESTRUCTIVE_MODULES.contains(moduleName.toLowerCase(java.util.Locale.ROOT));
     }
 
     private static boolean stopModule(String name) {
@@ -837,6 +898,45 @@ results.add("§a[PASS] PatternLearner accessible");
         if (client.player != null) {
             client.player.sendMessage(Text.of("[Void] " + message), false);
         }
+    }
+
+    /**
+     * OBSIDIAN_HAND Wave 7 (BEACON): run an action after confirming with the
+     * user, unless we're in singleplayer (where {@code requireConfirmation}
+     * defaults to false) or the user has previously checked "don't ask
+     * again". Server play always asks.
+     */
+    private static void requestConfirmation(String message, Runnable onYes) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null) {
+            // No client → can't show UI; just run the action. Caller is in a
+            // headless context and confirmation is impossible.
+            onYes.run();
+            return;
+        }
+        // Determine whether confirmation is required for THIS world:
+        // singleplayer defaults to no-confirm; servers always confirm.
+        // The user can still flip the global toggle in SafetyConfig.
+        var cfg = com.voidclient.config.VoidConfig.getInstance();
+        boolean isSingleplayer = client.isInSingleplayer();
+        boolean require = cfg == null || cfg.safety == null
+            ? !isSingleplayer
+            : cfg.safety.requireConfirmation && !isSingleplayer;
+        if (!require) {
+            onYes.run();
+            return;
+        }
+        // Reversible on servers too (you can re-enable modules). The
+        // destructive actions below pass irreversible=true so the modal
+        // shows the auto-NO countdown.
+        com.voidclient.ui.ConfirmOverlay.request(client, message, onYes, false);
+    }
+
+    /** Same as {@link #requestConfirmation(String, Runnable)} but irreversible. */
+    private static void requestIrreversibleConfirmation(String message, Runnable onYes) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null) { onYes.run(); return; }
+        com.voidclient.ui.ConfirmOverlay.request(client, message, onYes, true);
     }
 
     /** Batch 3: AI doctor — checks reachability, model loaded, prints status table. */

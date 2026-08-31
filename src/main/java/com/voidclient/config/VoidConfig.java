@@ -85,6 +85,35 @@ public class VoidConfig {
         public float healthThreshold = 0.2f;
         public boolean autoEat = true;
         public boolean autoTotem = true;
+        // OBSIDIAN_HAND Wave 7 (BEACON): when true, destructive actions
+        // (/voidfall stop, preset pvp, wand, etc.) open a confirmation
+        // modal. Defaults to true on servers, false in singleplayer — the
+        // caller (ConfirmOverlay.request) consults isInSingleplayer() at
+        // click time to decide the effective value.
+        public boolean requireConfirmation = true;
+        // Persisted across launches: when true, the user has previously
+        // checked "don't ask again for this session" and we don't open
+        // the modal at all. Lives here so it's saved on next config save.
+        public boolean skipConfirmations = false;
+    }
+
+    /**
+     * OBSIDIAN_HAND Wave 7 (BEACON): session-scoped "don't ask again" override.
+     * Set by {@link com.voidclient.ui.ConfirmOverlay} when the user ticks the
+     * checkbox; cleared on next launch (not persisted, just a runtime flag).
+     * The {@link SafetyConfig#skipConfirmations} field is the persisted
+     * equivalent — both are consulted in {@code isSkipConfirmations()}.
+     */
+    private static volatile boolean runtimeSkipConfirmations = false;
+
+    public static boolean isSkipConfirmations() {
+        return runtimeSkipConfirmations
+            || (getInstance() != null && getInstance().safety != null
+                && getInstance().safety.skipConfirmations);
+    }
+
+    public static void setRuntimeSkipConfirmations(boolean v) {
+        runtimeSkipConfirmations = v;
     }
     
     public static class AutomationConfig {

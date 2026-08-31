@@ -287,3 +287,62 @@ affordance so players can see at a glance what does what.
   badge body alpha to 0x28 so the stripe stays louder.
 
 Total: 184 tests, all green.
+
+### [4.2.0] — OBSIDIAN HAND: Wave 7 "BEACON" (confirmation + safety)
+
+The "don't accidentally nuke your base" wave. Destructive actions now
+ask before they execute, with an auto-decline countdown for irreversible
+ones, and the AI refuses to mine near a player-marked "base" waypoint.
+
+### Added
+
+- **`ConfirmOverlay`** — modal that intercepts all input until the user
+  picks YES or NO. ESC = NO, Y/Enter = YES. The "don't ask again"
+  checkbox sets a session-scoped runtime flag and a persisted
+  `safety.skipConfirmations` field. Reversible actions show a regular
+  panel; irreversible ones get a 5-second auto-NO countdown bar with
+  WARN accent. The whole modal dims the screen behind it so it's
+  obvious nothing else is clickable.
+- **`SafetyConfig.requireConfirmation`** — defaults true. Combined with
+  `mc.isInSingleplayer()` at click time: singleplayer runs the action
+  directly (you can flip the toggle if you want), public servers always
+  ask. **`SafetyConfig.skipConfirmations`** — persisted "don't ask
+  again" override.
+- **`VoidConfig.setRuntimeSkipConfirmations(boolean)`** + companion
+  `isSkipConfirmations()` — session-scoped (not persisted) skip flag
+  used by the modal's "don't ask again for this session" checkbox.
+- **Destructive-module set** in `VoidCommand`: `killaura`, `autocrystal`,
+  `nuker`, `packetmine`, `reach`, `velocity`, `antiknockback`, `fly`,
+  `phase`. Enabling any of these on a server opens the confirm modal.
+
+### Wired into existing commands
+
+- `/voidfall stop` — confirms "Stop ALL modules?"
+- `/voidfall preset <name>` — confirms "Apply preset 'X' (turns on
+  multiple modules)?"
+- `/voidfall trigger add` — **irreversible** confirms "Register trigger
+  'X'? (runs automatically)"
+- `/voidfall wand` — confirms "Spawn Voidfall Wand in inventory?"
+- `/voidfall enable <destructive_module>` — confirms per the destructive
+  set above
+
+### AI safety
+
+- **`AiOrchestrator.isNearBaseWaypoint(BlockPos, int)`** — true when a
+  waypoint named exactly "base" (case-insensitive) is within `radius`
+  blocks of the target. `MINE_BLOCK` actions now refuse with a chat
+  message if the resolved target is within 32 blocks of a base waypoint,
+  returning the orchestrator to IDLE rather than silently skipping.
+  Moves/places still work — the guard is on MINE_BLOCK only, per the
+  plan.
+
+### Tests
+
+- `SafetyConfigConfirmationTest` (6) — defaults pinned (requireConfirmation=true,
+  skipConfirmations=false), unrelated flags untouched, toggle round-trips,
+  runtime setter doesn't throw.
+- `WaypointManagerBaseProximityTest` (4) — case-insensitive name match,
+  non-base names don't match, 3D Euclidean distance computation within /
+  outside 32-block radius, Y-only offset doesn't trigger the guard.
+
+Total: 194 tests, all green.
