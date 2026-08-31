@@ -387,3 +387,58 @@ help that beats the old static F1 list.
   is public static.
 
 Total: 199 tests, all green.
+
+### [4.2.0] — OBSIDIAN HAND: Wave 3 "ECHO" (sound design)
+
+The "hear what you did" wave. Sounds for module toggles, command
+feedback, AI replies, LLM warmup, blueprint progress, and browser
+open/close — all procedural (no asset files), all mutable per-type.
+
+### Added
+
+- **11 new SoundManager blips** — `playModuleOn/Off`, `playCommandSuccess/Error`,
+  `playAiReply/Clarify`, `playWarmupDone`, `playBlueprintStart/Done`,
+  `playBrowserOpen/Close`, `playConfirmDestructive` (low, ominous). Each
+  uses existing vanilla sound events (note blocks, level-up, beacon) at
+  low volume with pitch variants — no new assets, no new file formats.
+  Each call is wrapped in `safePlay()` which catches `Throwable` so a
+  headless unit test (where the `SoundEvents` registry can't bootstrap)
+  never crashes the caller.
+- **Per-type mute flags** on `SoundManager` — `muteModules`,
+  `muteCommands`, `muteAi`, `muteBlueprint`, `muteBrowser` (default
+  false). Each blip checks its type's flag in addition to the global
+  `enabled` toggle, so players can e.g. keep module sounds but silence
+  AI chatter.
+- **`SoundPreferences`** — persisted at `voidclient/preferences.json`.
+  Fields mirror SoundManager's volume + enabled + the 5 mute flags.
+  Loaded + applied at boot in `VoidClientMod.onInitializeClient`;
+  captured + saved on every SettingsUI change via
+  `saveSoundPreferences()`.
+- **SettingsUI "Sound" tab** (6th tab, "Sound") — master "All sound
+  effects" toggle, master volume slider (drag + click), five per-type
+  mute toggles, and a TEST button that plays a representative blip.
+  Changes apply to the live SoundManager immediately and persist.
+
+### Wired
+
+- `Module.enable()/disable()` → `playModuleOn()`/`playModuleOff()`
+- `VoidCommand.sendError()` → `playCommandError()` (replaces 6
+  "Module not found" sendMessage call sites); `playCommandSuccess()`
+  helper added for future wiring.
+- `AiOrchestrator.executeCommand()` → `playAiReply()` on every
+  dispatch; `ASK_CLARIFY` branch → `playAiClarify()` (distinct pitch so
+  "I need more info" sounds different from "I did the thing").
+- `LLMBridge.warmup()` success → `playWarmupDone()`
+- `BlueprintPlacer.start()` → `playBlueprintStart()`; `tick()`
+  completion → `playBlueprintDone()`
+- `BrowserOverlay.open()` → `playBrowserOpen()`; `close()` →
+  `playBrowserClose()`
+
+### Tests
+
+- `SoundPreferencesTest` (4) — defaults match SoundManager (volume 0.5,
+  enabled, no mutes); Gson field names pinned (rename would silently
+  break persisted saves); captureFromManager round-trips the 5 mutes;
+  apply() restores full manager state.
+
+Total: 203 tests, all green.

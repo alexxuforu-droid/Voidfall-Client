@@ -224,6 +224,11 @@ public class LLMBridge {
                 HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
                 if (response.statusCode() == 200) {
                     lastWarmupAt.set(System.currentTimeMillis());
+                    // OBSIDIAN_HAND Wave 3 (ECHO): warmup-done chime so the
+                    // player hears that the AI is now hot in VRAM.
+                    try {
+                        com.voidclient.ui.sound.SoundManager.getInstance().playWarmupDone();
+                    } catch (Exception ignored) {}
                     return true;
                 }
             } catch (Exception ignored) {}

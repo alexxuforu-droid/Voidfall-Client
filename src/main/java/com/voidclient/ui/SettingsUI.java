@@ -239,8 +239,60 @@ public class SettingsUI extends VoidScreen {
                 context.drawTextWithShadow(this.textRenderer, Text.of("§7Press §f; §7in-game to open AI chat"),
                     cx, y + 5, VoidRender.TEXT_3);
             }
+            case 5 -> {
+                // OBSIDIAN_HAND Wave 3 (ECHO): Audibility tab. Master toggle,
+                // master volume slider, and per-type mute flags. Edits are
+                // applied immediately to the live SoundManager and persisted
+                // to voidclient/preferences.json on every change.
+                var sm = SoundManager.getInstance();
+
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lAudibility"), cx, y, VoidRender.COLOR_TEXT);
+                y += 20;
+
+                // Master toggle
+                context.drawTextWithShadow(this.textRenderer, Text.of("All sound effects"), cx, y + 5, VoidRender.COLOR_TEXT);
+                VoidRender.toggle("settings:sound-enabled", context, cx + 250, y, sm.isEnabled());
+                y += 30;
+
+                // Master volume (slider at cx+250 to match the click/drag handler)
+                context.drawTextWithShadow(this.textRenderer, Text.of("Master volume"), cx, y + 5, VoidRender.COLOR_TEXT);
+                float vol = sm.getVolume();
+                VoidWidgets.slider("settings:sound-volume", context, this.textRenderer, cx + 250, y + 5, 150,
+                    vol, 0f, 1f, 0.05f,
+                    Math.round(vol * 100) + "%", sliderDragTab == 6);
+                y += 35;
+
+                // Per-type mute toggles (toggle ON = this type is MUTED)
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lMute by type"), cx, y, VoidRender.COLOR_TEXT);
+                y += 20;
+                String[] muteLabels = {
+                    "Module on/off", "/voidfall feedback", "AI reply/clarify",
+                    "Blueprint", "Browser"
+                };
+                boolean[] muteStates = {
+                    sm.isMuteModules(), sm.isMuteCommands(), sm.isMuteAi(),
+                    sm.isMuteBlueprint(), sm.isMuteBrowser()
+                };
+                for (int i = 0; i < muteLabels.length; i++) {
+                    context.drawTextWithShadow(this.textRenderer, Text.of(muteLabels[i]), cx, y + 5, VoidRender.COLOR_TEXT);
+                    VoidRender.toggle("settings:mute-" + i, context, cx + 250, y, muteStates[i]);
+                    y += 28;
+                }
+
+                // Test blip button — plays a representative module-on blip
+                int testBtnX = cx + 250;
+                int testBtnY = y + 6;
+                int testBtnW = 60;
+                int testBtnH = 22;
+                boolean testHover = mouseX >= testBtnX && mouseX <= testBtnX + testBtnW && mouseY >= testBtnY && mouseY <= testBtnY + testBtnH;
+                int testFill = testHover
+                    ? VoidRender.withAlpha(VoidRender.ACCENT, 220)
+                    : VoidRender.withAlpha(VoidRender.ACCENT, 160);
+                VoidRender.softPanel(context, testBtnX, testBtnY, testBtnW, testBtnH, 6, testFill, VoidRender.ACCENT);
+                context.drawCenteredTextWithShadow(this.textRenderer, Text.of("§lTEST"), testBtnX + testBtnW / 2, testBtnY + 7, 0xFFFFFFFF);
+            }
         }
-        
+
         renderBackButton(context, 10, this.height - 40);
         renderResetButton(context, this.width - 100, this.height - 40);
     }
@@ -331,7 +383,7 @@ public class SettingsUI extends VoidScreen {
                 }
             }
             int centerX = this.width / 2;
-            String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals"};
+String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Sound"};
             int tabWidth = 80;
             int tabSpacing = 5;
             int tabsTotalWidth = tabs.length * tabWidth + (tabs.length - 1) * tabSpacing;
@@ -501,8 +553,76 @@ public class SettingsUI extends VoidScreen {
                     return true;
                 }
             }
+
+            // OBSIDIAN_HAND Wave 3 (ECHO): Sound tab — master toggle,
+            // master volume slider, per-type mute toggles, test blip.
+            // Every change applies to the live SoundManager immediately
+            // and persists to voidclient/preferences.json.
+            // Y-geometry mirrors the case-5 render block exactly.
+            if (selectedTab == 5) {
+                var sm = SoundManager.getInstance();
+                int toggleX = contentX + 250;
+                // Render case 5 starts at contentY (=85+15=100), then:
+                //   y += 20  (header)     -> master toggle row at y=120
+                //   y += 30               -> volume row at y=150
+                //   y += 35, y += 20      -> "Mute by type" header at y=185
+                //   mute rows at y=205, +28 each
+                int rowY0 = contentY - 25 + 20; // 100 + 20 = 120
+
+                // Master enable toggle
+                if (mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= rowY0 && mouseY <= rowY0 + 20) {
+                    sm.playToggle();
+                    sm.setEnabled(!sm.isEnabled());
+                    saveSoundPreferences(sm);
+                    return true;
+                }
+                // Master volume slider
+                int volY = rowY0 + 30; // 150
+                if (mouseX >= toggleX && mouseX <= toggleX + 150 && mouseY >= volY && mouseY <= volY + 20) {
+                    sliderDragging = true;
+                    sliderDragTab = 6; // matches the render + drag handler
+                    double pct = (mouseX - toggleX) / 150.0;
+                    sm.setVolume((float) Math.max(0, Math.min(1, pct)));
+                    saveSoundPreferences(sm);
+                    return true;
+                }
+                // Per-type mute toggles
+                int muteBaseY = volY + 35 + 20; // 205
+                for (int i = 0; i < 5; i++) {
+                    int my2 = muteBaseY + i * 28;
+                    if (mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= my2 && mouseY <= my2 + 20) {
+                        sm.playToggle();
+                        switch (i) {
+                            case 0 -> sm.setMuteModules(!sm.isMuteModules());
+                            case 1 -> sm.setMuteCommands(!sm.isMuteCommands());
+                            case 2 -> sm.setMuteAi(!sm.isMuteAi());
+                            case 3 -> sm.setMuteBlueprint(!sm.isMuteBlueprint());
+                            case 4 -> sm.setMuteBrowser(!sm.isMuteBrowser());
+                        }
+                        saveSoundPreferences(sm);
+                        return true;
+                    }
+                }
+                // TEST blip button
+                int testBtnX = toggleX;
+                int testBtnY = muteBaseY + 5 * 28 + 6;
+                if (mouseX >= testBtnX && mouseX <= testBtnX + 60 && mouseY >= testBtnY && mouseY <= testBtnY + 22) {
+                    sm.playModuleOn(); // representative blip
+                    return true;
+                }
+            }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /** Persist the current SoundManager state to voidclient/preferences.json. */
+    private void saveSoundPreferences(SoundManager sm) {
+        try {
+            com.voidclient.ui.sound.SoundPreferences prefs =
+                new com.voidclient.ui.sound.SoundPreferences();
+            prefs.captureFromManager();
+            prefs.save();
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -516,6 +636,13 @@ public class SettingsUI extends VoidScreen {
                 if (sliderDragTab == 4) config.visuals.backgroundIntensity = v;
                 else config.visuals.starfieldIntensity = v;
                 config.save();
+            } else if (sliderDragTab == 6) {
+                // OBSIDIAN_HAND Wave 3 (ECHO): master volume slider drag.
+                int volX = contentX0 + 250;
+                double pct = (mx - volX) / 150.0;
+                var sm = SoundManager.getInstance();
+                sm.setVolume((float) Math.max(0, Math.min(1, pct)));
+                saveSoundPreferences(sm);
             } else {
                 double pct = (mx - contentX0) / 200.0;
                 guiScaleValue = (float) Math.max(0, Math.min(1, pct));
@@ -632,12 +759,12 @@ public class SettingsUI extends VoidScreen {
         }
         // Arrow nav: left/right to cycle tabs, up/down to move focus, enter to toggle
         if (keyCode == 263) { // left
-            selectedTab = (selectedTab - 1 + 5) % 5;
+            selectedTab = (selectedTab - 1 + 6) % 6;
             keyboardFocus = 0;
             return true;
         }
         if (keyCode == 262) { // right
-            selectedTab = (selectedTab + 1) % 5;
+            selectedTab = (selectedTab + 1) % 6;
             keyboardFocus = 0;
             return true;
         }

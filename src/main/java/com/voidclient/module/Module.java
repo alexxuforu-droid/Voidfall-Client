@@ -466,14 +466,22 @@ public abstract class Module {
             enabled = true;
             onEnable();
             VoidClientMod.LOGGER.info("Module enabled: " + name);
+            // OBSIDIAN_HAND Wave 3 (ECHO): play the module-on blip.
+            try {
+                com.voidclient.ui.sound.SoundManager.getInstance().playModuleOn();
+            } catch (Throwable ignored) {}
         }
     }
-    
+
     public void disable() {
         if (enabled) {
             enabled = false;
             onDisable();
             VoidClientMod.LOGGER.info("Module disabled: " + name);
+            // OBSIDIAN_HAND Wave 3 (ECHO): play the module-off blip.
+            try {
+                com.voidclient.ui.sound.SoundManager.getInstance().playModuleOff();
+            } catch (Throwable ignored) {}
         }
     }
     

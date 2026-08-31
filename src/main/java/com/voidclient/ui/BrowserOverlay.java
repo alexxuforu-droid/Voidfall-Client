@@ -200,6 +200,11 @@ public class BrowserOverlay {
 
         openedAt = System.currentTimeMillis();
         NotificationManager.getInstance().info("Browser opened: " + currentUrl);
+        // OBSIDIAN_HAND Wave 3 (ECHO): browser-open blip paired with the
+        // close blip below.
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playBrowserOpen();
+        } catch (Exception ignored) {}
     }
 
     /** Close the browser and free all resources. Full reset, no leaks. */
@@ -217,6 +222,10 @@ public class BrowserOverlay {
         dead = false;  // ready for next open
         resizing = false;
         NotificationManager.getInstance().info("Browser closed");
+        // OBSIDIAN_HAND Wave 3 (ECHO): browser-close blip.
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playBrowserClose();
+        } catch (Exception ignored) {}
     }
 
     /** Check if browser is alive and usable. */

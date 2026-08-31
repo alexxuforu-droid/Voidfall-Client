@@ -763,7 +763,7 @@ results.add("§a[PASS] PatternLearner accessible");
                                     module.toggle();
                                     sendMessage(module.getName() + " " + (module.isEnabled() ? "enabled" : "disabled"));
                                 } else {
-                                    sendMessage("Module not found: " + moduleName);
+                                    sendError("Module not found: " + moduleName);
                                 }
                                 return 1;
                             })
@@ -778,7 +778,7 @@ results.add("§a[PASS] PatternLearner accessible");
                                     
                                     Module module = ModuleManager.getInstance().getModule(moduleName);
                                     if (module == null) {
-                                        sendMessage("Module not found: " + moduleName);
+                                        sendError("Module not found: " + moduleName);
                                         return 0;
                                     }
                                     
@@ -802,7 +802,7 @@ results.add("§a[PASS] PatternLearner accessible");
                                 String moduleName = StringArgumentType.getString(ctx, "module");
                                 Module module = ModuleManager.getInstance().getModule(moduleName);
                                 if (module == null) {
-                                    sendMessage("Module not found: " + moduleName);
+                                    sendError("Module not found: " + moduleName);
                                     return 0;
                                 }
                                 
@@ -828,7 +828,7 @@ results.add("§a[PASS] PatternLearner accessible");
     private static boolean startModule(String name) {
         Module module = ModuleManager.getInstance().getModule(name);
         if (module == null) {
-            sendMessage("Module not found: " + name);
+            sendError("Module not found: " + name);
             return false;
         }
         // OBSIDIAN_HAND Wave 7 (BEACON): confirm before enabling a module in
@@ -868,7 +868,7 @@ results.add("§a[PASS] PatternLearner accessible");
     private static boolean stopModule(String name) {
         Module module = ModuleManager.getInstance().getModule(name);
         if (module == null) {
-            sendMessage("Module not found: " + name);
+            sendError("Module not found: " + name);
             return false;
         }
         module.disable();
@@ -879,7 +879,7 @@ results.add("§a[PASS] PatternLearner accessible");
     private static boolean toggleNamedModule(String name) {
         Module module = ModuleManager.getInstance().getModule(name);
         if (module == null) {
-            sendMessage("Module not found: " + name);
+            sendError("Module not found: " + name);
             return false;
         }
         module.toggle();
@@ -940,6 +940,25 @@ results.add("§a[PASS] PatternLearner accessible");
         if (client.player != null) {
             client.player.sendMessage(Text.of("[Void] " + message), false);
         }
+    }
+
+    /** OBSIDIAN_HAND Wave 3 (ECHO): error variant — red text + low blip. */
+    private static void sendError(String message) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player != null) {
+            client.player.sendMessage(Text.of("\u00a7c[Void] " + message), false);
+        }
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playCommandError();
+        } catch (Exception ignored) {}
+    }
+
+    /** OBSIDIAN_HAND Wave 3 (ECHO): success blip — call after a subcommand
+     *  completes a meaningful action. Use sparingly; not every command. */
+    private static void playCommandSuccess() {
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playCommandSuccess();
+        } catch (Exception ignored) {}
     }
 
     /**

@@ -312,6 +312,12 @@ public class AiOrchestrator {
     }
 
 private void executeCommand(AiCommand cmd) {
+        // OBSIDIAN_HAND Wave 3 (ECHO): every successful dispatch plays the
+        // ai-reply ping. The ASK_CLARIFY branch below overrides with a
+        // distinct clarify ping so the player hears the difference.
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playAiReply();
+        } catch (Exception ignored) {}
         switch (cmd.action) {
             case BUILD_STRUCTURE: {
                 transitionTo(State.BUILDING);
@@ -507,6 +513,12 @@ private void executeCommand(AiCommand cmd) {
             case ASK_CLARIFY:
                 transitionTo(State.CLARIFYING);
                 injectChat(cmd.question);
+                // OBSIDIAN_HAND Wave 3 (ECHO): distinct timbre for the
+                // clarification ping so players can hear "I need more
+                // info" vs "I did the thing".
+                try {
+                    com.voidclient.ui.sound.SoundManager.getInstance().playAiClarify();
+                } catch (Exception ignored) {}
                 break;
             case NO_OP:
                 injectChat(cmd.reason != null ? cmd.reason : "I can't do that.");

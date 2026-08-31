@@ -99,6 +99,12 @@ public class BlueprintPlacer {
         currentStructure = structureName;
         VoidClientMod.LOGGER.info("[BlueprintPlacer] Starting " + structureName
             + " at " + origin + " (" + totalBlocks + " blocks)");
+        // OBSIDIAN_HAND Wave 3 (ECHO): blueprint-start blip so the player
+        // hears "I'm now placing blocks" distinctly from the success/error
+        // toasts.
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playBlueprintStart();
+        } catch (Exception ignored) {}
         return true;
     }
 
@@ -202,6 +208,12 @@ public class BlueprintPlacer {
         if (cursor >= pending.size()) {
             VoidClientMod.LOGGER.info("[BlueprintPlacer] Completed " + currentStructure
                 + ": " + placedBlocks + " placed, " + skippedBlocks + " skipped");
+            // OBSIDIAN_HAND Wave 3 (ECHO): blueprint-done chime (paired with
+            // the existing "Build complete:" chat injection in
+            // AiOrchestrator at line 203).
+            try {
+                com.voidclient.ui.sound.SoundManager.getInstance().playBlueprintDone();
+            } catch (Exception ignored) {}
             pending = null;
             origin = null;
             currentStructure = null;
