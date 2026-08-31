@@ -160,6 +160,70 @@ public class VoidCommand {
                             return 1;
                         })
                     )
+                    // ================= OBSIDIAN_HAND Wave 8 (EMBER): easter eggs =================
+                    // All four are singleplayer-gated per the plan's risk note:
+                    // servers can't see anything extra, and anti-cheat heuristics
+                    // have no new surface to flag.
+                    .then(ClientCommandManager.literal("hug")
+                        .executes(ctx -> {
+                            if (requireSingleplayer("hug")) return 0;
+                            String[] hugs = {
+                                "(っ◔◡◔)っ ♥ Voidfall wraps you in a warm void-hug ♥",
+                                "⊂(・﹏・⊂) A hug drifts in from the event horizon.",
+                                "༼ つ ◕_◕ ༽つ take this hug, traveler"
+                            };
+                            sendMessage(hugs[(int) (Math.random() * hugs.length)]);
+                            try {
+                                com.voidclient.ui.sound.SoundManager.getInstance().playChime();
+                            } catch (Exception ignored) {}
+                            return 1;
+                        })
+                    )
+                    .then(ClientCommandManager.literal("coffee")
+                        .executes(ctx -> {
+                            if (requireSingleplayer("coffee")) return 0;
+                            var nm = com.voidclient.notification.NotificationManager.getInstance();
+                            nm.success("Coffee brewed — 100% locally generated, 0 ms latency");
+                            sendMessage("\u2615 ssssllluuuurrrppp... the void provides.");
+                            try {
+                                // "slurp" — a drippy note pitched down
+                                com.voidclient.ui.sound.SoundManager.getInstance().playDrip();
+                            } catch (Exception ignored) {}
+                            return 1;
+                        })
+                    )
+                    .then(ClientCommandManager.literal("konami")
+                        .executes(ctx -> {
+                            if (requireSingleplayer("konami")) return 0;
+                            // Unlock a session-scoped rainbow accent. The toggle
+                            // is stored in VoidRender's theme layer; flip and
+                            // toast. Run again to lock it back.
+                            boolean nowRainbow = com.voidclient.ui.render.VoidRender.toggleSessionRainbow();
+                            sendMessage(nowRainbow
+                                ? "\u00a7c\u00a7lKONAMI ACCEPTED\u00a7r\u00a77 — rainbow accent unlocked for this session"
+                                : "\u00a77Konami mode off — the void is black again");
+                            try {
+                                com.voidclient.ui.sound.SoundManager.getInstance().playPaletteOpen();
+                            } catch (Exception ignored) {}
+                            return 1;
+                        })
+                    )
+                    .then(ClientCommandManager.literal("credits")
+                        .executes(ctx -> {
+                            if (requireSingleplayer("credits")) return 0;
+                            sendMessage("\u00a7bVoidfall\u00a77 — contributors & source:");
+                            sendMessage("\u00a78https://github.com/anomalyco/opencode");
+                            sendMessage("\u00a77Opening in browser...");
+                            try {
+                                MinecraftClient c = MinecraftClient.getInstance();
+                                if (c != null) {
+                                    c.execute(() -> com.voidclient.ui.BrowserOverlay.getInstance()
+                                        .open("https://github.com/anomalyco/opencode"));
+                                }
+                            } catch (Exception ignored) {}
+                            return 1;
+                        })
+                    )
                     .then(ClientCommandManager.literal("modules")
                         .executes(ctx -> { listModules(""); return 1; })
                         .then(ClientCommandManager.argument("query", StringArgumentType.greedyString())
@@ -998,6 +1062,19 @@ results.add("§a[PASS] PatternLearner accessible");
         MinecraftClient client = MinecraftClient.getInstance();
         if (client == null) { onYes.run(); return; }
         com.voidclient.ui.ConfirmOverlay.request(client, message, onYes, true);
+    }
+
+    /**
+     * OBSIDIAN_HAND Wave 8 (EMBER): easter-egg gate. All egg commands are
+     * singleplayer-only per the plan's anti-cheat risk note — on servers they
+     * refuse with a friendly message instead of running. Returns true when
+     * the command was blocked.
+     */
+    private static boolean requireSingleplayer(String what) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client != null && client.isInSingleplayer()) return false;
+        sendMessage("\u00a77'" + what + "' is a singleplayer easter egg — the void keeps its secrets on servers.");
+        return true;
     }
 
     /** Batch 3: AI doctor — checks reachability, model loaded, prints status table. */

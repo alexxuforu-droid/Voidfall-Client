@@ -512,7 +512,10 @@ private void executeCommand(AiCommand cmd) {
             }
             case ASK_CLARIFY:
                 transitionTo(State.CLARIFYING);
-                injectChat(cmd.question);
+                // OBSIDIAN_HAND Wave 8 (EMBER): uncertainty flair — a yellow
+                // "🎲" would need a font Minecraft doesn't bundle, so the die
+                // is expressed as a [?] marker on the clarify header.
+                injectChat("\u00a7e[?] \u00a7f" + cmd.question);
                 // OBSIDIAN_HAND Wave 3 (ECHO): distinct timbre for the
                 // clarification ping so players can hear "I need more
                 // info" vs "I did the thing".

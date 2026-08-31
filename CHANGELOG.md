@@ -537,3 +537,42 @@ Elytra Flight, No Fall, Timer, Inventory Sort.
 Total: 208 tests, all green (doc-only wave; no new tests needed beyond
 the prompt changes, which are covered by the live-generated module
 list's correctness).
+
+### [4.2.0] — OBSIDIAN HAND: Wave 8 "EMBER" (easter eggs + delight)
+
+The last OBSIDIAN HAND wave — pure joy, singleplayer-gated per the
+plan's anti-cheat risk note. On servers all four refuse with a friendly
+message instead of running.
+
+### Added
+
+- **`/voidfall hug`** — one of three randomly-chosen ASCII hug messages,
+  with a chime. Singleplayer only.
+- **`/voidfall coffee`** — coffee toast + "ssssllluuuurrrppp" chat line
+  + drip sound. Singleplayer only.
+- **`/voidfall konami`** — toggles a session-scoped rainbow accent:
+  `VoidRender.toggleSessionRainbow()` flips a static flag;
+  `rainbowShift(color)` hue-rotates the accent (full cycle per 8s) via
+  an HSV round-trip that preserves alpha and passes achromatic colors
+  through untouched. Wired into the HUD AI badge + blueprint progress
+  bar. Never persisted — relaunch returns to black. Singleplayer only.
+- **`/voidfall credits`** — prints the source URL and opens it in the
+  in-game browser overlay. Singleplayer only.
+- **AI uncertainty flair** — `ASK_CLARIFY` responses now carry a
+  yellow `[?]` marker in the chat header. (A literal 🎲 glyph needs a
+  font Minecraft doesn't bundle, so the die is expressed as `[?]` —
+  same signal, renderable everywhere.)
+- **`requireSingleplayer(String)` gate** — shared by all four eggs;
+  refuses with "the void keeps its secrets on servers" on multiplayer.
+
+### Tests
+
+- `Wave8EasterEggsTest` (6) — `rainbowShift` is identity when off,
+  actually rotates hue + preserves alpha when on, achromatic pass-
+  through, toggle round-trips, and a source-pin asserting all four egg
+  commands still route through `requireSingleplayer()` and the gate
+  still consults `isInSingleplayer()` (so a refactor can't silently
+  drop the anti-cheat gate).
+
+**OBSIDIAN HAND complete: 8/8 waves shipped.** Total: 214 tests, all
+green (`gradlew test` + `go test ./...`).

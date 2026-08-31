@@ -224,6 +224,65 @@ public static final int LINE        = 0xFF2C3038;
 
     public static VoidTheme getCurrent() { return VoidTheme.getCurrent(); }
 
+    // ============================== EMBER: SESSION RAINBOW ==============================
+    // OBSIDIAN_HAND Wave 8 (EMBER): /voidfall konami unlocks a session-scoped
+    // rainbow accent. Implementation: a hue-cycling theme that overrides the
+    // live theme's accent + accent2 each frame while active. Never persisted
+    // — a relapse back to black on next launch is the point.
+    private static boolean sessionRainbow = false;
+
+    /** Toggle the session rainbow accent. Returns the new state. */
+    public static boolean toggleSessionRainbow() {
+        sessionRainbow = !sessionRainbow;
+        return sessionRainbow;
+    }
+
+    public static boolean isSessionRainbow() {
+        return sessionRainbow;
+    }
+
+    /**
+     * When konami mode is on, shift the given accent color's hue by a
+     * time-based offset. Callers wrap their accent with this so panels,
+     * bars, and chips all cycle together. Non-accent colors pass through
+     * untouched — the void stays black; only the signal walks the wheel.
+     */
+    public static int rainbowShift(int accentColor) {
+        if (!sessionRainbow) return accentColor;
+        // hue offset: full cycle every 8 seconds
+        float t = (animTime * 0.125f) % 1f;
+        return rotateHue(accentColor, t * 360f);
+    }
+
+    /** Rotate an ARGB color's hue by {@code deg}. S/L preserved. */
+    private static int rotateHue(int argb, float deg) {
+        int r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
+        int max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
+        if (max == min || max == 0) return argb; // achromatic — nothing to rotate
+        float v = max / 255f;
+        float s = (max - min) / (float) max;
+        float h;
+        if (max == r) h = ((g - b) / (float) (max - min)) % 6f;
+        else if (max == g) h = (b - r) / (float) (max - min) + 2f;
+        else h = (r - g) / (float) (max - min) + 4f;
+        h *= 60f;
+        h = (h + deg) % 360f;
+        if (h < 0) h += 360f;
+        // HSV -> RGB
+        float c = v * s;
+        float x = c * (1f - Math.abs((h / 60f) % 2f - 1f));
+        float m = v - c;
+        float r2, g2, b2;
+        if (h < 60)       { r2 = c; g2 = x; b2 = 0; }
+        else if (h < 120) { r2 = x; g2 = c; b2 = 0; }
+        else if (h < 180) { r2 = 0; g2 = c; b2 = x; }
+        else if (h < 240) { r2 = 0; g2 = x; b2 = c; }
+        else if (h < 300) { r2 = x; g2 = 0; b2 = c; }
+        else              { r2 = c; g2 = 0; b2 = x; }
+        int nr = (int) ((r2 + m) * 255f), ng = (int) ((g2 + m) * 255f), nb = (int) ((b2 + m) * 255f);
+        return (argb & 0xFF000000) | (nr << 16) | (ng << 8) | nb;
+    }
+
     // ================= COLOR =================
 
     public static int withAlpha(int color, int alpha) {

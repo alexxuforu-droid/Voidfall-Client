@@ -216,9 +216,11 @@ public class HudOverlay {
             int aiX = sw / 2 - aiW / 2;
             int aiY = 6;
             float aiPulse = 0.6f + 0.4f * VoidRender.pulse(1.5f);
+            // OBSIDIAN_HAND Wave 8 (EMBER): konami mode hue-shifts the badge accent
+            int badgeAccent = VoidRender.rainbowShift(VoidRender.ACCENT);
             VoidRender.softPanel(ctx, aiX, aiY, aiW, 14, 6,
                 VoidRender.withAlpha(VoidRender.SURFACE, (int) (180 * aiPulse)),
-                VoidRender.withAlpha(VoidRender.ACCENT, (int) (200 * aiPulse)));
+                VoidRender.withAlpha(badgeAccent, (int) (200 * aiPulse)));
             ctx.drawTextWithShadow(tr, aiBadge, aiX + 6, aiY + 3, VoidRender.TEXT);
         }
 
@@ -227,7 +229,7 @@ public class HudOverlay {
         if (bp.isRunning()) {
             float pct = bp.getProgress();
             int barW = Math.max(1, (int) (sw * pct));
-            ctx.fill(0, 0, barW, 1, VoidRender.withAlpha(VoidRender.ACCENT, 220));
+            ctx.fill(0, 0, barW, 1, VoidRender.withAlpha(VoidRender.rainbowShift(VoidRender.ACCENT), 220));
         }
 
         // Soft hotbar ring on slot change
