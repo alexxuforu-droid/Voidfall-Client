@@ -20,7 +20,7 @@ public class VoidConfig {
     private static VoidConfig instance;
     public static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     
-    public int configVersion = 4; // Sprint 8 + visual signal migration
+    public int configVersion = 5; // GLASS_MARROW Vein 4 (TIDE): module settings merged into config.json
     // General
     public boolean enabled = true;
     public boolean showNotifications = true;
@@ -75,7 +75,16 @@ public class VoidConfig {
     public Map<String, int[]> hudPanelPositions = new HashMap<>();
     
     // Per-module settings: moduleName -> { settingId -> value }
-    private transient Map<String, JsonObject> moduleSettings = new HashMap<>();
+    // GLASS_MARROW Vein 4 (TIDE): previously a separate
+    // module_settings.json + a transient in-memory map that drifted from
+    // config.json on every save. Now a serialized sub-object inside
+    // config.json; the legacy file is migrated in on first v5 load, then
+    // deleted.
+    private Map<String, JsonObject> moduleSettings = new HashMap<>();
+
+    public Map<String, JsonObject> getModuleSettings() {
+        return moduleSettings;
+    }
     
     public static class SafetyConfig {
         public boolean enabled = true;
@@ -168,14 +177,27 @@ public class VoidConfig {
                     instance.configVersion = 4;
                     instance.save();
                     VoidClientMod.LOGGER.info("Config migrated to v4");
+                    version = 4; // fall through to the v5 migration below
+                }
+                if (version < 5) {
+                    // GLASS_MARROW Vein 4 (TIDE): module settings move from the
+                    // legacy module_settings.json into this file's
+                    // moduleSettings sub-object. The actual merge happens in
+                    // loadModuleSettings() (it needs ModuleManager booted);
+                    // here we just stamp the version — the merge + legacy
+                    // delete run right after, and save() persists the result.
+                    if (instance == null) instance = GSON.fromJson(json, VoidConfig.class);
+                    if (instance.moduleSettings == null) instance.moduleSettings = new HashMap<>();
+                    instance.configVersion = 5;
+                    VoidClientMod.LOGGER.info("Migrating config v" + version + " -> v5 (module settings merge pending)");
                 } else {
-                    instance = GSON.fromJson(json, VoidConfig.class);
+                    if (instance == null) instance = GSON.fromJson(json, VoidConfig.class);
                     VoidClientMod.LOGGER.info("Config loaded v" + version);
                 }
             } else {
                 instance = new VoidConfig();
                 instance.save();
-                VoidClientMod.LOGGER.info("Created default config v4");
+                VoidClientMod.LOGGER.info("Created default config v5");
             }
         } catch (Exception e) {
             VoidClientMod.LOGGER.error("Failed to load config (fallback to default)", e);
@@ -197,8 +219,22 @@ public class VoidConfig {
         // reference modules that were renamed or removed in a prior refactor.
         instance.migrateStaleModuleReferences();
 
-        // Load per-module settings
+        // Load per-module settings (TIDE: merges + deletes the legacy
+        // module_settings.json when present)
         instance.loadModuleSettings();
+
+        // TIDE: if the legacy merge just happened (v4 -> v5), persist the
+        // merged moduleSettings into config.json. loadModuleSettings
+        // already deleted the legacy file; this save seals the migration.
+        if (instance.configVersion == 5 && !instance.getModuleSettings().isEmpty()) {
+            try {
+                Path legacy = getModuleSettingsPath();
+                if (!Files.exists(legacy)) {
+                    instance.save(); // safe: save() no longer writes the legacy file
+                    VoidClientMod.LOGGER.info("TIDE migration sealed: module settings now in config.json");
+                }
+            } catch (Exception ignored) {}
+        }
 
         // Apply persisted power levels
         instance.applyPowerLevels();
@@ -348,50 +384,53 @@ public class VoidConfig {
     }
     
     // --- Per-module settings persistence ---
-    
+    // GLASS_MARROW Vein 4 (TIDE): settings live inside config.json now.
+    // The load path: (1) if the legacy module_settings.json exists, merge
+    // it in (legacy wins so nothing is lost) and delete it; (2) apply.
+
     private void loadModuleSettings() {
-        moduleSettings = new HashMap<>();
-        Path path = getModuleSettingsPath();
+        if (moduleSettings == null) moduleSettings = new HashMap<>();
+        Path legacy = getModuleSettingsPath();
         try {
-            if (Files.exists(path)) {
-                String json = Files.readString(path);
+            if (Files.exists(legacy)) {
+                String json = Files.readString(legacy);
                 JsonObject root = GSON.fromJson(json, JsonObject.class);
                 if (root != null) {
                     for (String key : root.keySet()) {
                         moduleSettings.put(key, root.getAsJsonObject(key));
                     }
                 }
-                VoidClientMod.LOGGER.info("Module settings loaded (" + moduleSettings.size() + " modules)");
+                VoidClientMod.LOGGER.info("TIDE migration: merged " + root.size()
+                    + " module setting block(s) from legacy module_settings.json into config.json");
             }
         } catch (Exception e) {
-            VoidClientMod.LOGGER.error("Failed to load module settings", e);
+            VoidClientMod.LOGGER.error("Failed to migrate legacy module settings", e);
+            return; // keep the legacy file if the merge failed — try again next boot
         }
-        
+        try {
+            Files.deleteIfExists(legacy);
+        } catch (Exception ignored) {}
+
         // Apply saved settings to all modules
         for (Module module : ModuleManager.getInstance().getModules()) {
             applyModuleSettings(module);
         }
     }
-    
+
     private void saveModuleSettings() {
-        // Collect current settings from all modules
-        JsonObject root = new JsonObject();
+        // GLASS_MARROW Vein 4 (TIDE): collect current settings from all
+        // modules into the in-memory map; the caller (save()) serializes
+        // it into config.json as the moduleSettings sub-object. No second
+        // file anymore.
+        if (moduleSettings == null) moduleSettings = new HashMap<>();
         for (Module module : ModuleManager.getInstance().getModules()) {
             JsonObject moduleObj = new JsonObject();
             for (ModuleSetting setting : module.getSettings()) {
                 moduleObj.add(setting.getId(), setting.toJson());
             }
             if (!module.getSettings().isEmpty()) {
-                root.add(module.getName(), moduleObj);
+                moduleSettings.put(module.getName(), moduleObj);
             }
-        }
-        
-        Path path = getModuleSettingsPath();
-        try {
-            Files.createDirectories(path.getParent());
-            Files.writeString(path, GSON.toJson(root));
-        } catch (IOException e) {
-            VoidClientMod.LOGGER.error("Failed to save module settings", e);
         }
     }
     

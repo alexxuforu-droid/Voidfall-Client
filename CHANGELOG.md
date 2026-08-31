@@ -1,5 +1,55 @@
 # Changelog
 
+## [4.3.0] — GLASS MARROW: Vein 4 "TIDE" (data hygiene)
+
+The "state in four places, all drifting" wave. Module settings now
+live inside `config.json` (schema v5), the legacy file self-migrates
+and deletes, full-state backup/restore exists, and every persisted
+field is documented.
+
+### Added
+
+- **Schema v5** — `moduleSettings` (per-module setting blocks) is now a
+  serialized sub-object inside `config.json`. On first v5 load, a
+  legacy `module_settings.json` is merged **legacy-wins** (so nothing
+  is lost), then deleted — the delete only runs after a successful
+  merge; a failed merge keeps the file for a retry next boot. The v4 →
+  v5 chain composes with the existing v1→v4 chain, so any old config
+  migrates in one boot. Fresh installs stamp v5 directly.
+- **`/voidfall config export`** — zips everything under `voidclient/`
+  + `voidfall/` into `voidfall-backup-<epoch>.zip` in the game dir.
+- **`/voidfall config import <file>`** — restores (BEACON-gated as
+  irreversible). All-or-nothing: every entry is validated BEFORE any
+  file is written; entries attempting zip-slip (`../` traversal) or
+  absolute paths abort the import loudly. A
+  `config.json.pre-import.<epoch>` snapshot keeps the previous state
+  recoverable.
+- **`config/ConfigBackup.java`** — the engine behind both commands;
+  only files under the mod's two config roots can enter or leave an
+  archive.
+- **`docs/config-layout.md`** — the full schema table (every field,
+  type, default, meaning), the version history 1→5, the other persisted
+  files, corruption behavior, and the backup/restore contract.
+
+### Fixed
+
+- **`saveModuleSettings` no longer writes a second file** — it now only
+  collects into the in-memory map; the normal config save serializes
+  it. Previously every `save()` re-wrote `module_settings.json`, which
+  is exactly how the two stores drifted in the first place.
+
+### Tests
+
+- `ConfigSchemaV5Test` (8) — v5 stamp pinned (default + fresh-install
+  log), the load-migration branch exists, moduleSettings is
+  non-transient (that's the point), merge is legacy-wins + delete-after-
+  success, saveModuleSettings touches no file, import is zip-slip safe
+  (validate-before-write, `..` refused, pre-import snapshot) and
+  BEACON-gated as irreversible, export routes through ConfigBackup.
+
+**GLASS MARROW progress: 3/8 veins.** Total: 237 Java + 11 Go tests,
+all green.
+
 ## [4.3.0] — GLASS MARROW: Vein 7 "WELD" (modularity consolidation)
 
 The "we copy-pasted logic and it drifted" wave. Three scattered

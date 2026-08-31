@@ -7,6 +7,7 @@ import com.voidclient.quality.ModuleSmokeTestRunner;
 import com.voidclient.ui.VoidUI;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import java.nio.file.Path;
 import java.util.List;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -230,6 +231,45 @@ public class VoidCommand {
                             } catch (Exception ignored) {}
                             return 1;
                         })
+                    )
+                    // GLASS_MARROW Vein 4 (TIDE): full-state backup / restore.
+                    // Export zips voidclient/ + voidfall/ into the game dir;
+                    // import restores all-or-nothing (zip-slip safe) and
+                    // snapshots the previous config first.
+                    .then(ClientCommandManager.literal("config")
+                        .then(ClientCommandManager.literal("export")
+                            .executes(ctx -> {
+                                try {
+                                    Path dest = com.voidclient.config.ConfigBackup.defaultExportPath();
+                                    int n = com.voidclient.config.ConfigBackup.exportTo(dest);
+                                    sendMessage("Config exported: " + n + " files -> " + dest.getFileName());
+                                } catch (Exception e) {
+                                    sendError("Config export failed: " + e.getMessage());
+                                    return 0;
+                                }
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("import")
+                            .then(ClientCommandManager.argument("file", StringArgumentType.string())
+                                .executes(ctx -> {
+                                    final String fileArg = StringArgumentType.getString(ctx, "file");
+                                    // IRREVERSIBLE: overwrites the live config.
+                                    requestIrreversibleConfirmation(
+                                        "Restore config from '" + fileArg + "'? Current settings will be overwritten.",
+                                        () -> {
+                                            try {
+                                                Path src = Path.of(fileArg);
+                                                int n = com.voidclient.config.ConfigBackup.importFrom(src);
+                                                sendMessage("Config imported: " + n + " files restored. Re-launch to apply everything.");
+                                            } catch (Exception e) {
+                                                sendError("Config import failed: " + e.getMessage());
+                                            }
+                                        });
+                                    return 1;
+                                })
+                            )
+                        )
                     )
                     .then(ClientCommandManager.literal("modules")
                         .executes(ctx -> { listModules(""); return 1; })
