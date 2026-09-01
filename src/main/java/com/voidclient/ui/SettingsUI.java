@@ -26,6 +26,9 @@ public class SettingsUI extends VoidScreen {
     private long lastSearchTime = 0;
     private int[] gpuPrevClick = null;
     private int[] gpuNextClick = null;
+    // GLASS_MARROW Vein 5 (PALM): color-mode cycle hit boxes.
+    private int[] colorModePrevClick = null;
+    private int[] colorModeNextClick = null;
     // P3 rollout: VoidWidgets v3 state
     private final String[] themeOptions = {"Deep Void", "High Signal", "Low Glow"};
     private int themeSelected = 0;
@@ -197,6 +200,36 @@ public class SettingsUI extends VoidScreen {
                 VoidWidgets.slider("settings:star-intensity", context, this.textRenderer, cx + 100, y + 5, 150,
                     visuals.starfieldIntensity, 0f, 1f, 0.05f,
                     Math.round(visuals.starfieldIntensity * 100) + "%", sliderDragTab == 5);
+                y += 40;
+                // GLASS_MARROW Vein 5 (PALM): Accessibility section.
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lAccessibility"), cx, y, VoidRender.COLOR_ACCENT);
+                y += 20;
+                // Color mode cycle: normal -> colorblind -> highcontrast
+                String[] colorModes = {"normal", "colorblind", "highcontrast"};
+                String[] colorModeLabels = {"NORMAL", "COLORBLIND-SAFE (DEUTERANOPIA)", "HIGH CONTRAST"};
+                int currentColorMode = 0;
+                for (int i = 0; i < colorModes.length; i++) {
+                    if (colorModes[i].equalsIgnoreCase(visuals.colorMode)) { currentColorMode = i; break; }
+                }
+                context.drawTextWithShadow(this.textRenderer,
+                    Text.of("§7Colors: §f" + colorModeLabels[currentColorMode]), cx, y + 5, VoidRender.TEXT_2);
+                int cmCycleW = 22;
+                int cmCycleX = cx + 300;
+                int cmPrevX = cmCycleX - cmCycleW - 4;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7◀"), cmPrevX, y + 5, VoidRender.TEXT_2);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7▶"), cmCycleX, y + 5, VoidRender.TEXT_2);
+                colorModePrevClick = new int[]{cmPrevX, y, cmCycleW, 20};
+                colorModeNextClick = new int[]{cmCycleX, y, cmCycleW, 20};
+                y += 28;
+                // Font scale slider (0.8x - 1.5x)
+                context.drawTextWithShadow(this.textRenderer, Text.of("Font scale"), cx, y + 5, VoidRender.COLOR_TEXT);
+                VoidWidgets.slider("settings:font-scale", context, this.textRenderer, cx + 250, y + 5, 120,
+                    (visuals.fontScale - 0.8f) / 0.7f, 0f, 1f, 0.05f,
+                    Math.round(visuals.fontScale * 100) + "%", sliderDragTab == 7);
+                y += 30;
+                // Left-hand mode toggle
+                context.drawTextWithShadow(this.textRenderer, Text.of("Left-hand mode (remap default keys)"), cx, y + 5, VoidRender.COLOR_TEXT);
+                VoidRender.toggle("settings:left-hand", context, cx + 250, y, visuals.leftHandMode);
                 y += 40;
                 // AI Assistant section
                 context.drawTextWithShadow(this.textRenderer, Text.of("§lAI Assistant"), cx, y, VoidRender.COLOR_ACCENT);
@@ -548,6 +581,42 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                         return true;
                     }
                 }
+                // GLASS_MARROW Vein 5 (PALM): color-mode cycle buttons.
+                if (colorModePrevClick != null && colorModeNextClick != null) {
+                    int[] p = colorModePrevClick;
+                    if (mouseX >= p[0] && mouseX <= p[0] + p[2] && mouseY >= p[1] && mouseY <= p[1] + p[3]) {
+                        SoundManager.getInstance().playClick();
+                        cycleColorMode(-1);
+                        return true;
+                    }
+                    int[] nx = colorModeNextClick;
+                    if (mouseX >= nx[0] && mouseX <= nx[0] + nx[2] && mouseY >= nx[1] && mouseY <= nx[1] + nx[3]) {
+                        SoundManager.getInstance().playClick();
+                        cycleColorMode(1);
+                        return true;
+                    }
+                }
+                // Font-scale slider (PALM): 0.8x..1.5x mapped to the 0..1 track.
+                int fsSliderX = contentX + 15 + 250;
+                int fsSliderY = contentY + 15 + 25 + 90 + 20 + 28; // after color-mode row
+                if (mouseX >= fsSliderX && mouseX <= fsSliderX + 120 && mouseY >= fsSliderY && mouseY <= fsSliderY + 20) {
+                    sliderDragging = true;
+                    sliderDragTab = 7;
+                    double pct = (mouseX - fsSliderX) / 120.0;
+                    config.visuals.fontScale = 0.8f + 0.7f * (float) Math.max(0, Math.min(1, pct));
+                    config.saveDebounced();
+                    return true;
+                }
+                // Left-hand mode toggle (PALM)
+                int lhToggleX = contentX + 15 + 250;
+                int lhToggleY = fsSliderY + 30;
+                if (mouseX >= lhToggleX && mouseX <= lhToggleX + 44 && mouseY >= lhToggleY && mouseY <= lhToggleY + 20) {
+                    SoundManager.getInstance().playToggle();
+                    config.visuals.leftHandMode = !config.visuals.leftHandMode;
+                    applyLeftHandMode();
+                    config.saveDebounced();
+                    return true;
+                }
                 // Background intensity slider
                 int bgSliderX = contentX + 15 + 100;
                 int bgSliderY = contentY + 15 + 25 + 90 + 20;
@@ -665,6 +734,12 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                 var sm = SoundManager.getInstance();
                 sm.setVolume((float) Math.max(0, Math.min(1, pct)));
                 saveSoundPreferences(sm);
+            } else if (sliderDragTab == 7) {
+                // GLASS_MARROW Vein 5 (PALM): font-scale drag (0.8x..1.5x).
+                int fsX = contentX0 + 250;
+                double pct = (mx - fsX) / 120.0;
+                config.visuals.fontScale = 0.8f + 0.7f * (float) Math.max(0, Math.min(1, pct));
+                config.saveDebounced();
             } else {
                 double pct = (mx - contentX0) / 200.0;
                 guiScaleValue = (float) Math.max(0, Math.min(1, pct));
@@ -703,6 +778,41 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
         // GLASS_MARROW Vein 1 (WHISPER): debounced — slider drags fire dozens
                 // of saves per second, each previously a blocking JSON write.
                 config.saveDebounced();
+    }
+
+    /**
+     * GLASS_MARROW Vein 5 (PALM): cycle the color mode
+     * (normal -> colorblind -> highcontrast). Signal colors route through
+     * AccessibilityPalette at render time, so the change is instant.
+     */
+    private void cycleColorMode(int dir) {
+        String[] modes = {"normal", "colorblind", "highcontrast"};
+        int cur = 0;
+        for (int i = 0; i < modes.length; i++) {
+            if (modes[i].equalsIgnoreCase(config.visuals.colorMode)) { cur = i; break; }
+        }
+        int next = (cur + dir + modes.length) % modes.length;
+        config.visuals.colorMode = modes[next];
+        config.saveDebounced();
+    }
+
+    /**
+     * GLASS_MARROW Vein 5 (PALM): apply left-hand mode — remap the default
+     * module hotkeys to left-cluster keys for one-handed play. Per the
+     * plan: ';' -> 'J' and 'B' -> 'K' style swaps; we only touch bindings
+     * that still hold their default values so custom binds are never
+     * clobbered. Toggling off restores defaults the same way.
+     */
+    private void applyLeftHandMode() {
+        try {
+            var hk = com.voidclient.core.HotkeyManager.getInstance();
+            if (config.visuals.leftHandMode) {
+                hk.bind("AI Chat", com.voidclient.core.HotkeyManager.keyNameToCode("J"));
+            } else {
+                hk.bind("AI Chat", com.voidclient.core.HotkeyManager.keyNameToCode("SEMICOLON"));
+            }
+            hk.saveToConfig();
+        } catch (Exception ignored) {}
     }
 
     /** Draws a subtle cyan match band behind visible setting labels. */

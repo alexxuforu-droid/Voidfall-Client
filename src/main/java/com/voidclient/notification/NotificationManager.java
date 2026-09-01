@@ -84,16 +84,16 @@ public class NotificationManager {
             if (a <= 2) { y += notifHeight + 5; continue; }
 
             int bgColor = VoidRender.withAlpha(VoidRender.SURFACE, (int) (230 * alpha));
-            int borderColor = VoidRender.withAlpha(n.type.color, a);
+            int borderColor = VoidRender.withAlpha(n.type.getRenderColor(), a);
 
         VoidRender.softPanel(context, x, ny, notifWidth, notifHeight, 8, bgColor, borderColor);
         if (alpha > 0.6f) {
             VoidRender.softFocusRing(context, x - 1, ny - 1, notifWidth + 2, notifHeight + 2, 9,
-                n.type.color, VoidMotion.fallIn("toastb:" + n.id, 40L, 200L));
+                n.type.getRenderColor(), VoidMotion.fallIn("toastb:" + n.id, 40L, 200L));
         }
 
             context.drawTextWithShadow(mc.textRenderer,
-                Text.of(n.type.icon), x + 10, ny + 10, VoidRender.withAlpha(n.type.color, a));
+                Text.of(n.type.icon), x + 10, ny + 10, VoidRender.withAlpha(n.type.getRenderColor(), a));
             context.drawTextWithShadow(mc.textRenderer,
                 Text.of(n.message), x + 30, ny + 13, VoidRender.withAlpha(VoidRender.TEXT, a));
 
@@ -110,7 +110,7 @@ public class NotificationManager {
             float progress = (float) n.ticksRemaining / displayDuration;
             int progressWidth = (int) ((notifWidth - 20) * progress);
             context.fill(x + 10, ny + notifHeight - 5, x + 10 + progressWidth, ny + notifHeight - 4,
-                VoidRender.withAlpha(n.type.color, (int) (110 * alpha)));
+                VoidRender.withAlpha(n.type.getRenderColor(), (int) (110 * alpha)));
 
             // Batch 3: COPY button on every toast (so error messages can be shared)
             int copyW = 14;
@@ -270,5 +270,15 @@ public class NotificationManager {
         public String getIcon() { return icon; }
         public String getName() { return name; }
         public int getColor() { return color; }
+
+        /**
+         * GLASS_MARROW Vein 5 (PALM): the color used for rendering — the raw
+         * enum color routed through the accessibility palette so colorblind
+         * and high-contrast modes remap the signal trio (OK/WARN/ERROR)
+         * everywhere notifications appear (border, icon, progress line).
+         */
+        public int getRenderColor() {
+            return com.voidclient.ui.render.AccessibilityPalette.signal(color);
+        }
     }
 }

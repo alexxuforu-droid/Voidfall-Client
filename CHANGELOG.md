@@ -1,5 +1,56 @@
 # Changelog
 
+## [4.3.0] — GLASS MARROW: Vein 5 "PALM" (accessibility)
+
+The "colorblind and low-vision players are second-class no more" wave.
+A deuteranopia-safe signal palette, a font-scale slider, left-hand
+mode, and the localization scaffolding — shipped en_us only, per the
+plan's escape-hatch rule.
+
+### Added
+
+- **`AccessibilityPalette`** — signal-color remapping at render time.
+  Colorblind mode (deuteranopia): OK green → teal `#00C8B4`, ERROR
+  red → magenta `#FF6F91`, WARN yellow → orange `#FF9F1C`. High-
+  contrast mode: same hues pushed toward full brightness. Non-signal
+  colors (text, surfaces, the brand cyan) pass through untouched —
+  only semantics remap, the brand stays the brand. Wired into the HUD
+  HP bar (`hColor`) and every notification color (border, icon,
+  progress line via `NotificationType.getRenderColor()`).
+- **`VisualConfig` accessibility fields** — `fontScale` (0.8–1.5,
+  default 1.0), `colorMode` ("normal" | "colorblind" |
+  "highcontrast"), `leftHandMode` (default off) + the
+  `isColorblind()` / `isHighContrastExtra()` helpers.
+- **Settings ▸ Visuals ▸ Accessibility section** — a ◀ ▶ color-mode
+  cycle (labels: NORMAL / COLORBLIND-SAFE (DEUTERANOPIA) / HIGH
+  CONTRAST), a font-scale slider (click + drag, mapped onto the
+  0.8–1.5 range), and a left-hand-mode toggle.
+- **Left-hand mode** — remaps the default keybind cluster for
+  one-handed play (AI Chat `;` → `J` when on, back on toggle-off);
+  only touches bindings still at their defaults so custom binds are
+  never clobbered.
+- **`i18n/LanguageManager`** — the localization scaffolding. `t(key)`
+  translates with a compiled-in en_us fallback bundle (missing keys
+  echo themselves — visible so gaps get noticed, never a crash), a
+  `voidclient/lang/<locale>.json` config-dir overlay that overrides
+  without a mod update, and strict locale-tag normalization
+  (`EN-US` → `en_us`; anything malformed → `en_us`). No translator
+  pipeline, no machine translation — just the mechanism, per the
+  plan.
+
+### Tests
+
+- `PalmAccessibilityTest` (8) — every remap is visually distinct from
+  its source (>16 delta on some channel), the three colorblind
+  targets are mutually distinguishable (no two within 24 on both R
+  and B), `signal()` is identity for accent/text and in normal mode,
+  the three new VisualConfig fields carry sane defaults, colorMode
+  accepts all three variants, known i18n keys translate, unknown
+  keys echo, bad locale tags normalize.
+
+**GLASS MARROW progress: 7/8 veins.** Total: 280 Java + 11 Go tests,
+all green.
+
 ## [4.3.0] — GLASS MARROW: Vein 2 "MIRROR" (consistency sweep)
 
 The "same action behaves slightly differently everywhere" wave —

@@ -437,7 +437,11 @@ public class HudOverlay {
         if (lastHp >= 0 && hp < lastHp - 2f) dmgAt = now;
         lastHp = hp;
         int hpBlock = (int) (4 * VoidMotion.fallIn("hud:s:hp", 0L, 160L));
-        int hColor = hpR < 0.3f ? VoidRender.ERROR : hpR < 0.6f ? VoidRender.WARN : VoidRender.OK;
+        // GLASS_MARROW Vein 5 (PALM): route signal colors through the
+        // accessibility palette (colorblind teal/magenta/orange or
+        // high-contrast variants when enabled).
+        int hColor = com.voidclient.ui.render.AccessibilityPalette.signal(
+            hpR < 0.3f ? VoidRender.ERROR : hpR < 0.6f ? VoidRender.WARN : VoidRender.OK);
         int hpKey2 = (int) hp ^ ((int) maxHp << 16);
         if (hpKey2 != hpKey) {
             hpKey = hpKey2;

@@ -143,6 +143,23 @@ public class VoidConfig {
         public float backgroundIntensity = 1.0f;
         public float starfieldIntensity = 1.0f;
         public float uiScale = 1.0f;
+        // GLASS_MARROW Vein 5 (PALM): accessibility fields.
+        /** Text size multiplier for Voidfall's own HUD/panel text. 0.8..1.5. */
+        public float fontScale = 1.0f;
+        /** "normal" | "colorblind" (deuteranopia-safe) | "highcontrast". */
+        public String colorMode = "normal";
+        /** Left-hand mode: swap right-side default keybinds for one-handed play. */
+        public boolean leftHandMode = false;
+
+        /** Is the deuteranopia-safe palette active? */
+        public boolean isColorblind() {
+            return "colorblind".equalsIgnoreCase(colorMode);
+        }
+
+        /** Is the high-contrast mode active? */
+        public boolean isHighContrastExtra() {
+            return "highcontrast".equalsIgnoreCase(colorMode);
+        }
     }
     
     public static class ThemeConfig {
