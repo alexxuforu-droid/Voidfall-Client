@@ -9,7 +9,7 @@ diverges from the registrations, so it can never silently rot.
      with VoidCommand's registered literals when regenerating) -->
 `add` `ai` `ask` `autobridge` `autonomy` `bestiary` `blink` `blueprint`
 `browser` `cancel` `chain` `clear` `close` `coffee` `compass` `config`
-`credits` `disable` `doctor` `dream` `enable` `enter` `export` `help`
+`credits` `delete` `detail` `disable` `doctor` `dream` `enable` `enter` `export` `help`
 `hermit` `hotkey` `hud` `hug` `import` `killaura` `knowledge` `konami`
 `last` `list` `map` `mentor` `models` `moduletest` `modules` `navigate`
 `net` `next` `off` `on` `open` `pause` `preset` `quality` `recovery`
@@ -71,6 +71,7 @@ servers; **[SP]** = singleplayer/LAN only (refuses on public servers).
 | `/voidfall ai use <model>` | Switch the active model |
 | `/voidfall ai doctor` | AI diagnostics |
 | `/voidfall ai autonomy [none\|manual\|full]` | Generic player-verb gate (ARTISAN HANDS); cheat modules stay hard-locked OFF for the AI |
+| `/voidfall ai detail [tell\|suggest\|auto]` | The AI build-detailer slider (ARTISAN ORNAMENT): narrate / confirm / place lanterns |
 | `/voidfall mentor` | Teaching mode (describes, never acts) |
 
 ## Browser

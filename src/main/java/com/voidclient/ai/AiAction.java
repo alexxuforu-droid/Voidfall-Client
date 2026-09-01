@@ -39,6 +39,8 @@ public enum AiAction {
     BREED_ANIMALS,
     // Simulation (BLACK_MILK 8 ORACLE)
     PREDICT,
+    // Detailing (ARTISAN 3 ORNAMENT)
+    DETAIL_BUILD,
     // Generic player verbs (ARTISAN 1 HANDS)
     ATTACK,
     USE_ITEM,

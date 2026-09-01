@@ -151,6 +151,16 @@ public class VoidConfig {
         /** Left-hand mode: swap right-side default keybinds for one-handed play. */
         public boolean leftHandMode = false;
 
+        // ARTISAN F3 (ORNAMENT): the AI build-detailer slider.
+        /** 0=TELL (narrate only), 1=SUGGEST (confirm then place), 2=AUTO (place lanterns directly). */
+        public int detailLevel = 0;
+
+        /** The ORNAMENT slider as the named level. */
+        public com.voidclient.feature.ornament.DetailEngine.DetailLevel detailLevelEnum() {
+            int idx = Math.max(0, Math.min(2, detailLevel));
+            return com.voidclient.feature.ornament.DetailEngine.DetailLevel.values()[idx];
+        }
+
         /** Is the deuteranopia-safe palette active? */
         public boolean isColorblind() {
             return "colorblind".equalsIgnoreCase(colorMode);

@@ -145,6 +145,7 @@ public class AiCommand {
             case LOOK:              return tx != null && ty != null && tz != null;
             case JUMP:              return true;
             case INSPECT_AREA:      return true;
+            case DETAIL_BUILD:      return true; // optional style arg; inspect drives
             case PLAN:              return subActions != null && !subActions.isEmpty();
             case ASK_CLARIFY:       return question != null && !question.isBlank();
             case NO_OP:             return true;

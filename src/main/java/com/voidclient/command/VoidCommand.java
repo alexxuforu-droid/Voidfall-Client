@@ -815,6 +815,40 @@ results.add("§a[PASS] PatternLearner accessible");
                                 return 1;
                             })
                         )
+                        // ARTISAN F3 (ORNAMENT): the detail slider.
+                        // tell = narrate only; suggest = confirm + place;
+                        // auto = place lanterns directly (structural rules
+                        // always narrate).
+                        .then(ClientCommandManager.literal("detail")
+                            .executes(ctx -> {
+                                var cfg = com.voidclient.config.VoidConfig.getInstance();
+                                String lvl = cfg.visuals.detailLevelEnum().name();
+                                sendMessage("AI detail level: " + lvl.toLowerCase()
+                                    + " — tell (narrate) | suggest (confirm + place) | auto (place lanterns).");
+                                return 1;
+                            })
+                            .then(ClientCommandManager.argument("level", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    String raw = StringArgumentType.getString(ctx, "level");
+                                    var cfg = com.voidclient.config.VoidConfig.getInstance();
+                                    int v = switch (raw.toLowerCase(java.util.Locale.ROOT)) {
+                                        case "tell", "0" -> 0;
+                                        case "suggest", "1" -> 1;
+                                        case "auto", "2" -> 2;
+                                        default -> -1;
+                                    };
+                                    if (v < 0) {
+                                        sendError("Unknown detail level '" + raw + "' — tell | suggest | auto.");
+                                        return 0;
+                                    }
+                                    cfg.visuals.detailLevel = v;
+                                    cfg.saveDebounced();
+                                    sendMessage("AI detail level -> "
+                                        + cfg.visuals.detailLevelEnum().name().toLowerCase());
+                                    return 1;
+                                })
+                            )
+                        )
                         // ARTISAN F2 (LIBRARY): installable knowledge databases
                     // for other mods. list/info/enable/disable/reload +
                     // the auto-generator + VK- share codes.

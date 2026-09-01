@@ -118,6 +118,7 @@ public final class LlmPromptBuilder {
             + "{\"action\":\"SELECT_SLOT\",\"slot\":<0-8>}, {\"action\":\"LOOK\",\"tx\":<x>,\"ty\":<y>,\"tz\":<z>}, "
             + "{\"action\":\"JUMP\"}\n");
         sb.append("- {\"action\":\"INSPECT_AREA\",\"inspect_radius\":<1-10>} — read-only area census; ALWAYS allowed. Use before PLACE/ornament suggestions.\n");
+        sb.append("- {\"action\":\"DETAIL_BUILD\"} — inspect + propose detail improvements (RIM/TRIM/FLOOR/LIGHT/SYMMETRY). The player's detail slider decides: TELL narrates, SUGGEST confirms, AUTO places lanterns. Structural rules always describe.\n");
         sb.append("- HARD RULE: you have NO access to modules and will NEVER gain it. If a task needs module effects, tell the player to enable them. Any 'ENABLE_MODULE' style output is invalid.\n");
         sb.append("- {\"action\":\"ASK_CLARIFY\",\"question\":\"<text>\"}\n");
         sb.append("- {\"action\":\"NO_OP\",\"reason\":\"<text>\"}\n\n");

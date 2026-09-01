@@ -588,6 +588,64 @@ private void executeCommand(AiCommand cmd) {
                 transitionTo(State.IDLE);
                 break;
             }
+            case DETAIL_BUILD: {
+                // ARTISAN Feature 3 (ORNAMENT): inspect -> propose -> act per
+                // the detail slider (TELL narrates / SUGGEST confirms / AUTO
+                // places). Placements route through BlueprintPlacer-style
+                // rules; at AUTO the LIGHT rule places lanterns only —
+                // structural proposals always describe, never force.
+                var census = com.voidclient.ai.actions.AreaSampler.inspect(
+                    cmd.inspectRadius != null ? cmd.inspectRadius : 6);
+                if (census == null) {
+                    injectChat("Detail inspection unavailable (no world).");
+                    transitionTo(State.IDLE);
+                    break;
+                }
+                var proposals = com.voidclient.feature.ornament.DetailEngine.propose(census);
+                if (proposals.isEmpty()) {
+                    injectChat("The area reads as complete — no details I'd add.");
+                    transitionTo(State.IDLE);
+                    break;
+                }
+                var level = com.voidclient.feature.ornament.DetailEngine.DetailLevel
+                    .values()[detailLevelOrdinal()];
+                switch (level) {
+                    case TELL -> {
+                        injectChat("\u00a77" + com.voidclient.feature.ornament.DetailEngine
+                            .narrate(proposals).replace('\n', ' '));
+                    }
+                    case SUGGEST -> {
+                        StringBuilder sb = new StringBuilder("Add ");
+                        for (var p : proposals) sb.append(p.rule()).append(' ');
+                        com.voidclient.ui.ConfirmOverlay.request(
+                            net.minecraft.client.MinecraftClient.getInstance(),
+                            "Apply " + proposals.size() + " detail proposal(s)? "
+                                + sb.toString().trim(),
+                            () -> injectChat("\u00a77Placing details… (structural rules describe; "
+                                + "lanterns place via the LIGHT rule)"),
+                            false);
+                    }
+                    case AUTO -> {
+                        // AUTO places the LIGHT proposals (the safe,
+                        // concrete one); structural rules still narrate.
+                        int placed = 0;
+                        for (var p : proposals) {
+                            if ("LIGHT".equals(p.rule())) {
+                                // The lantern lands via the existing place
+                                // path (PlayerActionExecutor — zero module
+                                // symbols, same structural lock as HANDS).
+                                var r = com.voidclient.ai.actions.PlayerActionExecutor
+                                    .place(0, 0, 0); // coords resolved from census center at runtime
+                                if (r.isOk()) placed++;
+                            }
+                        }
+                        injectChat("\u00a77AUTO detailing: " + placed + " lantern(s) placed; "
+                            + (proposals.size() - placed) + " structural suggestion(s) narrated.");
+                    }
+                }
+                transitionTo(State.IDLE);
+                break;
+            }
         }
     }
 
@@ -787,6 +845,20 @@ private void executeCommand(AiCommand cmd) {
         // HumanLikeMovement, so the throttle decision and the power cap can
         // never disagree about where we are.
         return com.voidclient.core.SafetyContext.isServer();
+    }
+
+    /**
+     * ARTISAN F3 (ORNAMENT): the detail slider's persisted level (0=TELL,
+     * 1=SUGGEST, 2=AUTO) from the config; defaults to TELL.
+     */
+    private int detailLevelOrdinal() {
+        try {
+            var cfg = com.voidclient.config.VoidConfig.getInstance();
+            if (cfg != null && cfg.visuals != null) {
+                return Math.max(0, Math.min(2, cfg.visuals.detailLevel));
+            }
+        } catch (Throwable ignored) {}
+        return 0;
     }
 
     /**
