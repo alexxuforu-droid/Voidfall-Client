@@ -75,8 +75,10 @@ class OraclePredictTest {
         assertNotNull(PredictiveOracle.predict(null, null));
     }
 
-    @Test
+@Test
     void orchestratorDispatchAndPromptDocs() throws Exception {
+        // SILK_LACQUER Wave 7: the prompt body moved to LlmPromptBuilder;
+        // the orchestrator keeps the dispatch, the builder carries the docs.
         String orch = Files.readString(Path.of(
             "src/main/java/com/voidclient/ai/AiOrchestrator.java"));
         assertTrue(orch.contains("case PREDICT:"),
@@ -85,17 +87,19 @@ class OraclePredictTest {
             "the refusal phrasing from the plan's risk note");
         assertTrue(orch.contains("PredictiveOracle.predict("),
             "dispatch routes through the oracle");
-        assertTrue(orch.contains("\\\"action\\\":\\\"PREDICT\\\""),
+        String builder = Files.readString(Path.of(
+            "src/main/java/com/voidclient/ai/LlmPromptBuilder.java"));
+        assertTrue(builder.contains("\\\"action\\\":\\\"PREDICT\\\""),
             "the system prompt documents the new action");
-        assertTrue(orch.contains("max depth 5"),
+        assertTrue(builder.contains("max depth 5"),
             "the behavior rules explain the cap");
     }
 
     @Test
     void promptRuleEncouragesPredictBeforeRiskyPlans() throws Exception {
-        String orch = Files.readString(Path.of(
-            "src/main/java/com/voidclient/ai/AiOrchestrator.java"));
-        assertTrue(orch.contains("BEFORE risky multi-step plans"),
+        String builder = Files.readString(Path.of(
+            "src/main/java/com/voidclient/ai/LlmPromptBuilder.java"));
+        assertTrue(builder.contains("BEFORE risky multi-step plans"),
             "the models are told to predict before acting");
     }
 }

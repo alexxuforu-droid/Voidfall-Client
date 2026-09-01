@@ -41,8 +41,9 @@ class MirrorSweepTest {
 
     @Test
     void systemPromptTellsTheRealHudKey() throws Exception {
+        // SILK_LACQUER Wave 7: the prompt body lives in LlmPromptBuilder now.
         String src = Files.readString(
-            Path.of("src/main/java/com/voidclient/ai/AiOrchestrator.java"));
+            Path.of("src/main/java/com/voidclient/ai/LlmPromptBuilder.java"));
         assertTrue(src.contains("\"[H]        Toggle HUD\\n\""),
             "the prompt must say H toggles the HUD (it said V — an unbound key)");
         assertFalse(src.contains("\"[V]        Toggle HUD\\n\""),
