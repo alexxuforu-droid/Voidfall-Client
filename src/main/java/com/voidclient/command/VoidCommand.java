@@ -897,6 +897,48 @@ results.add("§a[PASS] PatternLearner accessible");
                             })
                         )
                     )
+                    // BLACK_MILK Feature 2 (BESTIARY): the encounter encyclopedia.
+                    // open -> the screen; <name> -> a chat summary;
+                    // clear -> wipe (local data only, never transmitted).
+                    .then(ClientCommandManager.literal("bestiary")
+                        .executes(ctx -> {
+                            MinecraftClient mc = MinecraftClient.getInstance();
+                            if (mc != null) {
+                                mc.execute(() -> mc.setScreen(
+                                    new com.voidclient.feature.bestiary.BestiaryScreen()));
+                            }
+                            return 1;
+                        })
+                        .then(ClientCommandManager.literal("clear")
+                            .executes(ctx -> {
+                                com.voidclient.feature.bestiary.Bestiary.clear();
+                                sendMessage("Bestiary wiped.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.argument("mob", StringArgumentType.word())
+                            .executes(ctx -> {
+                                String mob = StringArgumentType.getString(ctx, "mob").toLowerCase();
+                                var all = com.voidclient.feature.bestiary.Bestiary.all();
+                                var hit = all.values().stream()
+                                    .filter(e -> e.name.toLowerCase().contains(mob)
+                                        || e.entityClass.toLowerCase().contains(mob))
+                                    .findFirst().orElse(null);
+                                if (hit == null) {
+                                    sendError("No bestiary entry matches '" + mob + "'.");
+                                    return 0;
+                                }
+                                sendMessage("§6=== " + hit.name + " ===");
+                                sendMessage("§7Class: §f" + hit.entityClass);
+                                sendMessage("§7Encounters: §f" + hit.encounters
+                                    + "  §7Kills: §f" + hit.kills);
+                                sendMessage("§7Biome: §f" + hit.biome);
+                                sendMessage("§7Last seen: §f" + (int) hit.lastX + ", "
+                                    + (int) hit.lastY + ", " + (int) hit.lastZ);
+                                return 1;
+                            })
+                        )
+                    )
                     // BLACK_MILK Feature 1 (ARCHITECT): schematic share codes.
                     // export -> VF-... base36 gzip code for the whole schematic;
                     // import -> registers it locally as a buildable custom
