@@ -39,6 +39,12 @@ public class AiCommand {
     public String reason;            // NO_OP
     // BLACK_MILK 8 (ORACLE)
     public String predictQuery;       // PREDICT: the what-if to simulate
+    // ARTISAN 1 (HANDS) — generic player verbs (distinct from PLACE_BLOCK's
+    // px/py/pz: these reuse tx/ty/tz for coordinate targets)
+    public Boolean dropAll;            // DROP: ctrl-Q semantics
+    public Integer slot;               // SELECT_SLOT: 0-8
+    public Integer inspectRadius;      // INSPECT_AREA: 1-10 (default 6)
+    public Integer tx, ty, tz;         // LOOK / PLACE verb targets
     /** Nested sub-actions for PLAN. Each element is the JSON object as the LLM sent it. */
     public List<AiCommand> subActions;
 
@@ -64,6 +70,15 @@ public class AiCommand {
             optString(obj, "reason",      s -> cmd.reason = s);
             optString(obj, "predict_query", s -> cmd.predictQuery = s);
             optString(obj, "predictQuery",  s -> cmd.predictQuery = s);
+            // ARTISAN 1 (HANDS) verb args
+            optInt(obj, "tx", i -> cmd.tx = i);
+            optInt(obj, "ty", i -> cmd.ty = i);
+            optInt(obj, "tz", i -> cmd.tz = i);
+            optInt(obj, "slot", i -> cmd.slot = i);
+            optInt(obj, "inspect_radius", i -> cmd.inspectRadius = i);
+            optInt(obj, "inspectRadius",  i -> cmd.inspectRadius = i);
+            optBool(obj, "drop_all", b -> cmd.dropAll = b);
+            optBool(obj, "dropAll",  b -> cmd.dropAll = b);
             optString(obj, "craft_item",  s -> cmd.craftItem = s);
             optString(obj, "craftItem",   s -> cmd.craftItem = s);
             optString(obj, "mblock",      s -> cmd.mblock = s);
@@ -119,6 +134,17 @@ public class AiCommand {
             case FISH:              return true;
             case BREED_ANIMALS:     return true;
             case PREDICT:           return predictQuery != null && !predictQuery.isBlank();
+            // ARTISAN 1 (HANDS) — every verb is cheap to validate; the
+            // executor re-checks the world and bounds.
+            case ATTACK:            return true;
+            case USE_ITEM:          return true;
+            case INTERACT:          return true;
+            case PLACE:             return tx != null && ty != null && tz != null;
+            case DROP:              return true;
+            case SELECT_SLOT:       return slot != null;
+            case LOOK:              return tx != null && ty != null && tz != null;
+            case JUMP:              return true;
+            case INSPECT_AREA:      return true;
             case PLAN:              return subActions != null && !subActions.isEmpty();
             case ASK_CLARIFY:       return question != null && !question.isBlank();
             case NO_OP:             return true;
@@ -132,5 +158,9 @@ public class AiCommand {
 
     private static void optInt(JsonObject obj, String key, java.util.function.Consumer<Integer> sink) {
         if (obj.has(key) && !obj.get(key).isJsonNull()) sink.accept(obj.get(key).getAsInt());
+    }
+
+    private static void optBool(JsonObject obj, String key, java.util.function.Consumer<Boolean> sink) {
+        if (obj.has(key) && !obj.get(key).isJsonNull()) sink.accept(obj.get(key).getAsBoolean());
     }
 }

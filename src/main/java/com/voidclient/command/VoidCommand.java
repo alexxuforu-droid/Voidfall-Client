@@ -815,6 +815,42 @@ results.add("§a[PASS] PatternLearner accessible");
                                 return 1;
                             })
                         )
+                        // ARTISAN F1 (HANDS): the autonomy gate for the
+                        // generic player verbs. NONE = off (default);
+                        // MANUAL = verbs one at a time; FULL = chains.
+                        // Warns once on servers (user's discretion) and the
+                        // cheat-module lock is structural, at every level.
+                        .then(ClientCommandManager.literal("autonomy")
+                            .executes(ctx -> {
+                                sendMessage("AI autonomy: " + com.voidclient.ai.actions.ActionAutonomy.get()
+                                    + " — none | manual | full. Generic verbs: ATTACK, USE_ITEM, "
+                                    + "INTERACT, PLACE, DROP, SELECT_SLOT, LOOK, JUMP, INSPECT_AREA. "
+                                    + "Cheat modules are hard-locked OFF for the AI at every level.");
+                                return 1;
+                            })
+                            .then(ClientCommandManager.argument("level", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    String raw = StringArgumentType.getString(ctx, "level");
+                                    var level = com.voidclient.ai.actions.ActionAutonomy.parse(raw);
+                                    if (level == null) {
+                                        sendError("Unknown autonomy level '" + raw + "' — use none | manual | full.");
+                                        return 0;
+                                    }
+                                    String err = com.voidclient.ai.actions.ActionAutonomy.set(level);
+                                    if (err != null) {
+                                        if (err.startsWith("WARN")) {
+                                            sendMessage("\u00a7e" + err);
+                                            sendMessage("\u00a77run /voidfall ai autonomy " + raw.toLowerCase() + " again to acknowledge.");
+                                            return 1;
+                                        }
+                                        sendError(err);
+                                        return 0;
+                                    }
+                                    sendMessage("AI autonomy -> " + level);
+                                    return 1;
+                                })
+                            )
+                        )
                         // Batch 3: AI diagnostic
                         .then(ClientCommandManager.literal("doctor")
                             .executes(ctx -> {

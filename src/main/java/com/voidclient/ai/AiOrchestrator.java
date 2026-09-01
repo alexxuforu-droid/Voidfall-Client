@@ -547,6 +547,47 @@ private void executeCommand(AiCommand cmd) {
                 transitionTo(State.IDLE);
                 break;
             }
+            // ================= ARTISAN 1 (HANDS): the generic player verbs =================
+            case ATTACK: case USE_ITEM: case INTERACT: case PLACE:
+            case DROP: case SELECT_SLOT: case LOOK: case JUMP: {
+                // The autonomy gate: generic verbs are refused at NONE; the
+                // warn-once server ack lives in ActionAutonomy.set.
+                if (!com.voidclient.ai.actions.ActionAutonomy.verbsEnabled()) {
+                    injectChat("Generic actions are off — /voidfall ai autonomy manual|full to enable. "
+                        + "(Cheat modules stay OFF for the AI at every level.)");
+                    transitionTo(State.IDLE);
+                    break;
+                }
+                com.voidclient.ai.actions.PlayerActionExecutor.Result r;
+                switch (cmd.action) {
+                    case ATTACK -> r = com.voidclient.ai.actions.PlayerActionExecutor.attack();
+                    case USE_ITEM -> r = com.voidclient.ai.actions.PlayerActionExecutor.useItem();
+                    case INTERACT -> r = com.voidclient.ai.actions.PlayerActionExecutor.interact();
+                    case PLACE -> r = com.voidclient.ai.actions.PlayerActionExecutor.place(cmd.tx, cmd.ty, cmd.tz);
+                    case DROP -> r = com.voidclient.ai.actions.PlayerActionExecutor.drop(
+                        Boolean.TRUE.equals(cmd.dropAll));
+                    case SELECT_SLOT -> r = com.voidclient.ai.actions.PlayerActionExecutor.selectSlot(cmd.slot);
+                    case LOOK -> r = com.voidclient.ai.actions.PlayerActionExecutor.look(cmd.tx, cmd.ty, cmd.tz);
+                    case JUMP -> r = com.voidclient.ai.actions.PlayerActionExecutor.jump();
+                    default -> r = com.voidclient.ai.actions.PlayerActionExecutor.Result.fail("unknown verb");
+                }
+                injectChat(r.isOk() ? "\u00a77" + cmd.action + ": done"
+                    : "\u00a77" + cmd.action + ": " + r.reason());
+                transitionTo(State.DONE);
+                break;
+            }
+            case INSPECT_AREA: {
+                // Read-only: no autonomy gate — inspection is always safe.
+                var census = com.voidclient.ai.actions.AreaSampler.inspect(
+                    cmd.inspectRadius != null ? cmd.inspectRadius : 6);
+                if (census == null) {
+                    injectChat("Area inspection unavailable (no world).");
+                } else {
+                    injectChat("\u00a77" + census.summary());
+                }
+                transitionTo(State.IDLE);
+                break;
+            }
         }
     }
 

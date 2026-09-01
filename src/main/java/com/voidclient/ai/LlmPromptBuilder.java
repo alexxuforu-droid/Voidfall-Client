@@ -101,6 +101,15 @@ public final class LlmPromptBuilder {
         sb.append("- {\"action\":\"FISH\"}\n");
         sb.append("- {\"action\":\"BREED_ANIMALS\"}\n");
         sb.append("- {\"action\":\"PREDICT\",\"predict_query\":\"<what-if>\",\"radius\":<depth 1-5>}\n");
+        // ARTISAN 1 (HANDS): the generic player verbs — compose them like a
+        // player presses buttons. Gated by the player's autonomy setting.
+        sb.append("- Generic player verbs (only when the player enabled them via /voidfall ai autonomy): "
+            + "{\"action\":\"ATTACK\"}, {\"action\":\"USE_ITEM\"}, {\"action\":\"INTERACT\"}, "
+            + "{\"action\":\"PLACE\",\"tx\":<x>,\"ty\":<y>,\"tz\":<z>}, {\"action\":\"DROP\",\"drop_all\":<bool>}, "
+            + "{\"action\":\"SELECT_SLOT\",\"slot\":<0-8>}, {\"action\":\"LOOK\",\"tx\":<x>,\"ty\":<y>,\"tz\":<z>}, "
+            + "{\"action\":\"JUMP\"}\n");
+        sb.append("- {\"action\":\"INSPECT_AREA\",\"inspect_radius\":<1-10>} — read-only area census; ALWAYS allowed. Use before PLACE/ornament suggestions.\n");
+        sb.append("- HARD RULE: you have NO access to modules and will NEVER gain it. If a task needs module effects, tell the player to enable them. Any 'ENABLE_MODULE' style output is invalid.\n");
         sb.append("- {\"action\":\"ASK_CLARIFY\",\"question\":\"<text>\"}\n");
         sb.append("- {\"action\":\"NO_OP\",\"reason\":\"<text>\"}\n\n");
 
