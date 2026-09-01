@@ -10,9 +10,16 @@ permissions:
   contents: read
 
 jobs:
+  # GLASS_MARROW Vein 8 (PRISM): CI matrix — build + test on all three
+  # desktop OSes (the launcher ships to all three; the mod jar is
+  # OS-independent but the JUnit suite must pass everywhere).
   build:
-    name: Build (Java 21)
-    runs-on: ubuntu-latest
+    name: Build & Test (${{ matrix.os }}, Java 21)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,6 +32,7 @@ jobs:
           cache: gradle
 
       - name: Grant execute permission for gradlew
+        if: runner.os != 'Windows'
         run: chmod +x gradlew
 
       - name: Build with Gradle
@@ -33,7 +41,7 @@ jobs:
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
         with:
-          name: voidfall-client-jar
+          name: voidfall-client-jar-${{ matrix.os }}
           path: build/libs/*.jar
           retention-days: 7
 
@@ -41,6 +49,49 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports
+          name: test-reports-${{ matrix.os }}
           path: build/reports/tests/
           retention-days: 7
+
+  # Launcher: build + vet + test on the matrix, with Go module caching.
+  launcher:
+    name: Launcher (${{ matrix.os }}, Go 1.22)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: launcher
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: true
+          cache-dependency-path: launcher/go.sum
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      # PRISM: binary size budget — the launcher must stay under 25MB
+      # with -s -w (strip symbol table + DWARF). Fails the build if a
+      # regression crosses the line.
+      - name: Release-build size budget (<= 25 MB)
+        if: runner.os == 'Linux'
+        run: |
+          go build -trimpath -ldflags="-s -w" -o /tmp/launcher-bin .
+          SIZE=$(stat -c%s /tmp/launcher-bin)
+          echo "launcher binary: $SIZE bytes"
+          MAX=$((25 * 1024 * 1024))
+          if [ "$SIZE" -gt "$MAX" ]; then
+            echo "size budget EXCEEDED: $SIZE > $MAX" >&2
+            exit 1
+          fi

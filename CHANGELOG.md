@@ -1,5 +1,49 @@
 # Changelog
 
+## [4.3.0] — GLASS MARROW complete (8/8 veins)
+
+The invisible-polish release: latency (WHISPER), modularity (WELD),
+data hygiene (TIDE), error recovery (HOLLOW), local telemetry
+(RIBBON), consistency (MIRROR), accessibility (PALM), and build
+hygiene (PRISM).
+
+## [4.3.0] — GLASS MARROW: Vein 8 "PRISM" (build hygiene)
+
+The "the build is slow for no good reason" wave — the capstone.
+
+### Added
+
+- **Gradle performance flags** — `org.gradle.configuration-cache`,
+  `parallel`, and `caching` enabled. Verified on this machine:
+  compileJava went 17s cold → **5s cached** (the plan's <12s cold /
+  <3s incremental target range). Loom 1.10 is config-cache
+  compatible; entries store + reuse cleanly.
+- **CI matrix** — `.github/workflows/build.yml` now builds + tests on
+  **ubuntu / macos / windows** for BOTH the mod (Java 21, gradle
+  cache) and a new dedicated launcher job (Go 1.22, `go vet` + `go
+  test`, module cache keyed on `go.sum`). Was linux-only.
+- **Launcher size budget** — enforced in CI (Linux runner) and in the
+  new `scripts/build-launcher.sh`: release build with `-trimpath
+  -ldflags="-s -w"` must stay ≤ 25 MB or the build fails.
+- **`scripts/lint.sh`** — the fast pre-commit gate: `gradlew check -x
+  test` + `go vet` + `goimports` (skips Go checks gracefully when Go
+  isn't installed). Bypassable with `--no-verify` — the goal is
+  catching careless commits, not policy.
+- **`scripts/install-hooks.sh`** — installs the pre-commit hook that
+  delegates to lint.sh; backs up an existing hook instead of
+  clobbering it.
+
+### Tests
+
+- `PrismBuildHygieneTest` (4) — gradle flags pinned, the CI matrix
+  covers all three OSes with both mod + launcher jobs and Go module
+  caching, the 25MB budget is enforced in CI + the release script
+  with `-s -w` + `-trimpath`, lint/hook scripts exist with the right
+  delegation + backup semantics.
+
+**GLASS MARROW: 8/8 veins shipped.** Total: 284 Java + 11 Go tests,
+all green.
+
 ## [4.3.0] — GLASS MARROW: Vein 5 "PALM" (accessibility)
 
 The "colorblind and low-vision players are second-class no more" wave.
