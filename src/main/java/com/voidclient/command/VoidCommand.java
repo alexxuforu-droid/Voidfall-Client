@@ -897,6 +897,36 @@ results.add("§a[PASS] PatternLearner accessible");
                             })
                         )
                     )
+                    // BLACK_MILK Feature 7 (CARTOGRAPHER): auto-filling biome map.
+                    // show -> the map screen; export -> PNG to the game dir.
+                    .then(ClientCommandManager.literal("map")
+                        .then(ClientCommandManager.literal("show")
+                            .executes(ctx -> {
+                                MinecraftClient mc = MinecraftClient.getInstance();
+                                if (mc != null) {
+                                    mc.execute(() -> mc.setScreen(
+                                        new com.voidclient.feature.cartographer.CartographerScreen()));
+                                }
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("export")
+                            .executes(ctx -> {
+                                MinecraftClient mc = MinecraftClient.getInstance();
+                                java.io.File dest = new java.io.File(
+                                    "voidfall-map-" + System.currentTimeMillis() + ".png");
+                                int px = com.voidclient.feature.cartographer.MapExporter
+                                    .exportPng(com.voidclient.feature.cartographer.Cartographer.all(), dest);
+                                if (px > 0) {
+                                    sendMessage("Map exported: " + dest.getName()
+                                        + " (" + px + " chunk pixels)");
+                                } else {
+                                    sendError("Map export failed — walk around first so chunks get sampled.");
+                                }
+                                return px > 0 ? 1 : 0;
+                            })
+                        )
+                    )
                     // BLACK_MILK Feature 6 (TIME MACHINE): build replay scrubber.
                     // last (or bare) -> the most recent recording.
                     .then(ClientCommandManager.literal("replay")

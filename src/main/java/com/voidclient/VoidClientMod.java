@@ -267,6 +267,12 @@ public class VoidClientMod implements ClientModInitializer {
                 }
             } catch (Exception ignored) {}
 
+            // BLACK_MILK Feature 7 (CARTOGRAPHER): sample loaded chunks
+            // around the player once per second. Read-only; capped.
+            try {
+                com.voidclient.feature.cartographer.Cartographer.tick(client);
+            } catch (Exception ignored) {}
+
             // ESP renderer animation timer
             ESPRenderer.getInstance().tick();
 
