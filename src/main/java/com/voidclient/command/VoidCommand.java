@@ -897,6 +897,15 @@ results.add("§a[PASS] PatternLearner accessible");
                             })
                         )
                     )
+                    // BLACK_MILK Feature 9 (MENTOR): teaching mode. The AI describes, it
+                    // never acts — a separate prompt + a separate screen, with
+                    // JSON-action stripping on every reply.
+                    .then(ClientCommandManager.literal("mentor")
+                        .executes(ctx -> {
+                            com.voidclient.ai.MentorOrchestrator.openScreen();
+                            return 1;
+                        })
+                    )
                     // BLACK_MILK Feature 7 (CARTOGRAPHER): auto-filling biome map.
                     // show -> the map screen; export -> PNG to the game dir.
                     .then(ClientCommandManager.literal("map")
