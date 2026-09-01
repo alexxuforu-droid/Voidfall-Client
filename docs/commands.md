@@ -7,15 +7,15 @@ diverges from the registrations, so it can never silently rot.
 
 <!-- DOCS:MANIFEST-START (machine-checked by DocDriftGuardTest — keep in sync
      with VoidCommand's registered literals when regenerating) -->
-`add` `ai` `ask` `autobridge` `bestiary` `blink` `blueprint` `browser`
-`cancel` `chain` `clear` `close` `coffee` `compass` `config` `credits`
-`disable` `doctor` `dream` `enable` `enter` `export` `help` `hermit`
-`hotkey` `hud` `hug` `import` `killaura` `konami` `last` `list` `map`
-`mentor` `models` `moduletest` `modules` `navigate` `net` `next`
-`off` `on` `open` `pause` `preset` `quality` `recovery` `remove`
-`replay` `restore` `resume` `schematic` `search` `selftest` `send`
-`show` `start` `status` `stop` `telemetry` `toggle` `tour` `trigger`
-`unbind` `use` `wand` `wayfarer` `waypoint`
+`add` `ai` `ask` `autobridge` `autonomy` `bestiary` `blink` `blueprint`
+`browser` `cancel` `chain` `clear` `close` `coffee` `compass` `config`
+`credits` `disable` `doctor` `dream` `enable` `enter` `export` `help`
+`hermit` `hotkey` `hud` `hug` `import` `killaura` `konami` `last` `list`
+`map` `mentor` `models` `moduletest` `modules` `navigate` `net` `next`
+`off` `on` `open` `pause` `preset` `quality` `recovery` `remove` `replay`
+`restore` `resume` `schematic` `search` `selftest` `send` `show` `start`
+`status` `stop` `telemetry` `toggle` `tour` `trigger` `unbind` `use`
+`wand` `wayfarer` `waypoint`
 <!-- DOCS:MANIFEST-END -->
 
 Flags: **[confirm]** opens the BEACON confirmation modal on multiplayer
@@ -70,6 +70,7 @@ servers; **[SP]** = singleplayer/LAN only (refuses on public servers).
 | `/voidfall ai models` | List installed Ollama models |
 | `/voidfall ai use <model>` | Switch the active model |
 | `/voidfall ai doctor` | AI diagnostics |
+| `/voidfall ai autonomy [none\|manual\|full]` | Generic player-verb gate (ARTISAN HANDS); cheat modules stay hard-locked OFF for the AI |
 | `/voidfall mentor` | Teaching mode (describes, never acts) |
 
 ## Browser
