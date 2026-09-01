@@ -5,14 +5,21 @@ import com.voidclient.ui.render.VoidRender;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 
+import java.util.List;
+
 /**
- * BLACK_MILK Feature 11 (WHISPER NET) — the peer list screen.
+ * BLACK_MILK Feature 11 (WHISPER NET) + SILK_LACQUER Wave 1 — the peer
+ * list screen.
  *
- * <p>Shows Whisper Net status (group/port/ttl), the local peers heard
- * on the LAN, and the enable/disable + warning flow. Simple, modal,
- * read-only except for the toggle.</p>
+ * <p>Now shows the actual LAN peers heard (name, id, idle time, muted
+ * state) instead of a bare count, and explains the multicast reality:
+ * {@code net send} is broadcast — one message reaches every peer (the
+ * plan's peer argument was accepted-but-ignored; this screen states the
+ * truth instead of faking targeting).</p>
  */
 public class WhisperNetScreen extends VoidScreen {
+
+    private static final int PADDING = 18;
 
     public WhisperNetScreen() {
         super(Text.of("Whisper Net"));
@@ -29,21 +36,53 @@ public class WhisperNetScreen extends VoidScreen {
         VoidRender.voidBackdrop(ctx, this.width, this.height);
         var tr = this.textRenderer;
         int cx = this.width / 2;
-        int y = 56;
+        int y = 48;
 
+        // Header
         ctx.drawCenteredTextWithShadow(tr, Text.of("§l§dWHISPER NET"), cx, y, VoidRender.TEXT);
-        y += 22;
+        y += 18;
         ctx.drawCenteredTextWithShadow(tr,
-            Text.of("§7LAN-only chat · " + WhisperNet.GROUP + ":" + WhisperNet.PORT
+            Text.of("§7LAN-only · " + WhisperNet.GROUP + ":" + WhisperNet.PORT
                 + " · ttl " + WhisperNet.TTL), cx, y, VoidRender.TEXT_2);
-        y += 30;
+        y += 26;
 
         if (WhisperNet.isEnabled()) {
-            ctx.drawCenteredTextWithShadow(tr, Text.of("§aONLINE §7— " + WhisperNet.peerCount()
-                + " peer(s) heard on this subnet"), cx, y, VoidRender.TEXT);
-            y += 18;
             ctx.drawCenteredTextWithShadow(tr,
-                Text.of("§7Send from chat: /voidfall net send <peer> <message>"), cx, y, VoidRender.TEXT_3);
+                Text.of("§aONLINE §7· you are " + WhisperNet.selfId()), cx, y, VoidRender.TEXT);
+            y += 20;
+
+            List<WhisperNet.PeerView> peers = WhisperNet.peerList();
+            if (peers.isEmpty()) {
+                ctx.drawCenteredTextWithShadow(tr,
+                    Text.of("§7No peers yet — anyone on this subnet with the mod "
+                        + "and /voidfall net on will appear."), cx, y, VoidRender.TEXT_3);
+                y += 16;
+            } else {
+                ctx.drawCenteredTextWithShadow(tr,
+                    Text.of("§7Peers on this subnet (" + peers.size() + "):"),
+                    cx, y, VoidRender.TEXT_2);
+                y += 18;
+                int shown = 0;
+                for (WhisperNet.PeerView p : peers) {
+                    if (shown++ >= 8) {
+                        ctx.drawCenteredTextWithShadow(tr,
+                            Text.of("§8… " + (peers.size() - 8) + " more"), cx, y, VoidRender.TEXT_3);
+                        break;
+                    }
+                    String state = p.muted() ? " §c[muted]" : "";
+                    String idle = p.idleSeconds() < 5 ? "now"
+                        : p.idleSeconds() + "s ago";
+                    ctx.drawCenteredTextWithShadow(tr,
+                        Text.of("§f" + p.name() + " §8" + p.id()
+                            + " §7· " + idle + state),
+                        cx, y, VoidRender.TEXT_2);
+                    y += 14;
+                }
+                y += 8;
+            }
+            ctx.drawCenteredTextWithShadow(tr,
+                Text.of("§7send: /voidfall net send <message> §8(broadcast — reaches all peers)"),
+                cx, y, VoidRender.TEXT_3);
         } else {
             ctx.drawCenteredTextWithShadow(tr, Text.of("§7OFF (default)"), cx, y, VoidRender.TEXT_2);
             y += 18;
@@ -55,7 +94,9 @@ public class WhisperNetScreen extends VoidScreen {
                 Text.of("§7Never started on public servers. /voidfall net on to enable."),
                 cx, y, VoidRender.TEXT_3);
         }
-        y += 30;
-        ctx.drawCenteredTextWithShadow(tr, Text.of("§8ESC close"), cx, y, VoidRender.TEXT_3);
+
+        // Footer
+        ctx.drawCenteredTextWithShadow(tr, Text.of("§8ESC close"),
+            cx, this.height - 16, VoidRender.TEXT_3);
     }
 }

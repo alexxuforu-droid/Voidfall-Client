@@ -84,9 +84,11 @@ public final class MentorOrchestrator {
     }
 
     /**
-     * Ask a question in mentor mode. Async; the reply is toasted as
-     * plain text. NEVER dispatches actions — there is no action path
-     * in this class at all.
+     * Ask a question in mentor mode. Async; the reply is delivered to the
+     * open MentorScreen (SILK_LACQUER Wave 1: it previously only went to
+     * chat while the panel sat on 'thinking…' forever) and mirrored to
+     * chat when no panel is open. NEVER dispatches actions — there is no
+     * action path in this class at all.
      */
     public static void ask(String question) {
         try {
@@ -103,9 +105,18 @@ public final class MentorOrchestrator {
                             if (clean.isBlank()) {
                                 com.voidclient.notification.NotificationManager.getInstance()
                                     .warning("Mentor: no reply (LLM offline?)");
+                                return;
+                            }
+                            // Route 1: the open mentor panel gets the reply
+                            // (and drops the stale 'thinking…' line).
+                            if (mc.currentScreen instanceof MentorScreen panel) {
+                                panel.appendReply(clean);
                             } else {
-                                mc.player.sendMessage(
-                                    net.minecraft.text.Text.of("\u00a7d[Mentor] \u00a7f" + clean), false);
+                                // Route 2: no panel open — chat injection.
+                                if (mc.player != null) {
+                                    mc.player.sendMessage(
+                                        net.minecraft.text.Text.of("\u00a7d[Mentor] \u00a7f" + clean), false);
+                                }
                             }
                         });
                     }

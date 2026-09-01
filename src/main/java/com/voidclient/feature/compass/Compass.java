@@ -64,6 +64,11 @@ public final class Compass {
         return currentGoal;
     }
 
+    /** SILK_LACQUER Wave 1 (WIRING): exposure for the HUD's 30s fade-out. */
+    public static long activatedAt() {
+        return activatedAt;
+    }
+
     /** Whether the five-minute window has elapsed. */
     public static boolean timedOut() {
         return System.currentTimeMillis() - activatedAt >= 5 * 60_000L;

@@ -97,13 +97,24 @@ public class NotificationManager {
             context.drawTextWithShadow(mc.textRenderer,
                 Text.of(n.message), x + 30, ny + 13, VoidRender.withAlpha(VoidRender.TEXT, a));
 
-            // OBSIDIAN_HAND Wave 1 (PULSE): "i" info keycap on long error
-            // toasts. Hovering it would expose a tooltip with the level +
-            // timestamp; we just render the keycap and stash bounds so a
-            // future wave can wire the tooltip.
+            // OBSIDIAN_HAND Wave 1 (PULSE) + SILK_LACQUER Wave 1 (WIRING):
+            // "i" info keycap on long error toasts — hovering it NOW shows
+            // the tooltip with the level + timestamp (was a placeholder).
             if (n.type == NotificationType.ERROR && n.message.length() > 40) {
-                VoidRender.softKeycap(context, mc.textRenderer,
-                    x + 6, ny + notifHeight - 14, "i");
+                int iX = x + 6, iY = ny + notifHeight - 14;
+                VoidRender.softKeycap(context, mc.textRenderer, iX, iY, "i");
+                // 13x13 matches the keycap's drawn box (softKeycap geometry).
+                boolean iHover = lastMouseX >= iX && lastMouseX <= iX + 16
+                    && lastMouseY >= iY && lastMouseY <= iY + 13;
+                if (iHover) {
+                    List<String> tip = List.of(
+                        "\u00a7c\u00a7l" + n.type.getName(),
+                        "\u00a77at " + java.time.Instant.ofEpochMilli(n.bornAt)
+                            .toString().substring(11, 19) + " UTC",
+                        "\u00a78click \u2317 to copy the full message");
+                    VoidRender.tooltip(context, mc.textRenderer, tip,
+                        (int) lastMouseX + 12, (int) lastMouseY + 8);
+                }
             }
 
             // time-remaining hairline

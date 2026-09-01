@@ -293,4 +293,29 @@ public final class WhisperNet {
     public static String selfId() {
         return selfId;
     }
+
+    /**
+     * SILK_LACQUER Wave 1 (WIRING): live peer snapshot for the screen —
+     * (name, id, seconds since lastSeen, muted) — freshest first.
+     */
+    public static java.util.List<PeerView> peerList() {
+        long now = System.currentTimeMillis();
+        var out = new java.util.ArrayList<PeerView>(peers.size());
+        for (Peer p : peers.values()) {
+            long idleMs = now - p.lastSeen;
+            // Presence timeout: peers silent for 2 minutes drop off the list.
+            if (idleMs > 120_000) {
+                peers.remove(p.id);
+                continue;
+            }
+            out.add(new PeerView(p.name, p.id, idleMs / 1000, now < p.mutedUntil));
+        }
+        out.sort((a, b) -> Long.compare(a.idleSeconds() * -1, b.idleSeconds() * -1) == 0
+            ? a.name().compareTo(b.name())
+            : Long.compare(a.idleSeconds(), b.idleSeconds()));
+        return out;
+    }
+
+    /** A display-ready peer row. */
+    public record PeerView(String name, String id, long idleSeconds, boolean muted) {}
 }

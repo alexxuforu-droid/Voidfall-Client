@@ -175,6 +175,36 @@ public class HudOverlay {
         VoidRender.updateAnimTime(0.05f);
         TextRenderer tr = VoidRender.font();
 
+        // SILK_LACQUER Wave 1 (WIRING): fontScale applies to the HUD panels
+        // too — anchored about the top-center so the modules/stats/session
+        // panels grow away from the corners symmetrically. Full-screen
+        // effects (vignette, damage flash, AI badge positioning) stay at
+        // 1.0 so they always cover the real screen.
+        float scale = hudFontScale();
+        boolean scaled = scale != 1.0f;
+        int panelSw = sw, panelSh = sh;
+        if (scaled) {
+            var matrices = ctx.getMatrices();
+            matrices.push();
+            matrices.translate(sw / 2.0f, 0, 0);
+            matrices.scale(scale, scale, 1.0f);
+            matrices.translate(-sw / 2.0f, 0, 0);
+            panelSw = Math.round(sw / scale);
+            panelSh = Math.round(sh / scale);
+        }
+        try {
+            renderPanels(ctx, tr, panelSw, panelSh, sw, sh, now, mc);
+        } finally {
+            if (scaled) ctx.getMatrices().pop();
+        }
+
+        // Full-screen effects at the true resolution (outside the scale).
+        renderFullScreenEffects(ctx, mc, sw, sh, now);
+    }
+
+    /** The panel set (modules, stats, session, badges) — inside fontScale. */
+    private void renderPanels(DrawContext ctx, TextRenderer tr, int sw, int sh,
+                               int realSw, int realSh, long now, MinecraftClient mc) {
         // Soft panel materialization on world join
         VoidMotion.fallIn("hud:open", 0L, 220L);
 
@@ -188,49 +218,6 @@ public class HudOverlay {
         // Session (bottom-left)
         int sy2 = sessionY < 0 ? sh - 30 : sessionY;
         renderSession(ctx, tr, sessionX, sy2, now, sw, sh);
-
-        // Low-HP void rises from the bottom edge
-        float hpFrac = mc.player.getHealth() / Math.max(1f, mc.player.getMaxHealth());
-        if (hpFrac < 0.55f) {
-            int va = (int) (140 * (0.55f - hpFrac) / 0.55f);
-            VoidRender.drawGradient(ctx, 0, sh - 60, sw, 60, 0x00000000, VoidRender.withAlpha(0x000000, va));
-        }
-
-        // Damage flash (4% red vignette, 160ms)
-        if (dmgAt > 0) {
-            long dt = now - dmgAt;
-            if (dt < 160L) {
-                float q = dt / 160f;
-                ctx.fill(0, (int) (4 * q), sw, sh,
-                    VoidRender.withAlpha(VoidRender.ERROR, (int) (18 * (1f - q))));
-            } else {
-                dmgAt = -1;
-            }
-        }
-
-        // Batch 6: AI badge (top-center) — shows active model when AI is on
-        var aiOrch = com.voidclient.ai.AiOrchestrator.getInstance();
-        if (aiOrch.isEnabled()) {
-            String aiBadge = "§bAI: §f" + aiOrch.getModel();
-            int aiW = tr.getWidth(aiBadge) + 12;
-            int aiX = sw / 2 - aiW / 2;
-            int aiY = 6;
-            float aiPulse = 0.6f + 0.4f * VoidRender.pulse(1.5f);
-            // OBSIDIAN_HAND Wave 8 (EMBER): konami mode hue-shifts the badge accent
-            int badgeAccent = VoidRender.rainbowShift(VoidRender.ACCENT);
-            VoidRender.softPanel(ctx, aiX, aiY, aiW, 14, 6,
-                VoidRender.withAlpha(VoidRender.SURFACE, (int) (180 * aiPulse)),
-                VoidRender.withAlpha(badgeAccent, (int) (200 * aiPulse)));
-            ctx.drawTextWithShadow(tr, aiBadge, aiX + 6, aiY + 3, VoidRender.TEXT);
-        }
-
-        // Batch 6: thin Blueprint placer progress bar (1px at top of screen)
-        var bp = com.voidclient.ai.BlueprintPlacer.getInstance();
-        if (bp.isRunning()) {
-            float pct = bp.getProgress();
-            int barW = Math.max(1, (int) (sw * pct));
-            ctx.fill(0, 0, barW, 1, VoidRender.withAlpha(VoidRender.rainbowShift(VoidRender.ACCENT), 220));
-        }
 
         // Soft hotbar ring on slot change
         if (mc.player.getInventory() != null) {
@@ -296,6 +283,79 @@ public class HudOverlay {
                 VoidRender.withAlpha(VoidRender.ACCENT, (int) (190 * pulse)));
             ctx.drawTextWithShadow(tr, tag, tx + 8, ty + 4,
                 VoidRender.withAlpha(VoidRender.ACCENT, 255));
+        }
+    }
+
+    /**
+     * Full-screen effects at the TRUE resolution — outside the fontScale
+     * matrix so vignettes always cover the real screen and the AI badge /
+     * progress bar stay pinned to the top edge at any scale.
+     */
+    private void renderFullScreenEffects(DrawContext ctx, MinecraftClient mc, int sw, int sh, long now) {
+        TextRenderer tr = VoidRender.font();
+
+        // Low-HP void rises from the bottom edge
+        float hpFrac = mc.player.getHealth() / Math.max(1f, mc.player.getMaxHealth());
+        if (hpFrac < 0.55f) {
+            int va = (int) (140 * (0.55f - hpFrac) / 0.55f);
+            VoidRender.drawGradient(ctx, 0, sh - 60, sw, 60, 0x00000000, VoidRender.withAlpha(0x000000, va));
+        }
+
+        // Damage flash (4% red vignette, 160ms)
+        if (dmgAt > 0) {
+            long dt = now - dmgAt;
+            if (dt < 160L) {
+                float q = dt / 160f;
+                ctx.fill(0, (int) (4 * q), sw, sh,
+                    VoidRender.withAlpha(VoidRender.ERROR, (int) (18 * (1f - q))));
+            } else {
+                dmgAt = -1;
+            }
+        }
+
+        // Batch 6: AI badge (top-center) — shows active model when AI is on
+        var aiOrch = com.voidclient.ai.AiOrchestrator.getInstance();
+        if (aiOrch.isEnabled()) {
+            String aiBadge = "§bAI: §f" + aiOrch.getModel();
+            int aiW = tr.getWidth(aiBadge) + 12;
+            int aiX = sw / 2 - aiW / 2;
+            int aiY = 6;
+            float aiPulse = 0.6f + 0.4f * VoidRender.pulse(1.5f);
+            // OBSIDIAN_HAND Wave 8 (EMBER): konami mode hue-shifts the badge accent
+            int badgeAccent = VoidRender.rainbowShift(VoidRender.ACCENT);
+            VoidRender.softPanel(ctx, aiX, aiY, aiW, 14, 6,
+                VoidRender.withAlpha(VoidRender.SURFACE, (int) (180 * aiPulse)),
+                VoidRender.withAlpha(badgeAccent, (int) (200 * aiPulse)));
+            ctx.drawTextWithShadow(tr, aiBadge, aiX + 6, aiY + 3, VoidRender.TEXT);
+        }
+
+        // Batch 6: thin Blueprint placer progress bar (1px at top of screen)
+        var bp = com.voidclient.ai.BlueprintPlacer.getInstance();
+        if (bp.isRunning()) {
+            float pct = bp.getProgress();
+            int barW = Math.max(1, (int) (sw * pct));
+            ctx.fill(0, 0, barW, 1, VoidRender.withAlpha(VoidRender.rainbowShift(VoidRender.ACCENT), 220));
+        }
+    }
+
+    /**
+     * SILK_LACQUER Wave 1 (WIRING): the HUD's share of fontScale — same
+     * snapped steps as VoidScreen.fontScale (0.8/0.9/1.0/1.1/1.25/1.5),
+     * 1.0 on any failure/headless path.
+     */
+    private static float hudFontScale() {
+        try {
+            var cfg = com.voidclient.config.VoidConfig.getInstance();
+            if (cfg == null || cfg.visuals == null) return 1.0f;
+            float raw = Math.max(0.8f, Math.min(1.5f, cfg.visuals.fontScale));
+            float[] steps = {0.8f, 0.9f, 1.0f, 1.1f, 1.25f, 1.5f};
+            float best = steps[0];
+            for (float s : steps) {
+                if (Math.abs(s - raw) < Math.abs(best - raw)) best = s;
+            }
+            return best;
+        } catch (Throwable t) {
+            return 1.0f;
         }
     }
 

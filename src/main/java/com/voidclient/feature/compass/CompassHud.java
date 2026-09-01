@@ -24,6 +24,17 @@ public final class CompassHud {
             Compass.Goal goal = Compass.currentGoal();
             if (goal == null) return;
 
+            // SILK_LACQUER Wave 1 (WIRING): the fade-out — the last 30s of the
+            // 5-minute budget ramps alpha to 0 so the marker dissolves instead
+            // of hard-cutting (the design that was placeholdered at birth).
+            long elapsed = System.currentTimeMillis() - Compass.activatedAt();
+            long FIVE_MIN = 5 * 60_000L, FADE = 30_000L;
+            float fade = 1f;
+            if (elapsed > FIVE_MIN - FADE) {
+                fade = Math.max(0f, (FIVE_MIN - elapsed) / (float) FADE);
+            }
+            if (fade <= 0.02f) return; // fully dissolved; Compass.tick will deactivate
+
             // Direction: the horizontal angle from the player's yaw to the goal.
             double dx = goal.x() - mc.player.getX();
             double dz = goal.z() - mc.player.getZ();
@@ -33,11 +44,6 @@ public final class CompassHud {
 
             // Distance in blocks
             int dist = (int) Math.sqrt(dx * dx + dz * dz);
-
-            // Fade window: last 30s of the 5-minute budget
-            long elapsed = System.currentTimeMillis() - 0; // Compass tracks activation
-            float fade = 1f;
-            // (fade handled via isActive lifecycle; simple constant here)
 
             // The chip sits at the top-center, offset horizontally by the
             // relative angle so it slides toward the target side.
@@ -57,7 +63,7 @@ public final class CompassHud {
 
             int a = (int) (220 * fade);
             VoidRender.softPanel(ctx, x, cy, w, 15, 6,
-                VoidRender.withAlpha(VoidRender.SURFACE, 235),
+                VoidRender.withAlpha(VoidRender.SURFACE, (int) (235 * fade)),
                 VoidRender.mix(VoidRender.LINE, VoidRender.ACCENT, 0.4f));
             ctx.drawTextWithShadow(tr, "§b" + arrow + " §f" + label,
                 x + 6, cy + 4, VoidRender.withAlpha(VoidRender.TEXT, a));

@@ -934,11 +934,16 @@ results.add("§a[PASS] PatternLearner accessible");
                             .then(ClientCommandManager.argument("peer", StringArgumentType.word())
                                 .then(ClientCommandManager.argument("message", StringArgumentType.greedyString())
                                     .executes(ctx -> {
-                                        // peer is accepted for syntax compatibility but
-                                        // multicast is broadcast — one message reaches all.
+                                        // SILK_LACQUER Wave 1 (WIRING): multicast IS
+                                        // broadcast — the peer argument is accepted for
+                                        // syntax compatibility but one message reaches
+                                        // every peer. Stated honestly here instead of
+                                        // faking per-peer targeting.
+                                        String peer = StringArgumentType.getString(ctx, "peer");
                                         String message = StringArgumentType.getString(ctx, "message");
                                         String err = com.voidclient.feature.whispernet.WhisperNet.sendChat(message);
                                         if (err != null) { sendError(err); return 0; }
+                                        sendMessage("\u00a77(broadcast to all peers" + (peer != null && !peer.isBlank() ? " — " + peer + " included" : "") + ")");
                                         return 1;
                                     })
                                 )

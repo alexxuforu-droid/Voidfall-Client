@@ -440,7 +440,9 @@ public class VoidClientMod implements ClientModInitializer {
             var player = client.player;
             var world = client.world;
             if (player == null || world == null) return;
-            // Nearby hostiles = "mob sounds"; open chests = "chest" events.
+            // Nearby hostiles = "mob sounds"; open containers = "chest" events
+            // (SILK_LACQUER Wave 1 (WIRING): chest-opens were in the plan but
+            // never hooked — poll the open screen handler now).
             int hostiles = 0;
             String nearest = null;
             for (var e : world.getEntities()) {
@@ -455,9 +457,27 @@ public class VoidClientMod implements ClientModInitializer {
                     (hostiles == 1 ? "a " + (nearest == null ? "creature" : nearest)
                         : hostiles + " creatures, nearest " + (nearest == null ? "?" : nearest)));
             }
-            // Redstone ambient: a passing click probability scaled by night
-            // events is too speculative to sample without a hook; keep it
-            // factual and skip unless hostiles/chests were seen.
+            // Chest-open detection: a non-player-inventory screen handler while
+            // asleep means something opened a container nearby. The handler's
+            // title names what it was (player-local journal; nothing
+            // privacy-sensitive leaves the client).
+            if (player.currentScreenHandler != null
+                && !(player.currentScreenHandler instanceof net.minecraft.screen.PlayerScreenHandler)) {
+                String title;
+                try {
+                    // 1.21.1 ScreenHandler has no reliable display name on the
+                    // client side — name the handler type (e.g. "GenericContainerScreenHandler").
+                    title = player.currentScreenHandler.getClass().getSimpleName()
+                        .replace("ScreenHandler", "");
+                } catch (Throwable t) {
+                    title = "a container";
+                }
+                if (title.isBlank()) title = "a container";
+                com.voidclient.feature.dreamcatcher.SleepJournal.record("chest", title);
+            }
+            // Redstone pulses remain cut (documented): sampling them without a
+            // dedicated mixin is speculative; the template summary handles the
+            // absent case gracefully.
         } catch (Throwable ignored) {}
     }
 

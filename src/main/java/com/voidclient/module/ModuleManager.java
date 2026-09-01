@@ -106,10 +106,31 @@ public class ModuleManager {
         modulesByNormalized.put(norm, module);
     }
 
-    public void tick() {
+public void tick() {
         for (Module module : modules) {
             if (module.isEnabled() && !module.isPaused()) {
-                module.tick();
+                // SILK_LACQUER Wave 1 (WIRING): one module's tick fault must
+                // not kill the whole tick loop (every later module silently
+                // stops working). Guard + disable the faulting module +
+                // escalate to the recovery modal once.
+                try {
+                    module.tick();
+                } catch (Throwable t) {
+                    module.disable();
+                    VoidClientMod.LOGGER.error(
+                        "[VOIDFALL] module '" + module.getName()
+                        + "' threw in tick() — disabled it and continuing", t);
+                    com.voidclient.telemetry.Telemetry.recordCrash(
+                        t, "module:" + module.getName());
+                    try {
+                        net.minecraft.client.MinecraftClient mc =
+                            net.minecraft.client.MinecraftClient.getInstance();
+                        if (mc != null) {
+                            mc.execute(() -> com.voidclient.ui.CrashRecoveryScreen.open(
+                                mc, t, "module " + module.getName()));
+                        }
+                    } catch (Throwable ignored) {}
+                }
             }
         }
     }

@@ -123,8 +123,41 @@ public class MentorScreen extends VoidScreen {
         history.add(new String[]{"sys", "(mentor is thinking…)"});
     }
 
-    /** Called by MentorOrchestrator delivery to append the reply locally. */
+    /** Called by MentorOrchestrator delivery to append the reply locally.
+     *  SILK_LACQUER Wave 1 (WIRING): this is now the primary delivery
+     *  target — it also drops the stale '(mentor is thinking…)' placeholder
+     *  so the panel never sits on it forever. */
     void appendReply(String text) {
-        history.add(new String[]{"mentor", text});
+        // Remove any trailing thinking-placeholder(s).
+        if (!history.isEmpty()) {
+            String[] last = history.get(history.size() - 1);
+            if ("sys".equals(last[0]) && last[1].contains("thinking")) {
+                history.remove(history.size() - 1);
+            }
+        }
+        // Wrap long replies at ~48 chars for the panel column.
+        int wrapped = 0;
+        for (String line : wrapLines(text, 48)) {
+            history.add(new String[]{"mentor", line});
+            wrapped++;
+        }
+        if (wrapped == 0) {
+            history.add(new String[]{"mentor", text});
+        }
+    }
+
+    private static java.util.List<String> wrapLines(String s, int width) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        for (String word : s.split(" ")) {
+            if (cur.length() + word.length() + 1 > width && cur.length() > 0) {
+                out.add(cur.toString());
+                cur = new StringBuilder();
+            }
+            if (cur.length() > 0) cur.append(' ');
+            cur.append(word);
+        }
+        if (cur.length() > 0) out.add(cur.toString());
+        return out;
     }
 }
