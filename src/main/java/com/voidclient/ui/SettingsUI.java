@@ -861,7 +861,7 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                 tooltipHoverStart = System.currentTimeMillis();
                 tooltipText = desc;
                 tooltipX = mouseX; tooltipY = mouseY;
-            } else if (System.currentTimeMillis() - tooltipHoverStart > 300) {
+            } else if (System.currentTimeMillis() - tooltipHoverStart > VoidRender.TOOLTIP_HOVER_DELAY_MS) {
                 // Show tooltip with max width 300
                 int tx = mouseX + 12, ty = mouseY + 12;
                 int w = Math.min(300, textRenderer.getWidth(desc) + 16);

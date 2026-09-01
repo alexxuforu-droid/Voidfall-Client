@@ -63,6 +63,34 @@ public final class AccessibilityPalette {
         return color;
     }
 
+    /**
+     * SILK_LACQUER Wave 4 (SIGHT): palette-aware §-code remapping. Chat-code
+     * strings (§a green, §c red, §e yellow) carry signal colors that
+     * colorblind mode must translate AT THE DRAW BOUNDARY — screen code can't
+     * be rewritten at every literal, so this remaps the code CHAR itself.
+     *
+     * <p>Mapping (deuteranopia): §a→§b (OK green renders as the safe cyan),
+     * §c→§d (ERROR red renders as magenta), §e stays visually distinct in
+     * colorblind mode but shifts toward the CB_WARN orange via the §6 lane.
+     * High-contrast mode uses the same lanes (vanilla's bright variants).</p>
+     */
+    public static char code(char formattingCode) {
+        VoidConfig.VisualConfig visuals = currentVisuals();
+        if (visuals == null) return formattingCode;
+        if (visuals.isColorblind()) {
+            return switch (formattingCode) {
+                case 'a' -> 'b'; // OK  green  -> brand cyan (safe)
+                case 'c' -> 'd'; // ERR red    -> magenta
+                case 'e' -> '6'; // WARN yellow -> gold-orange lane
+                default -> formattingCode;
+            };
+        }
+        // High-contrast mode keeps vanilla codes: §a/§c/§e are already
+        // vanilla-bright; the HC palette applies to the panel ACCENTS,
+        // not to text lanes (HC token path).
+        return formattingCode;
+    }
+
     private static VoidConfig.VisualConfig currentVisuals() {
         try {
             VoidConfig cfg = VoidConfig.getInstance();

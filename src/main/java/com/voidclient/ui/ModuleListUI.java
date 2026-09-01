@@ -132,6 +132,27 @@ public class ModuleListUI extends VoidScreen {
 
     // ==================== helpers ====================
 
+    /**
+     * SILK_LACQUER Wave 4 (SIGHT): remap every §-code in a string through
+     * the accessibility palette (colorblind mode: a->b, c->d, e->6 so
+     * signal greens/reds/yellows land in distinguishable lanes).
+     */
+    private static String remapCodes(String s) {
+        if (s == null || s.length() < 2) return s;
+        StringBuilder out = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\u00a7' && i + 1 < s.length()) {
+                out.append(c);
+                out.append(com.voidclient.ui.render.AccessibilityPalette.code(s.charAt(i + 1)));
+                i++;
+            } else {
+                out.append(c);
+            }
+        }
+        return out.toString();
+    }
+
     // GLASS_MARROW Vein 1 (WHISPER): matchesQuery ran 5-6x per module per
     // frame, each call doing 2 string allocations (concat + toLowerCase).
     // With 28 modules at 60fps that's ~20,000 allocations/second while the
@@ -527,13 +548,19 @@ public class ModuleListUI extends VoidScreen {
         if (module.hasDependencies()) {
             String g;
             int gc;
-            if (enabled) { g = "\u00a7a\u2714"; gc = VoidRender.OK; }
-            else if (dependencyBlocked || module.wasAutoDisabledByDeps()) { g = "\u00a7c\u2718"; gc = VoidRender.ERROR; }
+            // SILK_LACQUER Wave 4 (SIGHT): signal colors + §-codes route
+            // through the accessibility palette (colorblind mode remaps
+            // both the ARGB and the chat-code lane).
+            var pal = com.voidclient.ui.render.AccessibilityPalette.class;
+            if (enabled) { g = "\u00a7a\u2714"; gc = com.voidclient.ui.render.AccessibilityPalette.signal(VoidRender.OK); }
+            else if (dependencyBlocked || module.wasAutoDisabledByDeps()) { g = "\u00a7c\u2718"; gc = com.voidclient.ui.render.AccessibilityPalette.signal(VoidRender.ERROR); }
             else if (!dependenciesMet) {
                 float pulse = 0.5f + 0.5f * (float) Math.sin(now * (2.0 * Math.PI / 1500.0));
-                gc = VoidRender.withAlpha(VoidRender.WARN, (int) (255 * (0.5f + 0.5f * pulse)));
+                gc = VoidRender.withAlpha(com.voidclient.ui.render.AccessibilityPalette.signal(VoidRender.WARN), (int) (255 * (0.5f + 0.5f * pulse)));
                 g = "\u00a7e\u26a0";
             } else { g = "\u00a77\u25cb"; gc = VoidRender.TEXT_3; }
+            // And the §-code lane itself:
+            g = remapCodes(g);
             ctx.drawTextWithShadow(tr, Text.of(g), 45 + indent, y + 10, gc);
             nameX = 58 + indent;
         }

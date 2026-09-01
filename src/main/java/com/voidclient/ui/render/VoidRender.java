@@ -854,17 +854,32 @@ public final class VoidRender {
         ctx.drawCenteredTextWithShadow(tr, label, centerX, y, ACCENT);
     }
 
+    // ================= TOOLTIPS (SILK_LACQUER Wave 4: one placement rule) =================
+
+    /** The ONE hover-delay before a tooltip appears (ms) — MIRROR's missing
+     *  tooltip-placement item, now a named constant instead of magic 300s. */
+    public static final int TOOLTIP_HOVER_DELAY_MS = 300;
+    /** The ONE cursor anchor offset: +12px right of the cursor, +8px below. */
+    public static final int TOOLTIP_OFFSET_X = 12;
+    public static final int TOOLTIP_OFFSET_Y = 8;
+
     /** Tooltip with hover delay handled by caller tracking hover time. */
     public static void tooltip(DrawContext ctx, TextRenderer tr, java.util.List<String> lines, int mx, int my) {
         int w = 0;
         for (String l : lines) w = Math.max(w, tr.getWidth(l));
         w += 12;
         int h = lines.size() * 11 + 8;
-        int x = Math.min(mx + 10, MinecraftClient.getInstance().getWindow().getScaledWidth() - w - 4);
-        int y = Math.max(4, my - h - 6);
-        chamferPanel(ctx, x, y, w, h, 4, withAlpha(BG, 245), withAlpha(ACCENT, 120));
+        // SILK_LACQUER Wave 4 (SIGHT): the unified placement rule — anchor
+        // at cursor + (TOOLTIP_OFFSET_X, TOOLTIP_OFFSET_Y), clamped to the
+        // screen on both axes. Every tooltip call site converges here.
+        int x = Math.min(mx + TOOLTIP_OFFSET_X, MinecraftClient.getInstance().getWindow().getScaledWidth() - w - 4);
+        int x0 = Math.max(4, x);
+        int y = my + TOOLTIP_OFFSET_Y;
+        int maxY = MinecraftClient.getInstance().getWindow().getScaledHeight() - h - 4;
+        if (y > maxY) y = Math.max(4, my - h - 2); // flip above the cursor near the bottom
+        chamferPanel(ctx, x0, y, w, h, 4, withAlpha(BG, 245), withAlpha(ACCENT, 120));
         for (int i = 0; i < lines.size(); i++) {
-            ctx.drawTextWithShadow(tr, lines.get(i), x + 6, y + 5 + i * 11, i == 0 ? TEXT : TEXT_2);
+            ctx.drawTextWithShadow(tr, lines.get(i), x0 + 6, y + 5 + i * 11, i == 0 ? TEXT : TEXT_2);
         }
     }
 

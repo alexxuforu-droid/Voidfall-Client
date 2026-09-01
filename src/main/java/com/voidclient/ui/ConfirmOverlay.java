@@ -149,11 +149,15 @@ public class ConfirmOverlay extends VoidScreen {
             noX + btnW / 2, btnY + 9, VoidRender.TEXT_2);
 
         // YES button — uses ERROR accent for emphasis
+        // SILK_LACQUER Wave 4 (SIGHT): the destructive-accent fill routes
+        // through the accessibility palette (magenta instead of red in
+        // colorblind mode).
         boolean yesHover = mouseX >= yesX && mouseX <= yesX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
+        int yesBase = com.voidclient.ui.render.AccessibilityPalette.signal(VoidRender.ERROR);
         int yesFill = yesHover
-            ? VoidRender.withAlpha(VoidRender.ERROR, 200)
-            : VoidRender.withAlpha(VoidRender.ERROR, 140);
-        VoidRender.softPanel(ctx, yesX, btnY, btnW, btnH, 6, yesFill, VoidRender.ERROR);
+            ? VoidRender.withAlpha(yesBase, 200)
+            : VoidRender.withAlpha(yesBase, 140);
+        VoidRender.softPanel(ctx, yesX, btnY, btnW, btnH, 6, yesFill, yesBase);
         ctx.drawCenteredTextWithShadow(textRenderer, Text.of("\u00a7l\u00a7fYES"),
             yesX + btnW / 2, btnY + 9, 0xFFFFFFFF);
 
