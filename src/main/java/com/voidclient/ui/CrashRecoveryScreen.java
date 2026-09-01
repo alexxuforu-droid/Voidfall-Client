@@ -73,7 +73,7 @@ public class CrashRecoveryScreen extends VoidScreen {
             VoidRender.ERROR, 0.9f);
 
         // Header
-        ctx.drawTextWithShadow(textRenderer, "§l§cVOIDFALL HIT A SNAG",
+        ctx.drawTextWithShadow(textRenderer, "\u00a7l\u00a7c" + LanguageManager.t("crash.title"),
             x + PADDING, y + 10, VoidRender.ERROR);
         String whereTxt = "§7in " + where;
         ctx.drawTextWithShadow(textRenderer, whereTxt, x + PADDING, y + 22, VoidRender.TEXT_3);
@@ -95,7 +95,9 @@ public class CrashRecoveryScreen extends VoidScreen {
         ly += 16;
 
         // Trace toggle
-        String toggleLabel = traceExpanded ? "§7[-] hide details" : "§7[+] show full details";
+        String toggleLabel = traceExpanded
+            ? "\u00a77" + LanguageManager.t("crash.hide_details")
+            : "\u00a77" + LanguageManager.t("crash.show_details");
         int tw = textRenderer.getWidth(toggleLabel);
         ctx.drawTextWithShadow(textRenderer, toggleLabel,
             x + PANEL_W - PADDING - tw, ly - 12, VoidRender.TEXT_3);
@@ -129,7 +131,8 @@ public class CrashRecoveryScreen extends VoidScreen {
             ? VoidRender.withAlpha(VoidRender.ACCENT, 230)
             : VoidRender.withAlpha(VoidRender.ACCENT, 170);
         VoidRender.softPanel(ctx, restartX, btnY, btnW, btnH, 6, rFill, VoidRender.ACCENT);
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.of("§lKEEP PLAYING"),
+        ctx.drawCenteredTextWithShadow(textRenderer,
+            Text.of("\u00a7l" + LanguageManager.t("common.keep_playing")),
             restartX + btnW / 2, btnY + 9, 0xFFFFFFFF);
 
         boolean quitHover = inBox(mouseX, mouseY, quitX, btnY, btnW, btnH);
@@ -137,11 +140,13 @@ public class CrashRecoveryScreen extends VoidScreen {
             ? VoidRender.withAlpha(VoidRender.SURFACE_2, 240)
             : VoidRender.withAlpha(VoidRender.SURFACE, 210);
         VoidRender.softPanel(ctx, quitX, btnY, btnW, btnH, 6, qFill, VoidRender.ERROR);
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.of("§cQUIT GAME"),
+        ctx.drawCenteredTextWithShadow(textRenderer,
+            Text.of("\u00a7c" + LanguageManager.t("common.quit_game")),
             quitX + btnW / 2, btnY + 9, VoidRender.ERROR);
 
         // Footer
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.of("§8ESC = keep playing · details are also in latest.log"),
+        ctx.drawCenteredTextWithShadow(textRenderer,
+            Text.of("\u00a78" + LanguageManager.t("crash.footer")),
             x + PANEL_W / 2, y + PANEL_H - 12, VoidRender.TEXT_3);
     }
 
