@@ -4,7 +4,12 @@
      chronological-newest-first; each wave/vein/feature keeps its own
      detailed entry. -->
 
-- **[4.5.0] — SILK LACQUER** *(in progress)* — the finishing coat
+- **[4.6.0] — ARTISAN** — the AI that practices a craft: player-verb
+  executor (modules structurally off-limits), installable knowledge
+  packs, the build detailer, and redstone intelligence tiered by model
+  quality
+- **[4.5.0] — SILK LACQUER** — the finishing coat: wired what shipped
+  unwired, cut what was dead, sealed the seams with guards
 - **[4.4.0] — BLACK MILK** — 11 net-new capabilities (ARCHITECT, BESTIARY,
   COMPASS, DREAM CATCHER, WAYFARER, TIME MACHINE, CARTOGRAPHER, ORACLE,
   MENTOR, HERMIT, WHISPER NET)
@@ -15,6 +20,55 @@
   sounds, onboarding, confirmations, colors, docs, easter eggs)
 - **[4.1.0] — AI Expansion** — 17 actions, PLAN chains, 5-model launcher
 - **[4.0.x] — Foundation** — schematics, browser, polish rounds
+
+---
+
+## [4.6.0] — ARTISAN: the AI that practices a craft
+
+> Four user asks, one plan: instruct me on building (or add the details
+> yourself), get good at redstone, learn other mods from installable
+> knowledge databases, and act with the full dexterity of a player —
+> while being structurally incapable of ever touching a cheat module.
+
+### 1 HANDS — the generic player-verb vocabulary
+
+10 low-level verbs the LLM composes like a player presses buttons:
+`ATTACK`, `USE_ITEM`, `INTERACT`, `PLACE`, `DROP`, `SELECT_SLOT`,
+`LOOK`, `JUMP`, `SNEAK`, `SPRINT` — plus `INSPECT_AREA`, the read-only
+area census shared with ORNAMENT. Autonomy slider (`/voidfall ai
+autonomy none|manual|full`) with the user-decision server warning;
+**the executor source contains zero module symbols, pinned by test —
+the full-auto AI can never touch a cheat module.**
+
+### 2 LIBRARY — installable knowledge databases
+
+`voidclient/knowledge/*.json` packs teach the AI other mods; an
+**auto-generator** (`/voidfall knowledge generate <mod>`) drafts a pack
+from a loaded mod's registries; `VK-` share codes (the ARCHITECT codec)
+move packs between players. Every pack byte passes the action-smuggler
+sanitizer; the prompt carries a hard 1500-char/pack + 4-pack budget.
+
+### 3 ORNAMENT — the build detailer
+
+`DETAIL_BUILD`: inspect → five pure-logic rules (RIM, TRIM, FLOOR,
+LIGHT, SYMMETRY) propose on-site-material details. The slider
+(`/voidfall ai detail tell|suggest|auto`): **TELL** narrates, **SUGGEST**
+BEACON-confirms, **AUTO** places lanterns through the module-free
+executor — structural rules always describe.
+
+### 4 CIRCUIT — redstone intelligence, tiered by model quality
+
+The model-quality gate (user decision 2): small models get the
+**builtin redstone knowledge pack** (ships enabled, user-editable);
+7b+ unlocks the **VERIFIER** (`INSPECT_CIRCUIT` — five defect rules in
+player language: dead dust, reversed repeaters, unpowered inputs,
+comparator-mode slips, torch burnout traps); 12b+ unlocks the
+**DESIGNER** (`BUILD_CIRCUIT` — template-matched from 7 hand-tested
+patterns; unknown goals describe the library, never hallucinate).
+`/voidfall ai capability` prints your tier table.
+
+**Tests: 404 → 443 Java + 11 Go.** All green. The doc-drift guard caught
+every new command literal the moment it shipped (four catches).
 
 ---
 

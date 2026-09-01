@@ -8,7 +8,7 @@ A Fabric mod for Minecraft 1.21.1: 28 modules, a local-LLM AI co-pilot with 20 a
 
 - **HUD overlay** — top-left active modules, top-right stats (HP/hunger/XP/armor), bottom-left session strip (time/diamonds/blocks). Low-HP void gradient, damage flash, soft hotbar ring on slot change. fontScale slider, colorblind-safe palette, persistent broken-state strip.
 - **Module system** — 28 modules across 8 categories (combat, mining, movement, travel, utility, storage, safety, visual). Toggle via keybinds or the in-game UI. Per-module settings, power levels, destructive-set BEACON confirmations on servers.
-- **AI co-pilot (20 actions)** — off by default; runs a local Ollama model. 19 orchestrator actions incl. `PLAN` chains, `PREDICT` (in-memory what-if simulation), plus **Mentor mode** (teaches, never acts — JSON actions stripped from every reply). The module list in the prompt is generated from the live registry so it can't drift.
+- **AI co-pilot (26 actions)** — off by default; runs a local Ollama model. The full orchestrator vocabulary: PLAN chains, PREDICT (in-memory what-if), **HANDS** (10 generic player verbs the AI composes like button-presses — module effects structurally off-limits, test-pinned), **ORNAMENT** (the build detailer: inspect + RIM/TRIM/FLOOR/LIGHT/SYMMETRY proposals behind a TELL/SUGGEST/AUTO slider), **CIRCUIT** (redstone knowledge + a verifier + a template designer, tiered by model quality), plus **Mentor mode** (teaches, never acts). **Knowledge packs** teach it other mods — auto-drafted from their registries, shareable as `VK-` codes.
 - **Blueprint building + replay** — 35+ schematics, speed modes, undo stack with autosave, and the TIME MACHINE replay scrubber (watch any build rise tick-by-tick).
 - **Share codes (ARCHITECT)** — `/voidfall schematic export` prints a `VF-…` code that IS the entire build; import registers it locally. No cloud, no files.
 - **The BLACK MILK features** — bestiary (encounter encyclopedia), compass (first-spawn goal assistant), dream catcher (AI morning summaries), wayfarer (stamina-aware ETA), cartographer (biome map + PNG export), hermit (virtual instance testing), whisper net (LAN multicast chat, ttl=1).
@@ -30,10 +30,11 @@ Output: `build/libs/voidfall-client-<version>.jar`. Launcher: `scripts/build-lau
 
 ## Docs
 
-`docs/commands.md` (drift-guarded, generated from the live dispatcher) · `docs/modules.md` · `docs/keybinds.md` · `docs/config-layout.md` · `docs/validation-spec.md` · `launcher/STYLE.md` · `src/main/java/com/voidclient/ui/render/typography-spec.md`
+`docs/commands.md` (drift-guarded, generated from the live dispatcher) · `docs/modules.md` · `docs/keybinds.md` · `docs/config-layout.md` · `docs/validation-spec.md` · `docs/knowledge-packs.md` · `launcher/STYLE.md` · `src/main/java/com/voidclient/ui/render/typography-spec.md`
 
 ## Release history
 
+- **4.6.0 ARTISAN** — the AI that practices a craft: player verbs (modules locked off), knowledge packs, the build detailer, tiered redstone
 - **4.5.0 SILK LACQUER** — the finishing coat: wired what shipped unwired, cut what was dead, sealed the seams with guards
 - **4.4.0 BLACK MILK** — 11 net-new capabilities (nobody else does these)
 - **4.3.0 GLASS MARROW** — invisible polish: latency, data hygiene, error recovery, telemetry, a11y, CI
