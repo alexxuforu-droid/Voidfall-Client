@@ -1,5 +1,6 @@
 package com.voidclient.ui;
 
+import com.voidclient.i18n.LanguageManager;
 import com.voidclient.ui.render.VoidRender;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -23,6 +24,7 @@ import java.util.List;
  * should catch {@code Throwable} around risky work and open this via
  * {@link #open(MinecraftClient, Throwable, String)}.</p>
  */
+import com.voidclient.i18n.LanguageManager;
 public class CrashRecoveryScreen extends VoidScreen {
 
     private static final int PANEL_W = 440;
