@@ -282,6 +282,21 @@ public class HudOverlay {
         if (com.voidclient.feature.wayfarer.WayfarerHud.isActive()) {
             com.voidclient.feature.wayfarer.WayfarerHud.render(ctx, tr, sw, sh);
         }
+
+        // BLACK_MILK Feature 10 (HERMIT): the session chip — always-visible
+        // while in the virtual instance so the player can't forget.
+        if (com.voidclient.feature.hermit.HermitManager.isInSession()) {
+            float pulse = 0.6f + 0.4f * VoidRender.pulse(1.6f);
+            String tag = "\u25c7 HERMIT (virtual)";
+            int tw = tr.getWidth(tag) + 16;
+            int tx = sw - tw - 8;
+            int ty = 82;
+            VoidRender.softPanel(ctx, tx, ty, tw, 15, 5,
+                VoidRender.withAlpha(VoidRender.SURFACE, 235),
+                VoidRender.withAlpha(VoidRender.ACCENT, (int) (190 * pulse)));
+            ctx.drawTextWithShadow(tr, tag, tx + 8, ty + 4,
+                VoidRender.withAlpha(VoidRender.ACCENT, 255));
+        }
     }
 
     /** GLASS_MARROW Vein 3 (HOLLOW): set when the broken-state strip is clicked. */

@@ -273,6 +273,14 @@ public class VoidClientMod implements ClientModInitializer {
                 com.voidclient.feature.cartographer.Cartographer.tick(client);
             } catch (Exception ignored) {}
 
+            // BLACK_MILK Feature 10 (HERMIT): the virtual session's
+            // simulated survival drain (restored on exit).
+            try {
+                if (com.voidclient.feature.hermit.HermitManager.isInSession()) {
+                    com.voidclient.feature.hermit.HermitManager.drainPerTick(client.player.age);
+                }
+            } catch (Exception ignored) {}
+
             // ESP renderer animation timer
             ESPRenderer.getInstance().tick();
 

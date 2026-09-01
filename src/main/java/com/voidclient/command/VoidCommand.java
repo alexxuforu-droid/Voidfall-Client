@@ -897,6 +897,42 @@ results.add("§a[PASS] PatternLearner accessible");
                             })
                         )
                     )
+                    // BLACK_MILK Feature 10 (HERMIT): personal-instance testing.
+                    // enter/exit/status — singleplayer-only per the plan's
+                    // hard-disable rule (refuses on servers).
+                    .then(ClientCommandManager.literal("hermit")
+                        .executes(ctx -> {
+                            MinecraftClient mc = MinecraftClient.getInstance();
+                            if (mc != null) {
+                                mc.execute(() -> mc.setScreen(
+                                    new com.voidclient.feature.hermit.HermitScreen()));
+                            }
+                            return 1;
+                        })
+                        .then(ClientCommandManager.literal("enter")
+                            .executes(ctx -> {
+                                String err = com.voidclient.feature.hermit.HermitManager.enter();
+                                if (err != null) {
+                                    sendError(err);
+                                    return 0;
+                                }
+                                sendMessage("Hermit session open — everything from here is virtual. /voidfall hermit exit restores all.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("exit")
+                            .executes(ctx -> {
+                                sendMessage(com.voidclient.feature.hermit.HermitManager.exit());
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("status")
+                            .executes(ctx -> {
+                                sendMessage(com.voidclient.feature.hermit.HermitManager.status());
+                                return 1;
+                            })
+                        )
+                    )
                     // BLACK_MILK Feature 9 (MENTOR): teaching mode. The AI describes, it
                     // never acts — a separate prompt + a separate screen, with
                     // JSON-action stripping on every reply.
