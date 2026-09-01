@@ -1,7 +1,9 @@
 # Build artifacts
 .gradle/
 .gradle-user/
-build/
+# Root gradle output dir ONLY — an anchor is required or source dirs
+# named 'build' (e.g. com/voidclient/ai/build) get swallowed.
+/build/
 out/
 remappedSrc/
 .mixin.out/

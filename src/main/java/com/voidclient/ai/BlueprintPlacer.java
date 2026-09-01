@@ -82,6 +82,8 @@ public class BlueprintPlacer {
             VoidClientMod.LOGGER.warn("[BlueprintPlacer] No block data for: " + structureName);
             return false;
         }
+        // BLACK_MILK Feature 6 (TIME MACHINE): record the build for replay.
+        com.voidclient.ai.build.BuildRecorder.start(structureName);
         pending = SchematicLibrary.getInstance().getBlockData(structureName);
         // Origin: 2 blocks south of player, on top of highest solid block
         Vec3d playerPos = mc.player.getPos();
@@ -210,6 +212,8 @@ public class BlueprintPlacer {
         if (cursor >= pending.size()) {
             VoidClientMod.LOGGER.info("[BlueprintPlacer] Completed " + currentStructure
                 + ": " + placedBlocks + " placed, " + skippedBlocks + " skipped");
+            // BLACK_MILK Feature 6 (TIME MACHINE): seal the replay.
+            try { com.voidclient.ai.build.BuildRecorder.finish(); } catch (Exception ignored) {}
             // OBSIDIAN_HAND Wave 3 (ECHO): blueprint-done chime (paired with
             // the existing "Build complete:" chat injection in
             // AiOrchestrator at line 203).
@@ -262,6 +266,9 @@ private void placeBlock(SchematicLibrary.BlockEntry entry) {
                 if (undoStack.size() >= MAX_UNDO) undoStack.removeFirst();
                 undoStack.push(new UndoEntry(worldPos, previousBlock));
                 placedBlocks++;
+                // BLACK_MILK Feature 6 (TIME MACHINE): tape the placement.
+                com.voidclient.ai.build.BuildRecorder.recordPlace(
+                    worldPos.getX(), worldPos.getY(), worldPos.getZ(), entry.block);
                 // GLASS_MARROW Vein 3 (HOLLOW): autosave the undo stack every
                 // Nth placement so a mid-build /voidfall stop (which cancels
                 // the job) or a crash can't silently wipe the undo history.

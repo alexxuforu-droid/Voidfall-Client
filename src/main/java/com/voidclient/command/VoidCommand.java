@@ -897,6 +897,47 @@ results.add("§a[PASS] PatternLearner accessible");
                             })
                         )
                     )
+                    // BLACK_MILK Feature 6 (TIME MACHINE): build replay scrubber.
+                    // last (or bare) -> the most recent recording.
+                    .then(ClientCommandManager.literal("replay")
+                        .executes(ctx -> {
+                            var r = com.voidclient.ai.build.BuildRecorder.last();
+                            if (r == null) {
+                                sendMessage("§7No builds recorded yet — run a blueprint first.");
+                                return 0;
+                            }
+                            openReplay(r);
+                            return 1;
+                        })
+                        .then(ClientCommandManager.literal("last")
+                            .executes(ctx -> {
+                                var r = com.voidclient.ai.build.BuildRecorder.last();
+                                if (r == null) {
+                                    sendMessage("§7No builds recorded yet.");
+                                    return 0;
+                                }
+                                openReplay(r);
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("list")
+                            .executes(ctx -> {
+                                var all = com.voidclient.ai.build.BuildRecorder.list();
+                                if (all.isEmpty()) {
+                                    sendMessage("§7No builds recorded yet.");
+                                    return 1;
+                                }
+                                sendMessage("§6=== Build replays (" + all.size() + ") ===");
+                                for (var r : all) {
+                                    sendMessage("§f" + r.id + " §7" + r.structure
+                                        + " · " + r.totalBlocks + " blocks"
+                                        + (r.fullDetail ? "" : " §8(summary)"));
+                                }
+                                sendMessage("§7/voidfall replay last to watch.");
+                                return 1;
+                            })
+                        )
+                    )
                     // BLACK_MILK Feature 5 (WAYFARER): stamina-aware ETA card.
                     // READ-ONLY per the plan — computes + displays, never
                     // moves the player.
@@ -1355,6 +1396,13 @@ results.add("§a[PASS] PatternLearner accessible");
         try {
             com.voidclient.ui.sound.SoundManager.getInstance().playCommandSuccess();
         } catch (Exception ignored) {}
+    }
+
+    /** BLACK_MILK 6 (TIME MACHINE): open a replay in the scrubber screen. */
+    private static void openReplay(com.voidclient.ai.build.BuildRecorder.Replay r) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null) return;
+        mc.execute(() -> mc.setScreen(new com.voidclient.ui.buildreplay.BuildReplayScreen(r)));
     }
 
     /**
