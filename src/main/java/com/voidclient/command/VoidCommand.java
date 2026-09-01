@@ -897,6 +897,46 @@ results.add("§a[PASS] PatternLearner accessible");
                             })
                         )
                     )
+                    // BLACK_MILK Feature 5 (WAYFARER): stamina-aware ETA card.
+                    // READ-ONLY per the plan — computes + displays, never
+                    // moves the player.
+                    .then(ClientCommandManager.literal("wayfarer")
+                        .then(ClientCommandManager.argument("x", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                            .then(ClientCommandManager.argument("y", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                                .then(ClientCommandManager.argument("z", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                                    .executes(ctx -> {
+                                        int x = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "x");
+                                        int y = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "y");
+                                        int z = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "z");
+                                        MinecraftClient mc = MinecraftClient.getInstance();
+                                        if (!com.voidclient.feature.wayfarer.WayfarerHud.armWithPath(mc, x, y, z)) {
+                                            sendError("Wayfarer needs a live player.");
+                                            return 0;
+                                        }
+                                        var player = mc.player;
+                                        int blocks = (int) Math.sqrt(
+                                            (x - player.getX()) * (x - player.getX())
+                                            + (y - player.getY()) * (y - player.getY())
+                                            + (z - player.getZ()) * (z - player.getZ()));
+                                        var report = com.voidclient.feature.wayfarer.PathCostModel.analyzeLive(player, blocks);
+                                        sendMessage("§7Wayfarer: §f" + blocks + " blocks §7-> §f"
+                                            + com.voidclient.core.VoidFormat.durationCompact((long) (report.etaSeconds() * 1000)));
+                                        if (report.warning() != null) {
+                                            sendMessage("\u00a7e" + report.warning());
+                                        }
+                                        return 1;
+                                    })
+                                )
+                            )
+                        )
+                        .then(ClientCommandManager.literal("off")
+                            .executes(ctx -> {
+                                com.voidclient.feature.wayfarer.WayfarerHud.disarm();
+                                sendMessage("Wayfarer off.");
+                                return 1;
+                            })
+                        )
+                    )
                     // BLACK_MILK Feature 4 (DREAM CATCHER): AI morning summaries.
                     // last -> re-read the most recent dream; off|on -> the
                     // flavor toggle. Offline LLM falls back to the template.

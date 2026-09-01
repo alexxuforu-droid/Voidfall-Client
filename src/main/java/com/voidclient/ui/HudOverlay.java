@@ -277,6 +277,11 @@ public class HudOverlay {
         if (com.voidclient.feature.compass.Compass.isActive()) {
             com.voidclient.feature.compass.CompassHud.render(ctx, tr, sw, sh);
         }
+
+        // BLACK_MILK Feature 5 (WAYFARER): the stamina-aware ETA card.
+        if (com.voidclient.feature.wayfarer.WayfarerHud.isActive()) {
+            com.voidclient.feature.wayfarer.WayfarerHud.render(ctx, tr, sw, sh);
+        }
     }
 
     /** GLASS_MARROW Vein 3 (HOLLOW): set when the broken-state strip is clicked. */
