@@ -1,5 +1,38 @@
 # Changelog
 
+## [4.4.0] — BLACK MILK: 11 net-new capabilities
+
+The "does things nobody else does" release — every feature here is a
+real capability, not a tweak. All shipped, one commit each, 373 Java
++ 11 Go tests green.
+
+| # | Feature | One-liner |
+|---|---|---|
+| 1 | **ARCHITECT** | Schematic share codes — `VF-…` text IS the entire build (`be1ae0c`) |
+| 2 | **BESTIARY** | Encounter encyclopedia + kill log, mixin-tracked, privacy-scoped (`ef5d96d`) |
+| 3 | **COMPASS** | First-spawn goal assistant (village/ocean/cave, 5-min + 3-biome exits) (`54d2b9b`) |
+| 4 | **DREAM CATCHER** | AI "what happened while you slept" morning summaries (`64c813d`) |
+| 5 | **WAYFARER** | Stamina-aware path ETA + food run-dry warning — read-only (`445ce16`) |
+| 6 | **TIME MACHINE** | Build replay: tape every placement, scrubber to watch the build rise (`06993e5`) |
+| 7 | **CARTOGRAPHER** | Auto-filling biome map, elevation-tinted, PNG export (`5653b28`) |
+| 8 | **ORACLE** | `PREDICT` AI action — in-memory what-if before risky plans (`740db57`) |
+| 9 | **MENTOR** | Teaching mode: describes, never acts; JSON actions stripped from replies (`a5960fb`) |
+| 10 | **HERMIT** | Virtual personal-instance testing; exit restores everything (`9804478`) |
+| 11 | **WHISPER NET** | LAN multicast chat, ttl=1, off-by-default, auto-mute spam (this commit) |
+
+Also in this release train: the OBSIDIAN HAND follow-up (`a06c7f4`,
+BEACON don't-ask-again honored + confirm blip), GLASS MARROW complete
+(`c03e0b7`…`dc08506`, veins WHISPER/WELD/TIDE/HOLLOW/RIBBON/MIRROR/
+PALM/PRISM), a real Gradle-under-JDK-25 build fix, and a `.gitignore`
+fix that had been silently swallowing source dirs named `build/`.
+
+### BLACK_MILK single-player policy (enforced)
+
+World-heavy features (COMPASS, HERMIT) refuse on public servers at the
+command handler; WHISPER NET is physically never started when joined
+to a non-LAN address; easter eggs remain singleplayer-gated from
+v4.2.0.
+
 ## [4.4.0] — BLACK MILK: Feature 1 "ARCHITECT" (schematic share codes)
 
 The new-capabilities release begins. »Litematica .litematic files are

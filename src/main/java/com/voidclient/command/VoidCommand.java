@@ -897,6 +897,54 @@ results.add("§a[PASS] PatternLearner accessible");
                             })
                         )
                     )
+                    // BLACK_MILK Feature 11 (WHISPER NET): LAN peer chat. UDP multicast
+                    // 239.255.42.42:4242, ttl=1 (never leaves the subnet),
+                    // default OFF with a first-enable warning, never started
+                    // on public servers, 5 msg/sec/peer + auto-mute.
+                    .then(ClientCommandManager.literal("net")
+                        .executes(ctx -> {
+                            MinecraftClient mc = MinecraftClient.getInstance();
+                            if (mc != null) {
+                                mc.execute(() -> mc.setScreen(
+                                    new com.voidclient.feature.whispernet.WhisperNetScreen()));
+                            }
+                            return 1;
+                        })
+                        .then(ClientCommandManager.literal("on")
+                            .executes(ctx -> {
+                                String err = com.voidclient.feature.whispernet.WhisperNet.setEnabled(true, false);
+                                if (err != null && err.startsWith("WARN")) {
+                                    sendMessage("\u00a7e" + err);
+                                    sendMessage("\u00a77run /voidfall net on again to acknowledge.");
+                                    return 1;
+                                }
+                                if (err != null) { sendError(err); return 0; }
+                                sendMessage("Whisper Net ONLINE — peers on this subnet can hear you (ttl 1).");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("off")
+                            .executes(ctx -> {
+                                com.voidclient.feature.whispernet.WhisperNet.setEnabled(false, true);
+                                sendMessage("Whisper Net offline.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("send")
+                            .then(ClientCommandManager.argument("peer", StringArgumentType.word())
+                                .then(ClientCommandManager.argument("message", StringArgumentType.greedyString())
+                                    .executes(ctx -> {
+                                        // peer is accepted for syntax compatibility but
+                                        // multicast is broadcast — one message reaches all.
+                                        String message = StringArgumentType.getString(ctx, "message");
+                                        String err = com.voidclient.feature.whispernet.WhisperNet.sendChat(message);
+                                        if (err != null) { sendError(err); return 0; }
+                                        return 1;
+                                    })
+                                )
+                            )
+                        )
+                    )
                     // BLACK_MILK Feature 10 (HERMIT): personal-instance testing.
                     // enter/exit/status — singleplayer-only per the plan's
                     // hard-disable rule (refuses on servers).
