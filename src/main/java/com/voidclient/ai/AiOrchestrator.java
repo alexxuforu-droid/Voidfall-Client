@@ -531,6 +531,22 @@ private void executeCommand(AiCommand cmd) {
                 injectChat(cmd.reason != null ? cmd.reason : "I can't do that.");
                 transitionTo(State.IDLE);
                 break;
+            case PREDICT: {
+                // BLACK_MILK Feature 8 (ORACLE): in-memory what-if over the
+                // predictive models. The world is never touched.
+                if (PredictiveOracle.exceedsReliableDepth(cmd.radius)) {
+                    injectChat("Too far to predict reliably (max 5 ticks).");
+                    transitionTo(State.IDLE);
+                    break;
+                }
+                PredictiveOracle.Prediction pr = PredictiveOracle.predict(cmd.predictQuery, cmd.radius);
+                injectChat("\u00a77" + pr.narrative()
+                    + " [sim " + pr.depth() + " ticks -> hp " + pr.hpAfter()
+                    + ", food " + pr.foodAfter()
+                    + ", threat " + Math.round(pr.threatLevel() * 100) + "%]");
+                transitionTo(State.IDLE);
+                break;
+            }
         }
     }
 
@@ -841,6 +857,7 @@ private void executeCommand(AiCommand cmd) {
         sb.append("- If you don't know an answer, return ASK_CLARIFY. Never invent actions or coordinates.\n");
         sb.append("- You never act on the world directly; each action delegates to a module or service.\n");
         sb.append("- Safety: refuse to fly/teleport/creative on multiplayer servers. Use NO_OP with a reason.\n");
+        sb.append("- PREDICT runs in-memory what-if simulation (max depth 5). Use it BEFORE risky multi-step plans to preview outcomes; it never changes the world.\n");
         sb.append("- ENGAGE_TARGET is ONLY for mobs the player explicitly names as hostile. For ambiguous targets (players, pets, villagers) return NO_OP with a reason instead.\n");
         sb.append("- MINE_BLOCK near a player waypoint named \"base\" (within 32 blocks) is refused by the orchestrator. If the player wants to mine there, tell them to move or rename the waypoint first.\n\n");
 
@@ -862,6 +879,7 @@ private void executeCommand(AiCommand cmd) {
         sb.append("- {\"action\":\"GUARD_AREA\",\"radius\":<n>}\n");
         sb.append("- {\"action\":\"FISH\"}\n");
         sb.append("- {\"action\":\"BREED_ANIMALS\"}\n");
+        sb.append("- {\"action\":\"PREDICT\",\"predict_query\":\"<what-if>\",\"radius\":<depth 1-5>}\n");
         sb.append("- {\"action\":\"ASK_CLARIFY\",\"question\":\"<text>\"}\n");
         sb.append("- {\"action\":\"NO_OP\",\"reason\":\"<text>\"}\n\n");
 

@@ -37,6 +37,8 @@ public class AiCommand {
     // Meta
     public String question;          // ASK_CLARIFY
     public String reason;            // NO_OP
+    // BLACK_MILK 8 (ORACLE)
+    public String predictQuery;       // PREDICT: the what-if to simulate
     /** Nested sub-actions for PLAN. Each element is the JSON object as the LLM sent it. */
     public List<AiCommand> subActions;
 
@@ -60,6 +62,8 @@ public class AiCommand {
             optString(obj, "resource",    s -> cmd.resource = s);
             optString(obj, "question",    s -> cmd.question = s);
             optString(obj, "reason",      s -> cmd.reason = s);
+            optString(obj, "predict_query", s -> cmd.predictQuery = s);
+            optString(obj, "predictQuery",  s -> cmd.predictQuery = s);
             optString(obj, "craft_item",  s -> cmd.craftItem = s);
             optString(obj, "craftItem",   s -> cmd.craftItem = s);
             optString(obj, "mblock",      s -> cmd.mblock = s);
@@ -114,6 +118,7 @@ public class AiCommand {
             case GUARD_AREA:        return radius != null && radius > 0;
             case FISH:              return true;
             case BREED_ANIMALS:     return true;
+            case PREDICT:           return predictQuery != null && !predictQuery.isBlank();
             case PLAN:              return subActions != null && !subActions.isEmpty();
             case ASK_CLARIFY:       return question != null && !question.isBlank();
             case NO_OP:             return true;

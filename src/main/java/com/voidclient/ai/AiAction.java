@@ -37,6 +37,8 @@ public enum AiAction {
     // World interaction
     FISH,
     BREED_ANIMALS,
+    // Simulation (BLACK_MILK 8 ORACLE)
+    PREDICT,
     // Meta
     PLAN,
     ASK_CLARIFY,
