@@ -199,10 +199,16 @@ public class ConfirmOverlay extends VoidScreen {
         }
 
         if (mouseX >= noX && mouseX <= noX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
+            try {
+                com.voidclient.ui.sound.SoundManager.getInstance().playClick();
+            } catch (Exception ignored) {}
             decide(false);
             return true;
         }
         if (mouseX >= yesX && mouseX <= yesX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
+            try {
+                com.voidclient.ui.sound.SoundManager.getInstance().playClick();
+            } catch (Exception ignored) {}
             decide(true);
             return true;
         }

@@ -459,17 +459,22 @@ public class BrowserOverlay {
     public boolean onMouseClick(double x, double y, int button) {
         if (!isAlive()) return false;
 
-        // Nav buttons
+        // Nav buttons — SILK_LACQUER Wave 3 (VOICE): each now clicks
+        // (they were silent; the browser open/close blips exist but the
+        // in-panel nav was mute).
         if (isOverCloseButton(x, y)) {
+            uiClick();
             close();
             return true;
         }
         if (isOverBackButton(x, y) && browser.canGoBack()) {
+            uiClick();
             browser.goBack();
             currentUrl = browser.getURL();
             return true;
         }
         if (isOverForwardButton(x, y) && browser.canGoForward()) {
+            uiClick();
             browser.goForward();
             currentUrl = browser.getURL();
             return true;
@@ -504,6 +509,13 @@ public class BrowserOverlay {
         }
 
         return false;
+    }
+
+    /** SILK_LACQUER Wave 3 (VOICE): shared UI-click blip for browser panel controls. */
+    private static void uiClick() {
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playClick();
+        } catch (Throwable ignored) {}
     }
 
     /** Check if a point is over any of the 3 nav buttons (close/back/forward). */

@@ -968,12 +968,14 @@ results.add("§a[PASS] PatternLearner accessible");
                                     return 0;
                                 }
                                 sendMessage("Hermit session open — everything from here is virtual. /voidfall hermit exit restores all.");
+                                playFeatureSuccess();
                                 return 1;
                             })
                         )
                         .then(ClientCommandManager.literal("exit")
                             .executes(ctx -> {
                                 sendMessage(com.voidclient.feature.hermit.HermitManager.exit());
+                                playFeatureSuccess();
                                 return 1;
                             })
                         )
@@ -1016,6 +1018,7 @@ results.add("§a[PASS] PatternLearner accessible");
                                 if (px > 0) {
                                     sendMessage("Map exported: " + dest.getName()
                                         + " (" + px + " chunk pixels)");
+                                    playFeatureSuccess();
                                 } else {
                                     sendError("Map export failed — walk around first so chunks get sampled.");
                                 }
@@ -1196,6 +1199,7 @@ results.add("§a[PASS] PatternLearner accessible");
                             .executes(ctx -> {
                                 com.voidclient.feature.bestiary.Bestiary.clear();
                                 sendMessage("Bestiary wiped.");
+                                playFeatureSuccess();
                                 return 1;
                             })
                         )
@@ -1271,6 +1275,7 @@ results.add("§a[PASS] PatternLearner accessible");
                                     sendMessage("Imported schematic '" + finalName + "' ("
                                         + decoded.entries().size() + " blocks). Build it with:");
                                     sendMessage("§f/voidfall blueprint " + finalName);
+                                    playFeatureSuccess();
                                     return 1;
                                 })
                             )
@@ -1524,10 +1529,19 @@ results.add("§a[PASS] PatternLearner accessible");
         } catch (Exception ignored) {}
     }
 
+    /** SILK_LACQUER Wave 3 (VOICE): the ECHO success pairing for the
+     *  BLACK_MILK feature commands that previously completed silently. */
+    private static void playFeatureSuccess() {
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playCommandSuccess();
+        } catch (Exception ignored) {}
+    }
+
     /** BLACK_MILK 6 (TIME MACHINE): open a replay in the scrubber screen. */
     private static void openReplay(com.voidclient.ai.build.BuildRecorder.Replay r) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc == null) return;
+        playFeatureSuccess();
         mc.execute(() -> mc.setScreen(new com.voidclient.ui.buildreplay.BuildReplayScreen(r)));
     }
 

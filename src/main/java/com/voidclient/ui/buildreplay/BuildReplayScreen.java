@@ -131,17 +131,20 @@ public class BuildReplayScreen extends VoidScreen {
             if (mouseX >= PADDING && mouseX <= PADDING + btnW) {
                 step = Math.max(0, step - 1);
                 playing = false;
+                click();
                 return true;
             }
             int playX = (this.width - btnW) / 2;
             if (mouseX >= playX && mouseX <= playX + btnW) {
                 playing = !playing;
                 lastAdvanceAt = System.currentTimeMillis();
+                click();
                 return true;
             }
             int nextX = this.width - PADDING - btnW;
             if (mouseX >= nextX && mouseX <= nextX + btnW) {
                 step = Math.min(n, step + 1);
+                click();
                 return true;
             }
         }
@@ -151,9 +154,17 @@ public class BuildReplayScreen extends VoidScreen {
         if (mouseY >= barY - 8 && mouseY <= barY + 12 && mouseX >= PADDING && mouseX <= PADDING + barW) {
             step = (int) ((mouseX - PADDING) / (double) barW * n);
             step = Math.max(0, Math.min(n, step));
+            click();
             return true;
         }
         return true;
+    }
+
+    /** SILK_LACQUER Wave 3 (VOICE): the screen joins the sound matrix. */
+    private static void click() {
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playClick();
+        } catch (Throwable ignored) {}
     }
 
     @Override

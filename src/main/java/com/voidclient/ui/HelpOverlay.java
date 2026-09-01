@@ -195,21 +195,33 @@ public class HelpOverlay extends VoidScreen {
         if (keyCode == 262 /* RIGHT */ || keyCode == 335 /* KP_ENTER */ || keyCode == 257 /* ENTER */) {
             // Page down
             scroll += 5;
+            softClick();
             return true;
         }
         if (keyCode == 263 /* LEFT */) {
             scroll -= 5;
+            softClick();
             return true;
         }
         if (keyCode == 264 /* DOWN */) {
             scroll++;
+            softClick();
             return true;
         }
         if (keyCode == 265 /* UP */) {
             scroll--;
+            softClick();
             return true;
         }
         return false;
+    }
+
+    /** SILK_LACQUER Wave 3 (VOICE): keyboard navigation clicks too —
+     *  the hover-bus blip (45% volume) per the ECHO H11 rule. */
+    private static void softClick() {
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playHover(1.4f);
+        } catch (Throwable ignored) {}
     }
 
     @Override

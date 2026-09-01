@@ -116,6 +116,10 @@ public class MentorScreen extends VoidScreen {
         String q = input.trim();
         input = "";
         if (q.isEmpty()) return;
+        // SILK_LACQUER Wave 3 (VOICE): sending a question clicks.
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playClick();
+        } catch (Throwable ignored) {}
         history.add(new String[]{"you", q});
         // The mentor reply arrives via chat injection (sanitized); also
         // mirror it into this screen's history via the ask path.
