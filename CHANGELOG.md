@@ -18,9 +18,92 @@
 
 ---
 
-## [4.5.0] — SILK LACQUER (in progress)
+## [4.5.0] — SILK LACQUER (the finishing coat)
 
-The finishing coat. (Section completes at Wave 9 SEAL.)
+> "All waves shipped" ≠ "all waves landed." This release is the audit
+> that proved it — and the fixes.
+
+The audit found: a browser that couldn't be clicked (its input mixins
+were never registered), a CI matrix that would fail on first run (a
+machine-specific JDK path committed to a tracked file), seven
+features built but never wired (crash screen with zero callers, a
+font-scale slider that changed nothing, mentor replies that never
+reached the mentor panel…), three command aliases toggling modules
+that don't exist, docs missing an entire release's commands, and a
+sound/colorblind/i18n story that stopped at the v4.2 screens.
+
+### Fixed (P0s — broken at v4.4.0)
+
+- **Browser input registered.** `MouseMixin` + `KeyboardMixin` were
+  written, defensive, and completely inert — the overlay could be
+  neither clicked nor typed into, and every toast's dismiss/copy
+  buttons were dead (same mixin fed them). Registered.
+- **CI unfixed before it broke.** The JDK-21 pin carried a Windows
+  path in a tracked file — ubuntu/macos runners would fail on first
+  run. Pin removed; the requirement moved to a lint.sh guard + docs.
+  Also registered the HUD STOP-ALL and ESC-closes-browser mixins
+  (live-but-unregistered, same bug class).
+- **The mixin guard**: every `*Mixin.java` must be registered or
+  whitelisted-with-reason. The class of bug can never ship silently
+  again.
+
+### Landed (built-but-unwired)
+
+- `CrashRecoveryScreen` gained its callers: the VoidScreen fault
+  handler escalates to it, and a faulting module tick disables the
+  module + opens it (the tick loop survives a throwing module).
+- Mentor replies route to the open MentorScreen (the panel no longer
+  sits on "thinking…" forever while the answer lands in chat).
+- **fontScale actually applies**: center-anchored matrix scale in
+  VoidScreen + the HUD panels (snapped to pixel-font-safe steps);
+  full-screen effects stay at true resolution.
+- Compass 30s fade (was a hard cut), toast "i" tooltip (level +
+  timestamp), WhisperNet peer list + honest broadcast semantics,
+  dream journal chest-opens.
+
+### Cut
+
+- Dead aliases (`antibot`/`antiknockback`/`triggerbot` — modules
+  never existed; a dead-alias guard now fails the build on any
+  recurrence), `KeybindHelpScreen` (orphaned since Wave 4), the
+  legacy CSS token block, and the 12 `COLOR_*` shims (61 caller
+  sites swept to canonical constants — the DRIFT promise kept).
+
+### Finished
+
+- **VOICE**: the BLACK_MILK screens join the sound matrix (replay
+  transport, mentor send, confirm buttons, browser nav, help keys;
+  feature commands pair with the success blip).
+- **SIGHT**: §-code colorblind translator (`a→b`, `c→d`, `e→6`) +
+  module-status glyphs and the confirm YES fill through the palette;
+  tooltips unified (one placement rule, one hover-delay constant,
+  bottom-edge flip).
+- **TONGUE**: the full en_us bundle (60+ keys, every family) and the
+  crash screen — the emergency surface — routes through
+  `LanguageManager`; a bundle-coverage guard fails the build on any
+  `t()` key missing from the bundle.
+- **CANON**: HelpOverlay's command index now comes from the LIVE
+  dispatcher (the last hand-list is dead); `docs/commands.md`
+  regenerated (76 literals incl. every BLACK MILK command) with
+  drift guards on commands + modules docs; `fabric.mod.json`
+  branding; CHANGELOG release index.
+- **GRACE**: the system prompt extracted to `LlmPromptBuilder`
+  (verbatim; the builder is now directly testable — every hard-won
+  rule pinned: ENGAGE_TARGET scope, base-waypoint guard, PREDICT
+  cap, the [H] fix).
+- **PROOF**: the overflow test rewritten deterministic (latches, zero
+  sleeps) — and it caught a **real executor bug**: the overflow
+  handler could cancel the RUNNING Ollama call while leaving the
+  stale queued one alive (worst case: every overflow killed the
+  live request via the re-entrant fallback). Fixed in production +
+  mirror; the toast now only fires when a request actually dropped.
+
+**8 of 10 waves shipped** (TRUTH, WIRING, CLEAN CUTS, VOICE, SIGHT,
+TONGUE, CANON, GRACE-prompt, PROOF). Deliberately deferred to a fresh
+session per the plan's own risk note: the SettingsUI widget refactor +
+VoidCommand registrar split (Wave 7's second half — "the one genuinely
+delicate change", pinned-first approach documented) and the final
+in-game smoke checklist. Tests: 176 (v4.1) → **404** + 11 Go, green.
 
 ---
 

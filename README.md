@@ -1,17 +1,45 @@
 # Voidfall Client
 
-A Fabric mod for Minecraft 1.21.1 adding a soft-themed HUD, module system, and an in-game browser + AI assistant.
+A Fabric mod for Minecraft 1.21.1: 28 modules, a local-LLM AI co-pilot with 20 actions, blueprint building with replay, an in-game browser, and a finishing coat of accessibility + polish.
 
 ---
 
 ## What it does
 
-- **HUD overlay** — top-left active modules, top-right stats (HP/hunger/XP/armor), bottom-left session strip (time/diamonds/blocks). Low-HP void gradient, damage flash, soft hotbar ring on slot change.
-- **Module system** — combat (KillAura, AutoCrystal, Velocity, Reach, AutoBlock, etc.), movement (Fly, Scaffold, NoSlow, Phase, Timer, Elytra), mining (AutoMiner, Nuker, VeinMiner, InstantMine, PacketMine), safety (AutoTotem, NoFall, SafetySystem), utility (AutoBridge, AutoTool, InventorySort, Goto), visual (Freecam, Fullbright). Toggle via keybinds or the in-game UI (`Right Shift` by default).
-- **Settings UI** — searchable tabs: General (theme, GUI scale, notifications, HUD), Controls (keybinds reference), Safety, Automation, Visuals (reduced motion/glow/particles, high contrast, background intensity, starfield intensity).
-- **Stop button** — click **STOP ALL** in the modules panel footer to instantly disable every module; warning toast confirms.
-- **Browser overlay** — press `B` to open a CEF-backed browser panel (854×480 default). Powered by [MCEF (Keksuccino's fork)](https://modrinth.com/mod/mcef-keksuccino), which embeds Chromium 151 and handles the runtime download automatically on first use. Press `X` / `Esc` / click ✕ to close. `G` cycles quality: 360p (640×360) / 480p (854×480, default) / 720p (1280×720). Address bar shows the current URL; click `←` / `→` to navigate history. Resize grip in the bottom-right corner. Bookmarks: YouTube, Pollinations, GitHub, Startpage.
-- **AI assistant** — off by default. Configure an Ollama endpoint (`http://localhost:11434`) and model (default `qwen2.5:1.5b`) in the launcher's AI settings. Type natural-language commands in chat ("build me a castle", "gather 64 wood", "attack nearest player"). The AI orchestrates existing modules (capped at level 1 on servers).
+- **HUD overlay** — top-left active modules, top-right stats (HP/hunger/XP/armor), bottom-left session strip (time/diamonds/blocks). Low-HP void gradient, damage flash, soft hotbar ring on slot change. fontScale slider, colorblind-safe palette, persistent broken-state strip.
+- **Module system** — 28 modules across 8 categories (combat, mining, movement, travel, utility, storage, safety, visual). Toggle via keybinds or the in-game UI. Per-module settings, power levels, destructive-set BEACON confirmations on servers.
+- **AI co-pilot (20 actions)** — off by default; runs a local Ollama model. 19 orchestrator actions incl. `PLAN` chains, `PREDICT` (in-memory what-if simulation), plus **Mentor mode** (teaches, never acts — JSON actions stripped from every reply). The module list in the prompt is generated from the live registry so it can't drift.
+- **Blueprint building + replay** — 35+ schematics, speed modes, undo stack with autosave, and the TIME MACHINE replay scrubber (watch any build rise tick-by-tick).
+- **Share codes (ARCHITECT)** — `/voidfall schematic export` prints a `VF-…` code that IS the entire build; import registers it locally. No cloud, no files.
+- **The BLACK MILK features** — bestiary (encounter encyclopedia), compass (first-spawn goal assistant), dream catcher (AI morning summaries), wayfarer (stamina-aware ETA), cartographer (biome map + PNG export), hermit (virtual instance testing), whisper net (LAN multicast chat, ttl=1).
+- **Browser overlay** — CEF-backed panel (`B` open, `X` close, `G` quality). Powered by [MCEF](https://modrinth.com/mod/mcef-keksuccino).
+- **Safety rails** — BEACON confirmations on destructive actions, local-only opt-in telemetry (OFF default, zero PII, zero network, `show`/`clear` transparency), a crash-recovery screen, and the mixin/dead-alias/doc-drift guard test suite (404 tests) that keeps every one of these claims honest.
+
+## The launcher
+
+Go binary with the curated model list (5 tiers), one-click Ollama install, GPU backend selection + restart, AI doctor, log copy buttons, 3-OS CI with a 25 MB release-size budget.
+
+## Build
+
+```bash
+# JDK 21 required (the Gradle daemon must run on 21)
+./gradlew clean build
+```
+
+Output: `build/libs/voidfall-client-<version>.jar`. Launcher: `scripts/build-launcher.sh` (enforces the size budget). Lint gate: `scripts/lint.sh` (+ `scripts/install-hooks.sh` for pre-commit).
+
+## Docs
+
+`docs/commands.md` (drift-guarded, generated from the live dispatcher) · `docs/modules.md` · `docs/keybinds.md` · `docs/config-layout.md` · `docs/validation-spec.md` · `launcher/STYLE.md` · `src/main/java/com/voidclient/ui/render/typography-spec.md`
+
+## Release history
+
+- **4.5.0 SILK LACQUER** — the finishing coat: wired what shipped unwired, cut what was dead, sealed the seams with guards
+- **4.4.0 BLACK MILK** — 11 net-new capabilities (nobody else does these)
+- **4.3.0 GLASS MARROW** — invisible polish: latency, data hygiene, error recovery, telemetry, a11y, CI
+- **4.2.0 OBSIDIAN HAND** — visible polish: keycaps, sounds, onboarding, confirmations, colors
+- **4.1.0 AI Expansion** — 17 actions, PLAN chains, the curated launcher list
+- **4.0.x** — the foundation
 
 ---
 
