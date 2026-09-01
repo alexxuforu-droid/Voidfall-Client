@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha1"
 	"crypto/sha256"
 	"embed"
@@ -538,13 +539,35 @@ func main() {
 	logf("VOIDFALL LAUNCHER — %s", urlStr)
 	logf("root=%s", root)
 
+	server := &http.Server{Handler: secureHandler(mux), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	serverErr := make(chan error, 1)
+	go func() { serverErr <- server.Serve(ln) }()
+
+	// VOIDFRAME Phase A (SHELL): a real desktop window on Windows instead
+	// of `cmd /c start` opening a browser tab. WebView2 requires the main
+	// thread, so the HTTP server runs on its own goroutine (above). When the
+	// window closes we shut down and exit cleanly (defer releases the lock).
+	if shellAvailable() {
+		runNativeWindow(urlStr)
+		logf("window closed — shutting down")
+		// os.Exit skips defers, so release the instance lock explicitly
+		// (the deferred one at main() stays for the non-window paths).
+		releaseInstanceLock()
+		// SSE streams (game events, AI pull) can block a graceful Shutdown
+		// forever; cap it at 2s then exit. The OS reaps the rest.
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = server.Shutdown(ctx)
+		logf("exiting")
+		os.Exit(0)
+	}
+
+	// Non-Windows: browser fallback + the server stays on the main thread.
 	go func() {
 		time.Sleep(400 * time.Millisecond)
 		openWindow(urlStr)
 	}()
-
-	server := &http.Server{Handler: secureHandler(mux), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
-	if err := server.Serve(ln); err != nil {
+	if err := <-serverErr; err != nil {
 		logf("server exit: %v", err)
 	}
 }
