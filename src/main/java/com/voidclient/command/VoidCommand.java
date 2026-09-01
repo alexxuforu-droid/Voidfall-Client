@@ -897,6 +897,36 @@ results.add("§a[PASS] PatternLearner accessible");
                             })
                         )
                     )
+                    // BLACK_MILK Feature 4 (DREAM CATCHER): AI morning summaries.
+                    // last -> re-read the most recent dream; off|on -> the
+                    // flavor toggle. Offline LLM falls back to the template.
+                    .then(ClientCommandManager.literal("dream")
+                        .executes(ctx -> {
+                            var dreams = com.voidclient.feature.dreamcatcher.SleepJournal.loadDreams();
+                            if (dreams.isEmpty()) {
+                                sendMessage("§7No dreams recorded yet — sleep in a bed and see.");
+                            } else {
+                                var d = dreams.get(dreams.size() - 1);
+                                sendMessage("§5Last dream (" + com.voidclient.feature.dreamcatcher.SleepJournal.dreamDate(d) + "):");
+                                sendMessage("§f" + d.summary);
+                            }
+                            return 1;
+                        })
+                        .then(ClientCommandManager.literal("off")
+                            .executes(ctx -> {
+                                com.voidclient.VoidClientMod.setDreamFeature(false);
+                                sendMessage("Dream summaries off.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("on")
+                            .executes(ctx -> {
+                                com.voidclient.VoidClientMod.setDreamFeature(true);
+                                sendMessage("Dream summaries on — sweet dreams.");
+                                return 1;
+                            })
+                        )
+                    )
                     // BLACK_MILK Feature 3 (COMPASS): first-spawn goal assistant.
                     // Singleplayer/LAN only per the plan's single-player
                     // policy — refuses on servers.

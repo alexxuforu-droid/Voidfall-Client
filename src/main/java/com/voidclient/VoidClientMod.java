@@ -245,6 +245,28 @@ public class VoidClientMod implements ClientModInitializer {
                 }
             } catch (Exception ignored) {}
 
+            // BLACK_MILK Feature 4 (DREAM CATCHER): poll the sleep-state
+            // transition — isSleeping() edge detection, no mixin needed.
+            // While asleep, ambient world events are journaled by the
+            // listeners below; on wake the AI (or the template) narrates.
+            try {
+                boolean sleeping = client.player.isSleeping();
+                if (sleeping && !wasSleepingLastTick) {
+                    com.voidclient.feature.dreamcatcher.SleepJournal.noteSleepStart();
+                } else if (!sleeping && wasSleepingLastTick && dreamFeatureOn) {
+                    com.voidclient.feature.dreamcatcher.DreamGenerator.onWake();
+                }
+                wasSleepingLastTick = sleeping;
+            } catch (Exception ignored) {}
+
+            // DREAM CATCHER ambient journaling: nearby sounds + interactions
+            // while asleep (mob noises, chest opens) — sampled cheaply.
+            try {
+                if (com.voidclient.feature.dreamcatcher.SleepJournal.isAsleep() && dreamFeatureOn) {
+                    journalAmbience(client);
+                }
+            } catch (Exception ignored) {}
+
             // ESP renderer animation timer
             ESPRenderer.getInstance().tick();
 
@@ -381,15 +403,62 @@ public class VoidClientMod implements ClientModInitializer {
         BrowserOverlay.getInstance().close();
     }
 
-    /** OBSIDIAN_HAND Wave 4 (FORK): first-time onboarding fire-once. */
-    private static volatile boolean onboardingChecked = false;
+    /** BLACK_MILK 4 (DREAM CATCHER): sample nearby world events while asleep. */
+    private void journalAmbience(MinecraftClient client) {
+        // Sample every 40 ticks (2s) — cheap, flavor-only fidelity.
+        if (++ambienceSampleTick < 40) return;
+        ambienceSampleTick = 0;
+        try {
+            var player = client.player;
+            var world = client.world;
+            if (player == null || world == null) return;
+            // Nearby hostiles = "mob sounds"; open chests = "chest" events.
+            int hostiles = 0;
+            String nearest = null;
+            for (var e : world.getEntities()) {
+                if (e instanceof net.minecraft.entity.mob.HostileEntity h
+                    && e.squaredDistanceTo(player) < 24 * 24) {
+                    hostiles++;
+                    if (nearest == null) nearest = h.getName().getString();
+                }
+            }
+            if (hostiles > 0) {
+                com.voidclient.feature.dreamcatcher.SleepJournal.record("mob_sound",
+                    (hostiles == 1 ? "a " + (nearest == null ? "creature" : nearest)
+                        : hostiles + " creatures, nearest " + (nearest == null ? "?" : nearest)));
+            }
+            // Redstone ambient: a passing click probability scaled by night
+            // events is too speculative to sample without a hook; keep it
+            // factual and skip unless hostiles/chests were seen.
+        } catch (Throwable ignored) {}
+    }
+
+    /** /voidfall dream on|off — the flavor toggle. */
+    public static void setDreamFeature(boolean on) {
+        dreamFeatureOn = on;
+    }
+
+    public static boolean isDreamFeatureOn() {
+        return dreamFeatureOn;
+    }
+
+
 
     /** BLACK_MILK 3 (COMPASS): auto-activate the assistant once per world join. */
     private static volatile boolean compassArmedForWorld = false;
 
+    // BLACK_MILK 4 (DREAM CATCHER): sleep-edge detection + ambient sampling.
+    private static boolean wasSleepingLastTick = false;
+    private static boolean dreamFeatureOn = true; // /voidfall dream off toggles
+    private static int ambienceSampleTick = 0;
+    private static java.util.Random ambienceRandom = new java.util.Random();
+
     // GLASS_MARROW Vein 6 (RIBBON): tick sampler + heartbeat cadence.
     private static long lastTickNanos = 0L;
     private static int telemetryHeartbeat = 0;
+
+    /** OBSIDIAN_HAND Wave 4 (FORK): first-time onboarding fire-once. */
+    private static volatile boolean onboardingChecked = false;
 
     /** Reset the one-shot gate so {@link #tryFireOnboarding} can fire again. */
     public static void resetOnboardingGate() {
