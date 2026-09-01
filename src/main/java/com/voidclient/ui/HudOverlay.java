@@ -272,6 +272,11 @@ public class HudOverlay {
                     VoidRender.withAlpha(VoidRender.WARN, 255));
             }
         }
+
+        // BLACK_MILK Feature 3 (COMPASS): the first-spawn goal marker.
+        if (com.voidclient.feature.compass.Compass.isActive()) {
+            com.voidclient.feature.compass.CompassHud.render(ctx, tr, sw, sh);
+        }
     }
 
     /** GLASS_MARROW Vein 3 (HOLLOW): set when the broken-state strip is clicked. */

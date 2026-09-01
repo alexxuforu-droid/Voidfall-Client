@@ -897,6 +897,52 @@ results.add("§a[PASS] PatternLearner accessible");
                             })
                         )
                     )
+                    // BLACK_MILK Feature 3 (COMPASS): first-spawn goal assistant.
+                    // Singleplayer/LAN only per the plan's single-player
+                    // policy — refuses on servers.
+                    .then(ClientCommandManager.literal("compass")
+                        .executes(ctx -> {
+                            var c = com.voidclient.feature.compass.Compass.currentGoal();
+                            if (com.voidclient.core.SafetyContext.isServer()) {
+                                sendError("Compass is a singleplayer/LAN feature — the void keeps its secrets on servers.");
+                                return 0;
+                            }
+                            sendMessage("§7Compass: " + (com.voidclient.feature.compass.Compass.isActive()
+                                ? "§aactive" : "§7off")
+                                + (c != null ? " §7-> §f" + c.label() : ""));
+                            return 1;
+                        })
+                        .then(ClientCommandManager.literal("on")
+                            .executes(ctx -> {
+                                if (com.voidclient.core.SafetyContext.isServer()) {
+                                    sendError("Compass is singleplayer/LAN only.");
+                                    return 0;
+                                }
+                                com.voidclient.feature.compass.Compass.activate();
+                                sendMessage("Compass on — watch the top of the screen.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("off")
+                            .executes(ctx -> {
+                                com.voidclient.feature.compass.Compass.deactivate();
+                                sendMessage("Compass off.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("next")
+                            .executes(ctx -> {
+                                var g = com.voidclient.feature.compass.Compass.currentGoal();
+                                if (g == null) {
+                                    sendMessage("§7No goal — run /voidfall compass on first.");
+                                } else {
+                                    sendMessage("§7Goal: §f" + g.label() + " §7at §f"
+                                        + g.x() + ", " + g.z());
+                                }
+                                return 1;
+                            })
+                        )
+                    )
                     // BLACK_MILK Feature 2 (BESTIARY): the encounter encyclopedia.
                     // open -> the screen; <name> -> a chat summary;
                     // clear -> wipe (local data only, never transmitted).

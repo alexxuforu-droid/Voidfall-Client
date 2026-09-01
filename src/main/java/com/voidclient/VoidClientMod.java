@@ -227,6 +227,24 @@ public class VoidClientMod implements ClientModInitializer {
                 }
             }
 
+            // BLACK_MILK Feature 3 (COMPASS): first-spawn assistant.
+            // Singleplayer/LAN only per the plan's single-player policy.
+            try {
+                if (com.voidclient.core.SafetyContext.isLocal()) {
+                    if (!compassArmedForWorld) {
+                        // One auto-arm per world join; the Compass
+                        // self-deactivates via timeout or the biome quota.
+                        compassArmedForWorld = true;
+                        com.voidclient.feature.compass.Compass.activate();
+                    }
+                    if (com.voidclient.feature.compass.Compass.isActive()) {
+                        com.voidclient.feature.compass.Compass.tick(client);
+                    }
+                } else {
+                    compassArmedForWorld = false; // reset for the next world
+                }
+            } catch (Exception ignored) {}
+
             // ESP renderer animation timer
             ESPRenderer.getInstance().tick();
 
@@ -365,6 +383,9 @@ public class VoidClientMod implements ClientModInitializer {
 
     /** OBSIDIAN_HAND Wave 4 (FORK): first-time onboarding fire-once. */
     private static volatile boolean onboardingChecked = false;
+
+    /** BLACK_MILK 3 (COMPASS): auto-activate the assistant once per world join. */
+    private static volatile boolean compassArmedForWorld = false;
 
     // GLASS_MARROW Vein 6 (RIBBON): tick sampler + heartbeat cadence.
     private static long lastTickNanos = 0L;
