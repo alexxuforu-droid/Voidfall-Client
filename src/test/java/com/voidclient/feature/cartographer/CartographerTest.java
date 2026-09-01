@@ -47,9 +47,9 @@ class CartographerTest {
         int extreme = Cartographer.elevationTint(0xFFFEFEFE, 320);
         assertEquals(255, (extreme >> 16) & 0xFF);
         int extremeLow = Cartographer.elevationTint(0xFF050505, -64);
-        assertTrue((extremeLow >> 16) & 0xFF >= 0,
-            "clamped low never wraps negative");
-        assertTrue(((extremeLow >> 16) & 0xFF) <= 5, "already-dark stays dark");
+        int lowR = (extremeLow >> 16) & 0xFF;
+        assertTrue(lowR >= 0, "clamped low never wraps negative");
+        assertTrue(lowR <= 5, "already-dark stays dark");
     }
 
     @Test
