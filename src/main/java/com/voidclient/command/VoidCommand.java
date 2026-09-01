@@ -24,6 +24,20 @@ public class VoidCommand {
     // showHelp() can introspect the REAL tree instead of a hand-list.
     private static CommandDispatcher<?> activeDispatcher;
 
+    /**
+     * SILK_LACQUER Wave 6 (CANON): the live command paths for any
+     * introspecting consumer (HelpOverlay's index, docs generation).
+     * Null before registration; consumers must fall back.
+     */
+    public static List<String> liveCommandPaths() {
+        if (activeDispatcher == null) return List.of();
+        try {
+            return com.voidclient.core.CommandIntrospector.renderChatLines(activeDispatcher);
+        } catch (Throwable t) {
+            return List.of();
+        }
+    }
+
     public static void register() {
         try {
             ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {

@@ -2,14 +2,17 @@
   "schemaVersion": 1,
   "id": "voidclient",
   "version": "${version}",
-  "name": "Void Client",
-  "description": "Client-side automation mod for Minecraft",
+  "name": "Voidfall",
+  "description": "The AI co-pilot client: 28 modules, a local-LLM orchestrator with 19 actions, blueprint building with replay, a deuteranopia-safe palette, and a zero-network telemetry policy.",
   "authors": [
     "Void Team"
   ],
+  "contributors": [
+    "Built by humans, orchestrated by Voidfall (the local AI)"
+  ],
   "contact": {
     "homepage": "https://voidclient.com",
-    "sources": "https://github.com/voidclient/void-client"
+    "sources": "https://github.com/anomalyco/opencode"
   },
   "license": "MIT",
   "icon": "assets/voidclient/icon.png",

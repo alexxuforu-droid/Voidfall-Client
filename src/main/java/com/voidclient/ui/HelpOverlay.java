@@ -61,31 +61,20 @@ public class HelpOverlay extends VoidScreen {
             String key = HotkeyManager.keyCodeToName(e.getValue());
             allEntries.add(new Entry("key", e.getKey(), key));
         }
-        // 2. Commands — static list mirroring the /voidfall tree.
-        addCmd("ai on|off|cancel|status|ask|models|doctor", "AI orchestrator");
-        addCmd("browser open|close|navigate", "In-game browser");
-        addCmd("blueprint status|cancel", "Blueprint placer");
-        addCmd("stop", "Stop all modules (BEACON confirms)");
-        addCmd("preset <name>", "Apply a module preset (BEACON confirms)");
-        addCmd("enable <module>", "Enable a module");
-        addCmd("disable <module>", "Disable a module");
-        addCmd("list [query]", "List modules");
-        addCmd("trigger add|remove|list", "Conditional triggers");
-        addCmd("wand", "Spawn the Voidfall Wand");
-        addCmd("hud", "Open HUD editor");
-        addCmd("config import|export <file>", "Config backup/restore");
-        addCmd("doctor", "System health check");
-        addCmd("tour", "Replay the first-time tour");
-        addCmd("help search <query>", "This help (search)");
+        // 2. Commands — SILK_LACQUER Wave 6 (CANON): generated from the LIVE
+        // Brigadier dispatcher via CommandIntrospector (the hand-list had
+        // already drifted once in Wave 6 of the previous plan; the introspector
+        // is the one source of truth). Fallback to nothing pre-registration.
+        for (String path : com.voidclient.command.VoidCommand.liveCommandPaths()) {
+            // Strip the leading "/" the renderer adds; drop bare namespace rows.
+            String cmd = path.startsWith("/") ? path.substring(1) : path;
+            if (cmd.equals("voidfall")) continue;
+            allEntries.add(new Entry("cmd", cmd, ""));
+        }
         // 3. Modules — just names; descriptions would be too much for a filter
         for (String name : ModuleManager.getInstance().getModuleNames()) {
-            allEntries.add(new Entry("module", name, ModuleManager.getInstance()
-                .getModule(name) == null ? "" : ""));
+            allEntries.add(new Entry("module", name, ""));
         }
-    }
-
-    private void addCmd(String cmd, String desc) {
-        allEntries.add(new Entry("cmd", cmd, desc));
     }
 
     private List<Entry> filtered() {

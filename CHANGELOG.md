@@ -1,5 +1,29 @@
 # Changelog
 
+<!-- SILK_LACQUER Wave 6 (CANON): the release index. Sections below are
+     chronological-newest-first; each wave/vein/feature keeps its own
+     detailed entry. -->
+
+- **[4.5.0] — SILK LACQUER** *(in progress)* — the finishing coat
+- **[4.4.0] — BLACK MILK** — 11 net-new capabilities (ARCHITECT, BESTIARY,
+  COMPASS, DREAM CATCHER, WAYFARER, TIME MACHINE, CARTOGRAPHER, ORACLE,
+  MENTOR, HERMIT, WHISPER NET)
+- **[4.3.0] — GLASS MARROW** — 8/8 veins: invisible polish (latency,
+  modularity, data hygiene, error recovery, telemetry, consistency,
+  accessibility, build hygiene)
+- **[4.2.0] — OBSIDIAN HAND** — 8/8 waves: visible polish (keycaps,
+  sounds, onboarding, confirmations, colors, docs, easter eggs)
+- **[4.1.0] — AI Expansion** — 17 actions, PLAN chains, 5-model launcher
+- **[4.0.x] — Foundation** — schematics, browser, polish rounds
+
+---
+
+## [4.5.0] — SILK LACQUER (in progress)
+
+The finishing coat. (Section completes at Wave 9 SEAL.)
+
+---
+
 ## [4.4.0] — BLACK MILK: 11 net-new capabilities
 
 The "does things nobody else does" release — every feature here is a
