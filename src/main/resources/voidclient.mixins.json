@@ -18,7 +18,9 @@
     "GameRendererMixin",
     "KeepAliveMixin",
     "TickManagerMixin",
-    "EntityTrackerMixin"
+    "EntityTrackerMixin",
+    "MouseMixin",
+    "KeyboardMixin"
   ],
   "injectors": {
     "defaultRequire": 1

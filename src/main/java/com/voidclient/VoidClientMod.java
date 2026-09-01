@@ -58,9 +58,23 @@ import org.slf4j.LoggerFactory;
 
 public class VoidClientMod implements ClientModInitializer {
     public static final String MOD_ID = "voidclient";
-    public static final String VERSION = "4.0.0";
+    // SILK_LACQUER Wave 0 (TRUTH): read from fabric.mod.json at class-init
+    // (injected by processResources from gradle.properties) — never a
+    // hand-copied string that rots between releases.
+    public static final String VERSION = resolveVersion();
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-    
+
+    private static String resolveVersion() {
+        try {
+            return net.fabricmc.loader.api.FabricLoader.getInstance()
+                .getModContainer(MOD_ID)
+                .map(c -> c.getMetadata().getVersion().getFriendlyString())
+                .orElse("dev");
+        } catch (Throwable t) {
+            return "dev";
+        }
+    }
+
     private static VoidClientMod INSTANCE;
     
     private KeyBinding quickStartKey;
@@ -86,7 +100,7 @@ public class VoidClientMod implements ClientModInitializer {
     public void onInitializeClient() {
         INSTANCE = this;
         startTime = System.currentTimeMillis();
-        LOGGER.info("Initializing Void Client v4.0.0...");
+        LOGGER.info("Initializing Voidfall v" + VERSION + "...");
         // Brutal genocide: wrap every init in try-catch so one failing system doesn't crash whole mod (Knot error recovery)
         try { config = VoidConfig.load(); } catch (Exception e) { LOGGER.error("Config load failed, using defaults", e); config = VoidConfig.getInstance(); }
         try { VoidRender.setReducedMotion(config.visuals != null && config.visuals.reducedMotion); }
@@ -165,7 +179,7 @@ public class VoidClientMod implements ClientModInitializer {
         try { registerCommands(); } catch (Exception e) { LOGGER.error("Commands failed", e); }
         try { ConnectionWatch.register(); } catch (Exception e) { LOGGER.error("ConnectionWatch failed", e); }
         try { registerShutdownHook(); } catch (Exception e) { LOGGER.error("ShutdownHook failed", e); }
-        LOGGER.info("Void Client v4.0.0 initialized! " + (moduleManager != null ? moduleManager.getModules().size() : 0) + " modules registered");
+        LOGGER.info("Voidfall v" + VERSION + " initialized! " + (moduleManager != null ? moduleManager.getModules().size() : 0) + " modules registered");
     }
     
     private void registerKeybinds() {
