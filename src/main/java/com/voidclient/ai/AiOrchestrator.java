@@ -547,6 +547,64 @@ private void executeCommand(AiCommand cmd) {
                 transitionTo(State.IDLE);
                 break;
             }
+            case INSPECT_CIRCUIT: {
+                // ARTISAN F4 (CIRCUIT) — the VERIFIER tier: read + diagnose.
+                if (!ModelQualityGate.unlocks(com.voidclient.ai.ModelQualityGate.Tier.VERIFIER)) {
+                    injectChat("Circuit inspection needs a 7b+ class model — yours is at the "
+                        + ModelQualityGate.currentTier() + " tier. /voidfall ai capability for the table.");
+                    transitionTo(State.IDLE);
+                    break;
+                }
+                var defects = com.voidclient.feature.circuit.CircuitAnalyzer.inspect(
+                    net.minecraft.client.MinecraftClient.getInstance(),
+                    cmd.inspectRadius != null ? cmd.inspectRadius : 8);
+                if (defects == null) {
+                    injectChat("Circuit inspection unavailable (no world).");
+                } else if (defects.isEmpty()) {
+                    injectChat("No redstone defects found in range — the circuit reads clean.");
+                } else {
+                    injectChat("\u00a77Found " + defects.size() + " issue(s):");
+                    for (var d : defects) {
+                        injectChat("\u00a7e" + d.rule() + " \u00a78@" + d.where()
+                            + " \u00a77— " + d.fix());
+                    }
+                }
+                transitionTo(State.IDLE);
+                break;
+            }
+            case BUILD_CIRCUIT: {
+                // ARTISAN F4 (CIRCUIT) — the DESIGNER tier: template match,
+                // never freeform. Unknown goals describe the closest template.
+                if (!ModelQualityGate.unlocks(com.voidclient.ai.ModelQualityGate.Tier.DESIGNER)) {
+                    injectChat("Circuit designing needs a 12b+ class model — yours is at the "
+                        + ModelQualityGate.currentTier() + " tier. The knowledge + verifier "
+                        + "tiers still work. /voidfall ai capability for the table.");
+                    transitionTo(State.IDLE);
+                    break;
+                }
+                var template = cmd.templateId != null && !cmd.templateId.isBlank()
+                    ? com.voidclient.feature.circuit.CircuitTemplates.all().get(cmd.templateId)
+                    : com.voidclient.feature.circuit.CircuitTemplates.match(cmd.circuitGoal);
+                if (template == null) {
+                    // No hallucinated circuits: describe the library instead.
+                    injectChat("\u00a77No template matches that goal. I can build: "
+                        + com.voidclient.feature.circuit.CircuitTemplates.promptBlock()
+                            .replace("Circuit templates (BUILD_CIRCUIT): ", "")
+                            .replace('\n', ' '));
+                } else {
+                    injectChat("\u00a77Circuit plan \u00a7f" + template.goal() + "\u00a77:");
+                    injectChat("\u00a77  footprint " + template.footprint()
+                        + " · clear space: " + template.clearSpace());
+                    StringBuilder parts = new StringBuilder();
+                    for (String p : template.parts()) parts.append(p).append(", ");
+                    injectChat("\u00a77  parts: \u00a7f" + parts);
+                    injectChat("\u00a77  " + template.notes());
+                    injectChat("\u00a77(This describes the build — assemble it with the "
+                        + "vanilla interactions, or ask me to PLAN the steps.)");
+                }
+                transitionTo(State.IDLE);
+                break;
+            }
             // ================= ARTISAN 1 (HANDS): the generic player verbs =================
             case ATTACK: case USE_ITEM: case INTERACT: case PLACE:
             case DROP: case SELECT_SLOT: case LOOK: case JUMP: {

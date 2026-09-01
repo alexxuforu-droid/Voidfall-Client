@@ -45,6 +45,8 @@ public class AiCommand {
     public Integer slot;               // SELECT_SLOT: 0-8
     public Integer inspectRadius;      // INSPECT_AREA: 1-10 (default 6)
     public Integer tx, ty, tz;         // LOOK / PLACE verb targets
+    public String circuitGoal;         // BUILD_CIRCUIT: the goal phrase
+    public String templateId;         // BUILD_CIRCUIT: optional explicit template
     /** Nested sub-actions for PLAN. Each element is the JSON object as the LLM sent it. */
     public List<AiCommand> subActions;
 
@@ -70,6 +72,10 @@ public class AiCommand {
             optString(obj, "reason",      s -> cmd.reason = s);
             optString(obj, "predict_query", s -> cmd.predictQuery = s);
             optString(obj, "predictQuery",  s -> cmd.predictQuery = s);
+            optString(obj, "circuit_goal", s -> cmd.circuitGoal = s);
+            optString(obj, "circuitGoal",  s -> cmd.circuitGoal = s);
+            optString(obj, "template_id",  s -> cmd.templateId = s);
+            optString(obj, "templateId",   s -> cmd.templateId = s);
             // ARTISAN 1 (HANDS) verb args
             optInt(obj, "tx", i -> cmd.tx = i);
             optInt(obj, "ty", i -> cmd.ty = i);
@@ -146,6 +152,9 @@ public class AiCommand {
             case JUMP:              return true;
             case INSPECT_AREA:      return true;
             case DETAIL_BUILD:      return true; // optional style arg; inspect drives
+            case INSPECT_CIRCUIT:   return true; // the VERIFIER tier's read
+            case BUILD_CIRCUIT:    return (circuitGoal != null && !circuitGoal.isBlank())
+                                       || (templateId != null && !templateId.isBlank());
             case PLAN:              return subActions != null && !subActions.isEmpty();
             case ASK_CLARIFY:       return question != null && !question.isBlank();
             case NO_OP:             return true;

@@ -815,6 +815,18 @@ results.add("§a[PASS] PatternLearner accessible");
                                 return 1;
                             })
                         )
+                        // ARTISAN F4 (CIRCUIT): the model-quality tier table —
+                        // which redstone capabilities the current model unlocks
+                        // and why (user decision 2).
+                        .then(ClientCommandManager.literal("capability")
+                            .executes(ctx -> {
+                                for (String line : com.voidclient.ai.ModelQualityGate
+                                        .capabilityReport().split("\n")) {
+                                    sendMessage(line);
+                                }
+                                return 1;
+                            })
+                        )
                         // ARTISAN F3 (ORNAMENT): the detail slider.
                         // tell = narrate only; suggest = confirm + place;
                         // auto = place lanterns directly (structural rules

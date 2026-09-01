@@ -1,0 +1,57 @@
+{
+  "id": "builtin_redstone",
+  "name": "Redstone (builtin)",
+  "version": "1.0",
+  "enabled": true,
+  "builtin": true,
+  "entries": {
+    "repeater": {
+      "facts": "Delays a redstone signal by 1-4 ticks; locks when powered from the side by another repeater or comparator",
+      "usage": "Right-click to cycle delay; face it AWAY from the source you want to read"
+    },
+    "comparator": {
+      "facts": "Reads container fill level in compare mode; subtracts the side input in subtract mode. Outputs signal strength 0-15",
+      "usage": "Right-click to toggle compare/subtract; the back faces the input being measured"
+    },
+    "observer": {
+      "facts": "Emits a 2-tick pulse when the block it FACES changes state (not when the observer itself is updated)",
+      "usage": "Place it watching the block you want to detect — the face with the crater watches"
+    },
+    "redstone_torch": {
+      "facts": "Inverts its input; burns out permanently if toggled more than ~8 times in a second, then re-lights after ~3s",
+      "usage": "Never power its own mounting block from its own output — the classic burnout trap"
+    },
+    "piston_quasi": {
+      "facts": "Pistons are quasi-connected: a power source one block ABOVE the piston also activates it (BUD behavior)",
+      "usage": "Exploit for BUD switches; avoid by keeping the space above pistons power-free"
+    },
+    "redstone_block": {
+      "facts": "A constant power source (strength 15) that can move with pistons — the movable lever",
+      "usage": "Piston doors and flying machines use it as the portable source"
+    },
+    "t_flip_flop": {
+      "facts": "Turns a momentary button press into a stable toggle — press once on, press again off",
+      "usage": "The repeater-lock trick: two repeaters feeding each other, one locked by the output"
+    },
+    "edge_detector": {
+      "facts": "Converts a long signal into a single clean pulse on its rising (or falling) edge",
+      "usage": "Comparator-subtract or repeater+torch designs — 1 tick wide, no droop"
+    },
+    "hopper_clock": {
+      "facts": "Two hoppers feeding each other pass items back and forth; a comparator reads the count to pulse a line",
+      "usage": "Item count sets the period: 1 item = ~0.4s half-cycle, 5 items ≈ 2s"
+    },
+    "item_sorter": {
+      "facts": "A named-item filter hopper + comparator reads the fill level to divert matching items",
+      "usage": "One row per item type; the filter hopper holds 1-4 of the target item in specific slots"
+    },
+    "bud_switch": {
+      "facts": "Block Update Detector: exploits piston quasi-connectivity to detect block changes without an observer",
+      "usage": "A sticky piston facing up with quasi-power above — updates it when the watched block changes"
+    },
+    "signal_strength": {
+      "facts": "Redstone dust carries strength 15 falling to 0 over 15 blocks; comparators output the fill fraction of the measured container",
+      "usage": "Count blocks when spacing repeaters: 15 dust, then repeat"
+    }
+  }
+}

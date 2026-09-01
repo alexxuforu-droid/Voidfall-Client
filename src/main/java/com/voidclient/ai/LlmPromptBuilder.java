@@ -119,6 +119,12 @@ public final class LlmPromptBuilder {
             + "{\"action\":\"JUMP\"}\n");
         sb.append("- {\"action\":\"INSPECT_AREA\",\"inspect_radius\":<1-10>} — read-only area census; ALWAYS allowed. Use before PLACE/ornament suggestions.\n");
         sb.append("- {\"action\":\"DETAIL_BUILD\"} — inspect + propose detail improvements (RIM/TRIM/FLOOR/LIGHT/SYMMETRY). The player's detail slider decides: TELL narrates, SUGGEST confirms, AUTO places lanterns. Structural rules always describe.\n");
+        // ARTISAN F4 (CIRCUIT): redstone intelligence, tier-gated by model quality.
+        sb.append("- {\"action\":\"INSPECT_CIRCUIT\",\"inspect_radius\":<1-10>} — read + diagnose existing redstone (requires a 7b+ class model).\n");
+        sb.append("- {\"action\":\"BUILD_CIRCUIT\",\"circuit_goal\":\"<goal>\",\"template_id\":\"<optional id>\"} — template-matched circuit plans, never freeform (requires a 12b+ class model). Ask /voidfall ai capability if unsure.\n");
+        try {
+            sb.append(com.voidclient.feature.circuit.CircuitTemplates.promptBlock());
+        } catch (Throwable ignored) {}
         sb.append("- HARD RULE: you have NO access to modules and will NEVER gain it. If a task needs module effects, tell the player to enable them. Any 'ENABLE_MODULE' style output is invalid.\n");
         sb.append("- {\"action\":\"ASK_CLARIFY\",\"question\":\"<text>\"}\n");
         sb.append("- {\"action\":\"NO_OP\",\"reason\":\"<text>\"}\n\n");

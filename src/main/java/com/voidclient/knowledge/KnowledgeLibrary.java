@@ -72,11 +72,34 @@ public final class KnowledgeLibrary {
         return FabricLoader.getInstance().getConfigDir().resolve("voidclient/knowledge");
     }
 
+    /**
+     * ARTISAN F4 (CIRCUIT): builtin packs ship as resources and are copied
+     * to the config dir on first boot so the user can edit/extend them like
+     * any other pack. Idempotent — never overwrites a user-modified file.
+     */
+    static void installBuiltins() {
+        try {
+            Files.createDirectories(dir());
+            String[] builtins = {"builtin_redstone"};
+            for (String id : builtins) {
+                Path target = dir().resolve(id + ".json");
+                if (Files.exists(target)) continue; // user's copy wins
+                var in = KnowledgeLibrary.class.getResourceAsStream(
+                    "/assets/voidclient/knowledge/" + id + ".json");
+                if (in == null) continue;
+                Files.copy(in, target);
+            }
+        } catch (Throwable ignored) {
+            // Builtin install is best-effort; a fresh boot must never fail.
+        }
+    }
+
     /** All packs on disk (id -> pack), newest cache wins for 10s. */
     public static synchronized Map<String, KnowledgePack> all() {
         try {
             long now = System.currentTimeMillis();
             if (cache != null && now - cacheAt < 10_000) return cache;
+            installBuiltins(); // F4: ship the redstone pack on first load
             Map<String, KnowledgePack> out = new TreeMap<>();
             Files.createDirectories(dir());
             try (var s = Files.list(dir())) {

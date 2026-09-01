@@ -41,6 +41,9 @@ public enum AiAction {
     PREDICT,
     // Detailing (ARTISAN 3 ORNAMENT)
     DETAIL_BUILD,
+    // Redstone intelligence (ARTISAN 4 CIRCUIT)
+    INSPECT_CIRCUIT,
+    BUILD_CIRCUIT,
     // Generic player verbs (ARTISAN 1 HANDS)
     ATTACK,
     USE_ITEM,
