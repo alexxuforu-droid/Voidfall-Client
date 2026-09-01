@@ -10,12 +10,12 @@ diverges from the registrations, so it can never silently rot.
 `add` `ai` `ask` `autobridge` `autonomy` `bestiary` `blink` `blueprint`
 `browser` `cancel` `chain` `clear` `close` `coffee` `compass` `config`
 `credits` `disable` `doctor` `dream` `enable` `enter` `export` `help`
-`hermit` `hotkey` `hud` `hug` `import` `killaura` `konami` `last` `list`
-`map` `mentor` `models` `moduletest` `modules` `navigate` `net` `next`
-`off` `on` `open` `pause` `preset` `quality` `recovery` `remove` `replay`
-`restore` `resume` `schematic` `search` `selftest` `send` `show` `start`
-`status` `stop` `telemetry` `toggle` `tour` `trigger` `unbind` `use`
-`wand` `wayfarer` `waypoint`
+`hermit` `hotkey` `hud` `hug` `import` `killaura` `knowledge` `konami`
+`last` `list` `map` `mentor` `models` `moduletest` `modules` `navigate`
+`net` `next` `off` `on` `open` `pause` `preset` `quality` `recovery`
+`remove` `replay` `restore` `resume` `schematic` `search` `selftest`
+`send` `show` `start` `status` `stop` `telemetry` `toggle` `tour`
+`trigger` `unbind` `use` `wand` `wayfarer` `waypoint`
 <!-- DOCS:MANIFEST-END -->
 
 Flags: **[confirm]** opens the BEACON confirmation modal on multiplayer
@@ -109,6 +109,9 @@ servers; **[SP]** = singleplayer/LAN only (refuses on public servers).
 |---|---|
 | `/voidfall config export` / `import <file>` | Full-state backup/restore — import **[confirm, irreversible]** |
 | `/voidfall telemetry on\|off\|status\|show\|clear` | Local-only opt-in telemetry |
+| `/voidfall knowledge list\|info\|enable\|disable\|reload` | Installable knowledge packs for other mods |
+| `/voidfall knowledge generate <mod>` | Auto-draft a pack from a loaded mod's registries (disabled until reviewed) |
+| `/voidfall knowledge export <id>` / `import <VK- code>` | Share packs via `VK-` codes |
 
 ## Easter eggs — **[SP]**
 

@@ -53,6 +53,15 @@ public final class LlmPromptBuilder {
         }
         sb.append("\n\n");
 
+        // ARTISAN F2 (LIBRARY): the enabled knowledge packs (budget-capped,
+        // sanitized — a hostile pack can't smuggle an action into the prompt).
+        try {
+            String packs = com.voidclient.knowledge.KnowledgeLibrary.buildPromptSection();
+            if (!packs.isBlank()) {
+                sb.append(packs).append('\n');
+            }
+        } catch (Throwable ignored) {}
+
         sb.append("# Commands the player can type\n");
         sb.append("/voidfall ai on|off|cancel|status|ask|models|use|doctor\n");
         sb.append("/voidfall browser open|close|navigate|quality\n");

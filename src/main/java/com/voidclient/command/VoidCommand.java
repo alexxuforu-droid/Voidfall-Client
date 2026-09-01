@@ -815,7 +815,116 @@ results.add("§a[PASS] PatternLearner accessible");
                                 return 1;
                             })
                         )
-                        // ARTISAN F1 (HANDS): the autonomy gate for the
+                        // ARTISAN F2 (LIBRARY): installable knowledge databases
+                    // for other mods. list/info/enable/disable/reload +
+                    // the auto-generator + VK- share codes.
+                    .then(ClientCommandManager.literal("knowledge")
+                        .executes(ctx -> {
+                            var all = com.voidclient.knowledge.KnowledgeLibrary.all();
+                            if (all.isEmpty()) {
+                                sendMessage("§7No knowledge packs. Generate one: /voidfall knowledge generate <mod>");
+                                return 1;
+                            }
+                            sendMessage("§6=== Knowledge packs (" + all.size() + ") ===");
+                            for (var p : all.values()) {
+                                sendMessage((p.enabled ? "§a[on] " : "§8[off] ")
+                                    + "§f" + p.id + " §7(" + p.entries.size() + " entries"
+                                    + (p.enabled ? "" : ", draft") + ")");
+                            }
+                            sendMessage("§7/voidfall knowledge info <id> · enable|disable <id> · generate <mod>");
+                            return 1;
+                        })
+                        .then(ClientCommandManager.literal("info")
+                            .then(ClientCommandManager.argument("id", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    String id = StringArgumentType.getString(ctx, "id");
+                                    var p = com.voidclient.knowledge.KnowledgeLibrary.all().get(id);
+                                    if (p == null) { sendError("No pack '" + id + "'."); return 0; }
+                                    sendMessage("§6=== " + p.name + " (" + p.entries.size() + ") ===");
+                                    int shown = 0;
+                                    for (var e : p.entries.entrySet()) {
+                                        if (shown++ >= 10) { sendMessage("§8… more in the pack file."); break; }
+                                        sendMessage("§f" + e.getKey() + " §7" + e.getValue().facts);
+                                    }
+                                    return 1;
+                                })
+                            )
+                        )
+                        .then(ClientCommandManager.literal("enable")
+                            .then(ClientCommandManager.argument("id", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    String err = com.voidclient.knowledge.KnowledgeLibrary.setEnabled(
+                                        StringArgumentType.getString(ctx, "id"), true);
+                                    if (err != null) { sendError(err); return 0; }
+                                    sendMessage("Knowledge pack enabled — its section joins the next AI prompt.");
+                                    playFeatureSuccess();
+                                    return 1;
+                                })
+                            )
+                        )
+                        .then(ClientCommandManager.literal("disable")
+                            .then(ClientCommandManager.argument("id", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    String err = com.voidclient.knowledge.KnowledgeLibrary.setEnabled(
+                                        StringArgumentType.getString(ctx, "id"), false);
+                                    if (err != null) { sendError(err); return 0; }
+                                    sendMessage("Knowledge pack disabled.");
+                                    return 1;
+                                })
+                            )
+                        )
+                        .then(ClientCommandManager.literal("reload")
+                            .executes(ctx -> {
+                                com.voidclient.knowledge.KnowledgeLibrary.invalidate();
+                                sendMessage("Knowledge packs reloaded: "
+                                    + com.voidclient.knowledge.KnowledgeLibrary.all().size() + " found.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("generate")
+                            .then(ClientCommandManager.argument("mod", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    String mod = StringArgumentType.getString(ctx, "mod");
+                                    String err = com.voidclient.knowledge.KnowledgePacks.generate(mod);
+                                    if (err != null) { sendError(err); return 0; }
+                                    sendMessage("§7Draft pack '" + com.voidclient.knowledge.KnowledgeLibrary.safeId(mod)
+                                        + "' generated (disabled). Edit facts in voidclient/knowledge/, then:");
+                                    sendMessage("§f/voidfall knowledge enable " + com.voidclient.knowledge.KnowledgeLibrary.safeId(mod));
+                                    playFeatureSuccess();
+                                    return 1;
+                                })
+                            )
+                        )
+                        .then(ClientCommandManager.literal("export")
+                            .then(ClientCommandManager.argument("id", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    var p = com.voidclient.knowledge.KnowledgeLibrary.all().get(
+                                        StringArgumentType.getString(ctx, "id"));
+                                    if (p == null) { sendError("No such pack."); return 0; }
+                                    String code = com.voidclient.knowledge.KnowledgePacks.exportCode(p);
+                                    sendMessage("§6VK- share code for '" + p.id + "' (" + code.length() + " chars):");
+                                    sendMessage("§f" + code);
+                                    return 1;
+                                })
+                            )
+                        )
+                        .then(ClientCommandManager.literal("import")
+                            .then(ClientCommandManager.argument("code", StringArgumentType.greedyString())
+                                .executes(ctx -> {
+                                    var p = com.voidclient.knowledge.KnowledgePacks.importCode(
+                                        StringArgumentType.getString(ctx, "code"));
+                                    if (p == null) { sendError("Invalid VK- share code."); return 0; }
+                                    String err = com.voidclient.knowledge.KnowledgePacks.save(p, false);
+                                    if (err != null) { sendError(err); return 0; }
+                                    sendMessage("Imported pack '" + p.id + "' (" + p.entries.size()
+                                        + " entries, draft). Review then /voidfall knowledge enable " + p.id);
+                                    playFeatureSuccess();
+                                    return 1;
+                                })
+                            )
+                        )
+                    )
+                    // ARTISAN F1 (HANDS): the autonomy gate for the
                         // generic player verbs. NONE = off (default);
                         // MANUAL = verbs one at a time; FULL = chains.
                         // Warns once on servers (user's discretion) and the

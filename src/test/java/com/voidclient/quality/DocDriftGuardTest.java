@@ -43,6 +43,7 @@ class DocDriftGuardTest {
             "navigate",  // browser navigate
             "open", "close", // browser/subcommand words
             "show",      // map show
+            "info", "reload", "generate", // knowledge subcommand words
             "on", "off", // shared subcommand words (ai/net/dream/telemetry/compass)
             "here",      // internal positional
             "last", "next", "list", "search", "send", "import", "export",

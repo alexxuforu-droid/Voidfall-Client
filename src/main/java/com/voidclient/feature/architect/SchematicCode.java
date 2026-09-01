@@ -258,7 +258,7 @@ public final class SchematicCode {
     // 0x1F is safe, but our varints aren't always). A 0x01 sentinel byte
     // guarantees the leading byte survives the round-trip; decode strips it.
 
-    static String toBase36(byte[] bytes) {
+    public static String toBase36(byte[] bytes) {
         if (bytes.length == 0) return "0";
         byte[] guarded = new byte[bytes.length + 1];
         guarded[0] = 0x01; // sentinel: keeps the payload's leading zeros intact
@@ -274,7 +274,7 @@ public final class SchematicCode {
         return reversed.reverse().toString();
     }
 
-    static byte[] fromBase36(String s) {
+    public static byte[] fromBase36(String s) {
         try {
             java.math.BigInteger n = new java.math.BigInteger(s, 36);
             if (n.signum() < 0) return null;
