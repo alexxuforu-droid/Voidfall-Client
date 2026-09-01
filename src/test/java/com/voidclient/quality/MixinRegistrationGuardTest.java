@@ -37,13 +37,10 @@ class MixinRegistrationGuardTest {
      * reason; every reason gets checked when this list is touched.
      */
     private static final Set<String> INTENTIONALLY_UNREGISTERED = Set.of(
-        // "GameMenuInterceptMixin" — superseded by GameMenuScreenMixin
-        // (the pause-menu button). Pending deletion in Wave 2; NOT to
-        // be registered.
-        "GameMenuInterceptMixin",
-        // "MinecraftClientMixin" — no consumer found in the audit;
-        // pending Wave 2 inspection/deletion; NOT to be registered.
-        "MinecraftClientMixin"
+        // (empty — the two "orphans" turned out to be live-but-unregistered:
+        //  MinecraftClientMixin wires the HUD STOP ALL button, a PLANS.md
+        //  audit item, and GameMenuInterceptMixin is the ESC-closes-browser
+        //  path. Both were REGISTERED in SILK_LACQUER Wave 2, not deleted.)
     );
 
     @Test
@@ -87,6 +84,14 @@ class MixinRegistrationGuardTest {
             "KeyboardMixin feeds browser keyboard input — must stay registered");
         assertTrue(registered.contains("EntityTrackerMixin"),
             "EntityTrackerMixin feeds the bestiary — must stay registered");
+        // SILK_LACQUER Wave 2: the two 'orphans' were live-but-unregistered
+        // (same bug class as the P0s) — the HUD STOP ALL button and the
+        // ESC-closes-browser path. Registered, and pinned here.
+        assertTrue(registered.contains("MinecraftClientMixin"),
+            "MinecraftClientMixin wires the HUD STOP ALL button (a PLANS.md "
+            + "audit item) — must stay registered");
+        assertTrue(registered.contains("GameMenuInterceptMixin"),
+            "GameMenuInterceptMixin is the ESC-closes-browser path — must stay registered");
     }
 
     @Test

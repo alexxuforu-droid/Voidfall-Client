@@ -20,7 +20,9 @@
     "TickManagerMixin",
     "EntityTrackerMixin",
     "MouseMixin",
-    "KeyboardMixin"
+    "KeyboardMixin",
+    "MinecraftClientMixin",
+    "GameMenuInterceptMixin"
   ],
   "injectors": {
     "defaultRequire": 1

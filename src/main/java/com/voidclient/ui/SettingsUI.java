@@ -60,15 +60,15 @@ public class SettingsUI extends VoidScreen {
         int centerX = this.width / 2;
         
         VoidRender.drawCenteredGlowText(context, "SETTINGS", centerX, 20,
-            VoidRender.COLOR_ACCENT, VoidRender.glowPulse());
+            VoidRender.ACCENT, VoidRender.glowPulse());
 
         // Sprint 6: Search bar (filters settings by label/description, cyan match highlight)
         int searchW = 200, searchH = 20;
         int searchX = centerX - searchW/2;
         int searchY = 32;
         boolean searchHover = mouseX >= searchX && mouseX <= searchX+searchW && mouseY >= searchY && mouseY <= searchY+searchH;
-        int searchBg = searchFocused ? VoidRender.withAlpha(VoidRender.COLOR_ACCENT, 40) : (searchHover ? VoidRender.COLOR_HOVER : VoidRender.COLOR_SURFACE);
-        VoidRender.softPanel(context, searchX, searchY, searchW, searchH, 9, searchBg, searchFocused ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_BORDER);
+        int searchBg = searchFocused ? VoidRender.withAlpha(VoidRender.ACCENT, 40) : (searchHover ? VoidRender.SURFACE_2 : VoidRender.SURFACE);
+        VoidRender.softPanel(context, searchX, searchY, searchW, searchH, 9, searchBg, searchFocused ? VoidRender.ACCENT : VoidRender.LINE);
         String searchDisplay = searchQuery.isEmpty() ? "§7Search settings..." : searchQuery + (searchFocused && (System.currentTimeMillis()/500)%2==0 ? "§f_" : "");
         context.drawTextWithShadow(this.textRenderer, searchDisplay, searchX+8, searchY+6, 0xFFFFFFFF);
         // Clear button
@@ -94,7 +94,7 @@ public class SettingsUI extends VoidScreen {
         int contentX = 30;
         
         VoidRender.softPanel(context, contentX, contentY, contentWidth, this.height - 140, 10,
-            VoidRender.COLOR_SURFACE, VoidRender.COLOR_BORDER);
+            VoidRender.SURFACE, VoidRender.LINE);
         drawSearchHighlights(context, contentX + 15, selectedTab);
         
         int y = contentY + 15;
@@ -102,32 +102,32 @@ public class SettingsUI extends VoidScreen {
         
         switch (selectedTab) {
             case 0 -> {
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lGeneral Settings"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lGeneral Settings"), cx, y, VoidRender.TEXT);
                 y += 25;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§fTheme"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fTheme"), cx, y, VoidRender.TEXT);
                 // P3 rollout: Dropdown v3 (gravity fall, cascade 25ms, accent left-bar)
                 int ddHover = VoidWidgets.dropdown("settings:theme", context, this.textRenderer, cx, y + 15, 200, 22, themeOptions, themeSelected, themeOpen, savedMouseX, savedMouseY);
                 y += 50;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§fGUI Scale"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fGUI Scale"), cx, y, VoidRender.TEXT);
                 // P3 rollout: Slider v3 (ticks + spring knob + value bubble)
                 VoidWidgets.slider("settings:scale", context, this.textRenderer, cx, y + 15, 200, guiScaleValue, 0f, 1f, 0.1f, String.format("%.0f%%", guiScaleValue * 100), guiScaleActive);
                 y += 50;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§fShow Notifications"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fShow Notifications"), cx, y, VoidRender.TEXT);
                 VoidRender.toggle("settings:notifications", context, cx + 250, y + 5, config.showNotifications);
                 y += 30;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§fShow HUD"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fShow HUD"), cx, y, VoidRender.TEXT);
                 VoidRender.toggle("settings:hud", context, cx + 250, y + 5, config.showHud);
                 y += 40;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lTheme Colors"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lTheme Colors"), cx, y, VoidRender.TEXT);
                 y += 20;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§fPrimary Color"), cx, y, VoidRender.COLOR_TEXT);
-                VoidRender.softFill(context, cx + 250, y, 20, 20, 4, VoidRender.COLOR_PRIMARY);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fPrimary Color"), cx, y, VoidRender.TEXT);
+                VoidRender.softFill(context, cx + 250, y, 20, 20, 4, VoidRender.VOID);
                 y += 30;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§fAccent Color"), cx, y, VoidRender.COLOR_TEXT);
-                VoidRender.softFill(context, cx + 250, y, 20, 20, 4, VoidRender.COLOR_ACCENT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fAccent Color"), cx, y, VoidRender.TEXT);
+                VoidRender.softFill(context, cx + 250, y, 20, 20, 4, VoidRender.ACCENT);
             }
             case 1 -> {
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lKeybinds"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lKeybinds"), cx, y, VoidRender.TEXT);
                 y += 20;
                 String[][] keybinds = {
                     {"Open Client", "ESC menu"},
@@ -142,67 +142,67 @@ public class SettingsUI extends VoidScreen {
                     {"AI Chat", ";"}
                 };
                 for (String[] kb : keybinds) {
-                    context.drawTextWithShadow(this.textRenderer, Text.of("§f" + kb[0]), cx, y + 5, VoidRender.COLOR_TEXT);
+                    context.drawTextWithShadow(this.textRenderer, Text.of("§f" + kb[0]), cx, y + 5, VoidRender.TEXT);
                     // OBSIDIAN_HAND Wave 1 (PULSE): the bound key now appears as
                     // a real keycap sticker instead of a softPanel with text.
                     VoidRender.softKeycap(context, this.textRenderer, cx + 258, y + 4, kb[1]);
                     y += 30;
                 }
                 y += 10;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§7Rebind in Minecraft Controls screen"), cx, y, VoidRender.COLOR_TEXT_SECONDARY);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7Rebind in Minecraft Controls screen"), cx, y, VoidRender.TEXT_2);
             }
             case 2 -> {
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lSafety Settings"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lSafety Settings"), cx, y, VoidRender.TEXT);
                 y += 20;
                 String[] settings = {"Safety System", "Lava Detection", "Fall Prevention", "Mob Avoidance", "Auto Eat", "Auto Totem"};
                 boolean[] values = {config.safety.enabled, config.safety.lavaDetection, config.safety.fallPrevention, config.safety.mobAvoidance, config.safety.autoEat, config.safety.autoTotem};
                 for (int i = 0; i < settings.length; i++) {
-                    context.drawTextWithShadow(this.textRenderer, Text.of("§f" + settings[i]), cx, y + 5, VoidRender.COLOR_TEXT);
+                    context.drawTextWithShadow(this.textRenderer, Text.of("§f" + settings[i]), cx, y + 5, VoidRender.TEXT);
                     VoidRender.toggle("settings:safety:" + i, context, cx + 250, y, values[i]);
                     y += 30;
                 }
             }
             case 3 -> {
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lAutomation Settings"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lAutomation Settings"), cx, y, VoidRender.TEXT);
                 y += 20;
                 String[] settings = {"Anti-Detection", "Human-Like Timing", "Auto-Swap Tools"};
                 boolean[] values = {config.automation.antiDetection, config.automation.humanLikeTiming, config.automation.autoSwapTools};
                 for (int i = 0; i < settings.length; i++) {
-                    context.drawTextWithShadow(this.textRenderer, Text.of("§f" + settings[i]), cx, y + 5, VoidRender.COLOR_TEXT);
+                    context.drawTextWithShadow(this.textRenderer, Text.of("§f" + settings[i]), cx, y + 5, VoidRender.TEXT);
                     VoidRender.toggle("settings:automation:" + i, context, cx + 250, y, values[i]);
                     y += 30;
                 }
             }
             case 4 -> {
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lVisual Signal"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lVisual Signal"), cx, y, VoidRender.TEXT);
                 y += 20;
                 VoidConfig.VisualConfig visuals = config.visuals;
-                context.drawTextWithShadow(this.textRenderer, Text.of("Reduced motion"), cx, y + 5, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("Reduced motion"), cx, y + 5, VoidRender.TEXT);
                 VoidRender.toggle("settings:reduced-motion", context, cx + 250, y, visuals.reducedMotion);
                 y += 30;
-                context.drawTextWithShadow(this.textRenderer, Text.of("Reduced glow"), cx, y + 5, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("Reduced glow"), cx, y + 5, VoidRender.TEXT);
                 VoidRender.toggle("settings:reduced-glow", context, cx + 250, y, visuals.reducedGlow);
                 y += 30;
-                context.drawTextWithShadow(this.textRenderer, Text.of("Reduced particles"), cx, y + 5, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("Reduced particles"), cx, y + 5, VoidRender.TEXT);
                 VoidRender.toggle("settings:reduced-particles", context, cx + 250, y, visuals.reducedParticles);
                 y += 30;
-                context.drawTextWithShadow(this.textRenderer, Text.of("High contrast"), cx, y + 5, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("High contrast"), cx, y + 5, VoidRender.TEXT);
                 VoidRender.toggle("settings:high-contrast", context, cx + 250, y, visuals.highContrast);
                 y += 40;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lBackground Intensity"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lBackground Intensity"), cx, y, VoidRender.TEXT);
                 y += 20;
-                context.drawTextWithShadow(this.textRenderer, Text.of("Background"), cx, y + 5, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("Background"), cx, y + 5, VoidRender.TEXT);
                 VoidWidgets.slider("settings:bg-intensity", context, this.textRenderer, cx + 100, y + 5, 150,
                     visuals.backgroundIntensity, 0f, 1f, 0.05f,
                     Math.round(visuals.backgroundIntensity * 100) + "%", sliderDragTab == 4);
                 y += 30;
-                context.drawTextWithShadow(this.textRenderer, Text.of("Starfield"), cx, y + 5, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("Starfield"), cx, y + 5, VoidRender.TEXT);
                 VoidWidgets.slider("settings:star-intensity", context, this.textRenderer, cx + 100, y + 5, 150,
                     visuals.starfieldIntensity, 0f, 1f, 0.05f,
                     Math.round(visuals.starfieldIntensity * 100) + "%", sliderDragTab == 5);
                 y += 40;
                 // GLASS_MARROW Vein 5 (PALM): Accessibility section.
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lAccessibility"), cx, y, VoidRender.COLOR_ACCENT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lAccessibility"), cx, y, VoidRender.ACCENT);
                 y += 20;
                 // Color mode cycle: normal -> colorblind -> highcontrast
                 String[] colorModes = {"normal", "colorblind", "highcontrast"};
@@ -222,20 +222,20 @@ public class SettingsUI extends VoidScreen {
                 colorModeNextClick = new int[]{cmCycleX, y, cmCycleW, 20};
                 y += 28;
                 // Font scale slider (0.8x - 1.5x)
-                context.drawTextWithShadow(this.textRenderer, Text.of("Font scale"), cx, y + 5, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("Font scale"), cx, y + 5, VoidRender.TEXT);
                 VoidWidgets.slider("settings:font-scale", context, this.textRenderer, cx + 250, y + 5, 120,
                     (visuals.fontScale - 0.8f) / 0.7f, 0f, 1f, 0.05f,
                     Math.round(visuals.fontScale * 100) + "%", sliderDragTab == 7);
                 y += 30;
                 // Left-hand mode toggle
-                context.drawTextWithShadow(this.textRenderer, Text.of("Left-hand mode (remap default keys)"), cx, y + 5, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("Left-hand mode (remap default keys)"), cx, y + 5, VoidRender.TEXT);
                 VoidRender.toggle("settings:left-hand", context, cx + 250, y, visuals.leftHandMode);
                 y += 40;
                 // AI Assistant section
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lAI Assistant"), cx, y, VoidRender.COLOR_ACCENT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lAI Assistant"), cx, y, VoidRender.ACCENT);
                 y += 20;
                 com.voidclient.ai.AiOrchestrator ai = com.voidclient.ai.AiOrchestrator.getInstance();
-                context.drawTextWithShadow(this.textRenderer, Text.of("Enabled"), cx, y + 5, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("Enabled"), cx, y + 5, VoidRender.TEXT);
                 VoidRender.toggle("settings:ai-enabled", context, cx + 250, y, ai.isEnabled());
                 y += 30;
                 String statusText = ai.isEnabled() ? "§aConnected" : "§cDisabled";
@@ -279,16 +279,16 @@ public class SettingsUI extends VoidScreen {
                 // to voidclient/preferences.json on every change.
                 var sm = SoundManager.getInstance();
 
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lAudibility"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lAudibility"), cx, y, VoidRender.TEXT);
                 y += 20;
 
                 // Master toggle
-                context.drawTextWithShadow(this.textRenderer, Text.of("All sound effects"), cx, y + 5, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("All sound effects"), cx, y + 5, VoidRender.TEXT);
                 VoidRender.toggle("settings:sound-enabled", context, cx + 250, y, sm.isEnabled());
                 y += 30;
 
                 // Master volume (slider at cx+250 to match the click/drag handler)
-                context.drawTextWithShadow(this.textRenderer, Text.of("Master volume"), cx, y + 5, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("Master volume"), cx, y + 5, VoidRender.TEXT);
                 float vol = sm.getVolume();
                 VoidWidgets.slider("settings:sound-volume", context, this.textRenderer, cx + 250, y + 5, 150,
                     vol, 0f, 1f, 0.05f,
@@ -296,7 +296,7 @@ public class SettingsUI extends VoidScreen {
                 y += 35;
 
                 // Per-type mute toggles (toggle ON = this type is MUTED)
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lMute by type"), cx, y, VoidRender.COLOR_TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lMute by type"), cx, y, VoidRender.TEXT);
                 y += 20;
                 String[] muteLabels = {
                     "Module on/off", "/voidfall feedback", "AI reply/clarify",
@@ -307,7 +307,7 @@ public class SettingsUI extends VoidScreen {
                     sm.isMuteBlueprint(), sm.isMuteBrowser()
                 };
                 for (int i = 0; i < muteLabels.length; i++) {
-                    context.drawTextWithShadow(this.textRenderer, Text.of(muteLabels[i]), cx, y + 5, VoidRender.COLOR_TEXT);
+                    context.drawTextWithShadow(this.textRenderer, Text.of(muteLabels[i]), cx, y + 5, VoidRender.TEXT);
                     VoidRender.toggle("settings:mute-" + i, context, cx + 250, y, muteStates[i]);
                     y += 28;
                 }
@@ -332,7 +332,7 @@ public class SettingsUI extends VoidScreen {
     
     private void renderTab(net.minecraft.client.gui.DrawContext context, int x, int y, int w, String text, boolean selected, boolean hover) {
         float hv = VoidRender.panel("settings:tab:" + text, context, x, y, w, 22, hover || selected, selected);
-        int textColor = selected ? VoidRender.COLOR_ACCENT : VoidRender.mix(VoidRender.COLOR_TEXT_SECONDARY, VoidRender.COLOR_TEXT, hv);
+        int textColor = selected ? VoidRender.ACCENT : VoidRender.mix(VoidRender.TEXT_2, VoidRender.TEXT, hv);
         context.drawCenteredTextWithShadow(this.textRenderer, Text.of(text), x + w/2, y + 7, textColor);
     }
     
@@ -849,7 +849,7 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
             int prefixWidth = textRenderer.getWidth(labels[i].substring(0, match));
             int matchWidth = Math.max(2, textRenderer.getWidth(labels[i].substring(match, match + query.length())));
             context.fill(x + prefixWidth - 1, y[i] - 1, x + prefixWidth + matchWidth + 1, y[i] + 10,
-                VoidRender.withAlpha(VoidRender.COLOR_ACCENT, 72));
+                VoidRender.withAlpha(VoidRender.ACCENT, 72));
         }
     }
 

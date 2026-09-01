@@ -43,7 +43,7 @@ public class StatusUI extends VoidScreen {
         int centerX = this.width / 2;
         int headerDy = VoidMotion.fallOffsetY("status:head", 0L, VoidMotion.DUR_STANDARD, VoidMotion.FALL_DIST);
         VoidRender.drawCenteredGlowText(context, "STATUS DASHBOARD", centerX, 20 + headerDy,
-            VoidRender.COLOR_ACCENT, VoidRender.glowPulse());
+            VoidRender.ACCENT, VoidRender.glowPulse());
 
         int leftX = 30;
         int rightX = this.width / 2 + 15;
@@ -56,7 +56,7 @@ public class StatusUI extends VoidScreen {
         boolean leftHover = inBox(mouseX, mouseY, leftX, y + leftDy, panelWidth, leftH);
         VoidRender.softPanelHover("status:left", context, leftX, y + leftDy, panelWidth, leftH, leftHover, false);
         context.drawTextWithShadow(this.textRenderer, Text.of("\u00a7lSession Info"),
-            leftX + 12, y + 8 + leftDy, VoidRender.COLOR_ACCENT);
+            leftX + 12, y + 8 + leftDy, VoidRender.ACCENT);
 
         int sy = y + 25 + leftDy;
         long uptime = System.currentTimeMillis() - sessionStart;
@@ -87,7 +87,7 @@ public class StatusUI extends VoidScreen {
         boolean rightHover = inBox(mouseX, mouseY, rightX, y + rightDy, panelWidth, rightH);
         VoidRender.softPanelHover("status:right", context, rightX, y + rightDy, panelWidth, rightH, rightHover, false);
         context.drawTextWithShadow(this.textRenderer, Text.of("\u00a7lStatistics"),
-            rightX + 12, y + 8 + rightDy, VoidRender.COLOR_ACCENT);
+            rightX + 12, y + 8 + rightDy, VoidRender.ACCENT);
 
         sy = y + 25 + rightDy;
         drawStat(context, rightX + 12, sy, "Crops Harvested", String.valueOf(stats.cropsHarvested)); sy += 16;
@@ -109,7 +109,7 @@ public class StatusUI extends VoidScreen {
         VoidRender.softPanelHover("status:list", context, leftX, y + listDy, stripW, listHeight, listHover, false);
         context.drawTextWithShadow(this.textRenderer,
             Text.of("\u00a7lActive Modules (" + activeModules.size() + ")"),
-            leftX + 12, y + 8 + listDy, VoidRender.COLOR_ACCENT);
+            leftX + 12, y + 8 + listDy, VoidRender.ACCENT);
         VoidRender.drawTabular(context, this.textRenderer, String.valueOf(activeModules.size()),
             leftX + 160, y + 8 + listDy, VoidRender.ACCENT);
 
@@ -118,9 +118,9 @@ public class StatusUI extends VoidScreen {
             if (my > y + listDy + listHeight - 15) break;
             String status = module.paused() ? "\u00a7e\u23f8" : "\u00a7a\u25b6";
             context.drawTextWithShadow(this.textRenderer, Text.of(status + " \u00a7f" + module.name()),
-                leftX + 12, my, VoidRender.COLOR_TEXT);
+                leftX + 12, my, VoidRender.TEXT);
             context.drawTextWithShadow(this.textRenderer, Text.of("\u00a77" + module.category()),
-                leftX + stripW - 60, my, VoidRender.COLOR_TEXT_SECONDARY);
+                leftX + stripW - 60, my, VoidRender.TEXT_2);
             my += 16;
         }
 
@@ -138,8 +138,8 @@ public class StatusUI extends VoidScreen {
     }
 
     private void drawStat(DrawContext context, int x, int y, String label, String value) {
-        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a77" + label), x, y, VoidRender.COLOR_TEXT_SECONDARY);
-        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a7f" + value), x + 110, y, VoidRender.COLOR_TEXT);
+        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a77" + label), x, y, VoidRender.TEXT_2);
+        context.drawTextWithShadow(this.textRenderer, Text.of("\u00a7f" + value), x + 110, y, VoidRender.TEXT);
     }
 
     @Override

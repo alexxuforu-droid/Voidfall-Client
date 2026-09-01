@@ -345,17 +345,15 @@ public class VoidCommand {
                             .executes(ctx -> stopModule(StringArgumentType.getString(ctx, "module")) ? 1 : 0)
                         )
                     )
-                    // Short aliases for the recently added combat/utility modules.
+                    // Short aliases for existing modules. SILK_LACQUER Wave 2 (CLEAN CUTS):
+                    // removed antibot / antiknockback / triggerbot — they
+                    // toggled modules that don't exist in the registry and
+                    // silently no-opped. The dead-alias guard test enforces
+                    // that every alias below resolves live.
                     .then(ClientCommandManager.literal("killaura")
                         .executes(ctx -> toggleNamedModule("Kill Aura") ? 1 : 0))
-                    .then(ClientCommandManager.literal("antibot")
-                        .executes(ctx -> toggleNamedModule("Anti Bot") ? 1 : 0))
-                    .then(ClientCommandManager.literal("antiknockback")
-                        .executes(ctx -> toggleNamedModule("Anti Knockback") ? 1 : 0))
                     .then(ClientCommandManager.literal("blink")
                         .executes(ctx -> toggleNamedModule("Blink") ? 1 : 0))
-                    .then(ClientCommandManager.literal("triggerbot")
-                        .executes(ctx -> toggleNamedModule("Trigger Bot") ? 1 : 0))
                     .then(ClientCommandManager.literal("autobridge")
                         .executes(ctx -> toggleNamedModule("Auto Bridge") ? 1 : 0))
                     .then(ClientCommandManager.literal("quality")
@@ -1484,7 +1482,7 @@ results.add("§a[PASS] PatternLearner accessible");
         sendMessage("/voidfall toggle <module> - Toggle module");
         sendMessage("/voidfall enable <module> - Enable a module");
         sendMessage("/voidfall disable <module> - Disable a module");
-        sendMessage("/voidfall killaura | antibot | antiknockback | blink | triggerbot | autobridge - Toggle quick aliases");
+        sendMessage("/voidfall killaura | blink | autobridge - Toggle quick aliases");
         sendMessage("/voidfall hotkey <module> <key> - Bind module hotkey");
         sendMessage("/voidfall unbind <module> - Remove module hotkey");
         sendMessage("/voidfall hud - Open draggable HUD editor");

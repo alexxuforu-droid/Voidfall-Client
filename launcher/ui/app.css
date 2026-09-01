@@ -23,14 +23,6 @@
   --mono: "Chakra Petch", "Cascadia Mono", Consolas, monospace;
   --pointer-x: 0px;
   --pointer-y: 0px;
-
-  /* ---- Legacy aliases (deprecated v4.2.0; remove in v4.4) ---- */
-  --cyan: var(--accent-brand);
-  --cyan-dim: var(--accent-brand-dim);
-  --text: var(--text-primary);
-  --dim: var(--text-secondary);
-  --red: var(--accent-err);
-  --green: var(--accent-ok);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; }

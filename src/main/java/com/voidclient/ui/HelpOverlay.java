@@ -22,8 +22,8 @@ import java.util.Map;
  *   <li>Module names (from {@link ModuleManager#getModuleNames()})</li>
  * </ul>
  *
- * <p>Replaces the older {@link KeybindHelpScreen}; both are kept for now so
- * the keybind list doesn't regress.</p>
+ * <p>Replaced the static KeybindHelpScreen (deleted in SILK_LACQUER Wave 2:
+ * the F1 help surface since OBSIDIAN_HAND Wave 4).</p>
  */
 public class HelpOverlay extends VoidScreen {
 

@@ -107,17 +107,17 @@ public class ModulesUI extends VoidScreen {
         int searchY = 42;
         int searchHeight = 22;
         int searchBg = searchFocused
-            ? VoidRender.withAlpha(VoidRender.COLOR_ACCENT, 28)
-            : VoidRender.COLOR_SURFACE;
+            ? VoidRender.withAlpha(VoidRender.ACCENT, 28)
+            : VoidRender.SURFACE;
         VoidRender.softPanel(context, searchX, searchY, searchWidth, searchHeight, 9,
-            searchBg, searchFocused ? VoidRender.COLOR_ACCENT : VoidRender.COLOR_BORDER);
+            searchBg, searchFocused ? VoidRender.ACCENT : VoidRender.LINE);
         String displayText = searchQuery.isEmpty() ? (searchFocused ? "" : "Search modules...") : searchQuery;
         int textColor = searchQuery.isEmpty() && !searchFocused
-            ? VoidRender.COLOR_TEXT_SECONDARY
-            : VoidRender.COLOR_TEXT;
+            ? VoidRender.TEXT_2
+            : VoidRender.TEXT;
         context.drawTextWithShadow(this.textRenderer, Text.of(displayText), searchX + 10, searchY + 7, textColor);
         context.drawTextWithShadow(this.textRenderer, Text.of("\u00a77\u2315"),
-            searchX + searchWidth - 18, searchY + 7, VoidRender.COLOR_TEXT_SECONDARY);
+            searchX + searchWidth - 18, searchY + 7, VoidRender.TEXT_2);
 
         // Category grid
         hoveredButton = -1;
@@ -148,15 +148,15 @@ public class ModulesUI extends VoidScreen {
             context.drawCenteredTextWithShadow(this.textRenderer, Text.of(cat.getName()),
                 x + cardWidth / 2, y + 30, VoidRender.mix(VoidRender.TEXT_2, VoidRender.TEXT, hv));
             context.drawCenteredTextWithShadow(this.textRenderer, Text.of("\u00a77" + total + " modules"),
-                x + cardWidth / 2, y + 42, VoidRender.COLOR_TEXT_SECONDARY);
+                x + cardWidth / 2, y + 42, VoidRender.TEXT_2);
 
             // soft progress bar
             float progress = total > 0 ? (float) active / total : 0f;
             VoidRender.softBar(context, x + 10, y + 56, cardWidth - 20, 6, progress,
-                active > 0 ? VoidRender.COLOR_SUCCESS : VoidRender.COLOR_TEXT_SECONDARY);
+                active > 0 ? VoidRender.OK : VoidRender.TEXT_2);
             context.drawCenteredTextWithShadow(this.textRenderer,
                 Text.of(active > 0 ? "\u00a7a" + active + " active" : "\u00a77none active"),
-                x + cardWidth / 2, y + 68, active > 0 ? VoidRender.COLOR_SUCCESS : VoidRender.COLOR_TEXT_SECONDARY);
+                x + cardWidth / 2, y + 68, active > 0 ? VoidRender.OK : VoidRender.TEXT_2);
         }
 
         // Footer
@@ -166,15 +166,15 @@ public class ModulesUI extends VoidScreen {
         int totalActive = (int) moduleManager.getModules().stream().filter(Module::isEnabled).count();
         context.drawCenteredTextWithShadow(this.textRenderer,
             Text.of("\u00a77" + totalActive + "/" + moduleManager.getModules().size() + " active"),
-            centerX, btnY + 8, VoidRender.COLOR_TEXT);
+            centerX, btnY + 8, VoidRender.TEXT);
     }
 
     private void renderTab(DrawContext context, int x, int y, int w, String text,
                            boolean selected, int mouseX, int mouseY) {
         boolean hover = inBox(mouseX, mouseY, x, y, w, 22);
         float hv = VoidRender.panel("modules:tab:" + text, context, x, y, w, 22, hover || selected, selected);
-        int textCol = selected ? VoidRender.COLOR_ACCENT
-            : VoidRender.mix(VoidRender.COLOR_TEXT_SECONDARY, VoidRender.COLOR_TEXT, hv);
+        int textCol = selected ? VoidRender.ACCENT
+            : VoidRender.mix(VoidRender.TEXT_2, VoidRender.TEXT, hv);
         context.drawCenteredTextWithShadow(this.textRenderer, Text.of(text), x + w / 2, y + 7, textCol);
     }
 

@@ -54,34 +54,13 @@ public final class VoidRender {
     public static final int TEXT_2      = 0xFFADB3BC;
     public static final int TEXT_3      = 0xFF6B717C;
 
-public static final int LINE        = 0xFF2C3038;
+    public static final int LINE        = 0xFF2C3038;
 
-    // ==== Legacy aliases (migration shims) ====
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_PRIMARY         = VOID;
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_BACKGROUND      = BG;
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_SURFACE         = SURFACE;
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_BORDER          = LINE;
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_HOVER           = SURFACE_2;
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_ACCENT          = ACCENT;
-    /** Was magenta, then sky-blue — now neutral gray (THE BLACK LOCK: cyan is the only color). */
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_ACCENT2         = INFO;
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_SUCCESS         = OK;
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_WARNING         = WARN;
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_ERROR           = ERROR;
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_TEXT            = TEXT;
-    @Deprecated(since = "4.2.0", forRemoval = false)
-    public static final int COLOR_TEXT_SECONDARY  = TEXT_2;
+    // SILK_LACQUER Wave 2 (CLEAN CUTS): the COLOR_* aliases are DELETED.
+    // They were deprecated in OBSIDIAN_HAND Wave 2 (DRIFT) with the
+    // promise "one release"; every caller now uses the flat constants
+    // (the DRIFT sweep finished in this wave — SettingsUI/ModulesUI/
+    // StatusUI were the last 61 sites). The ColorTokensTest pin updated.
 
     /**
      * OBSIDIAN_HAND Wave 2 (DRIFT): the canonical color palette, expressed

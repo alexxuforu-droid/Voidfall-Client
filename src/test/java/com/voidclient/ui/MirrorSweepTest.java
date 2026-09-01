@@ -61,19 +61,17 @@ class MirrorSweepTest {
 
     @Test
     void launcherCssHasNoLegacyTokenUses() throws Exception {
-        String css = Files.readString(
-            Path.of("launcher/ui/app.css"));
-        // Everything after the alias block must use canonical tokens only.
-        String body = (css.split("Legacy aliases \\(deprecated v4\\.2\\.0; remove in v4\\.4\\)", 2))[1];
-        String afterAliases = (body.split("\\}", 2))[1];
-        for (String legacy : new String[]{"var(--cyan)", "var(--red)", "var(--green)",
-                                           "var(--text)", "var(--dim)"}) {
-            assertFalse(afterAliases.contains(legacy),
-                "component CSS must use canonical tokens, found " + legacy);
+        String css = Files.readString(Path.of("launcher/ui/app.css"));
+        // SILK_LACQUER Wave 2 (CLEAN CUTS): the v4.4.0 milestone arrived and
+        // the alias block was deleted as the plan + STYLE.md checklist
+        // promised. Zero legacy tokens anywhere now — aliases included.
+        for (String legacy : new String[]{"var(--cyan)", "var(--cyan-dim)",
+                                           "var(--red)", "var(--green)",
+                                           "var(--text)", "var(--dim)",
+                                           "--cyan: var(--accent-brand);"}) {
+            assertFalse(css.contains(legacy),
+                "the legacy token '" + legacy + "' must be fully gone at v4.4+");
         }
-        // The aliases themselves stay for one more release (v4.4.0) per plan.
-        assertTrue(css.contains("--cyan: var(--accent-brand);"),
-            "the :root alias block must remain until v4.4");
     }
 
     @Test

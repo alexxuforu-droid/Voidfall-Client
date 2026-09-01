@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -67,21 +69,34 @@ class ColorTokensTest {
     }
 
     @Test
-    void legacyColorAliasesAreDeprecatedButNotForRemoval() throws Exception {
-        // Every COLOR_* alias must carry @Deprecated(since=4.2.0,
-        // forRemoval=false) so existing callers compile while IDEs warn
-        // on new use.
-        String[] aliases = {
-            "COLOR_PRIMARY", "COLOR_BACKGROUND", "COLOR_SURFACE", "COLOR_BORDER",
-            "COLOR_HOVER", "COLOR_ACCENT", "COLOR_ACCENT2", "COLOR_SUCCESS",
-            "COLOR_WARNING", "COLOR_ERROR", "COLOR_TEXT", "COLOR_TEXT_SECONDARY"
-        };
-        for (String name : aliases) {
-            Field f = VoidRender.class.getDeclaredField(name);
-            Deprecated dep = f.getAnnotation(Deprecated.class);
-            assertNotNull(dep, name + " must be @Deprecated");
-            assertFalse(f.getAnnotation(Deprecated.class).toString().isEmpty());
+    void legacyColorAliasesAreGoneAtV45() throws Exception {
+        // SILK_LACQUER Wave 2 (CLEAN CUTS): the COLOR_* aliases were
+        // deprecated "for one release" in OBSIDIAN_HAND Wave 2 (v4.2.0);
+        // v4.4.0 passed, so they are DELETED. Zero tolerance now.
+        String src = Files.readString(
+            Path.of("src/main/java/com/voidclient/ui/render/VoidRender.java"));
+        for (String alias : new String[]{
+                "COLOR_PRIMARY", "COLOR_BACKGROUND", "COLOR_SURFACE", "COLOR_BORDER",
+                "COLOR_HOVER", "COLOR_ACCENT", "COLOR_ACCENT2", "COLOR_SUCCESS",
+                "COLOR_WARNING", "COLOR_ERROR", "COLOR_TEXT", "COLOR_TEXT_SECONDARY"}) {
+            assertFalse(src.contains("public static final int " + alias),
+                "the " + alias + " shim must be gone at v4.4+ (the one-release deprecation window closed)");
         }
+        // And no caller anywhere reintroduced them.
+        var leftovers = new java.util.ArrayList<String>();
+        try (var walk = Files.walk(Path.of("src/main/java"))) {
+            walk.filter(p -> p.toString().endsWith(".java")).forEach(p -> {
+                try {
+                    String s = Files.readString(p);
+                    for (String alias : new String[]{
+                            "VoidRender.COLOR_"}) {
+                        if (s.contains(alias)) leftovers.add(p.getFileName().toString());
+                    }
+                } catch (Exception ignored) {}
+            });
+        }
+        assertTrue(leftovers.isEmpty(),
+            "no file may reference VoidRender.COLOR_* anymore: " + leftovers);
     }
 
     @Test
