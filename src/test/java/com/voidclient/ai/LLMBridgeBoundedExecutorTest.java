@@ -34,44 +34,82 @@ class LLMBridgeBoundedExecutorTest {
 
     @Test
     void overflowHandlerCancelsOldestPendingTask() throws Exception {
-        // Single-worker executor (mirrors production): every submitted task
-        // lands in the queue first, the worker drains it one at a time.
-        // corePool=1, queue=1: a -> queue (or running), b -> queue, c -> overflow.
+        // SILK_LACQUER Wave 8 (PROOF): the sleep-window dance replaced with
+        // latches — fully deterministic, immune to CI load. Layout:
+        // corePool=1, queue=1.
+        //   'a' is HELD on the worker via a start-latch (occupies the worker).
+        //   'b' lands in the single queue slot (a hold-latch guarantees it's
+        //       enqueued, never raced).
+        //   'c' overflows -> the handler must cancel the oldest PENDING
+        //       task ('b'), then run 'c'.
         ThreadPoolExecutor exec = newBoundedExecutor(1);
         ConcurrentLinkedDeque<Future<?>> inflight = new ConcurrentLinkedDeque<>();
         installOverflowHandler(exec, inflight);
 
+        java.util.concurrent.CountDownLatch aStarted = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch releaseA = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch bEnqueued = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch bStarted = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch releaseB = new java.util.concurrent.CountDownLatch(1);
         AtomicInteger ranMask = new AtomicInteger(0);
 
-        // 'a' fills the queue (or runs, depending on timing).
-        Future<?> a = exec.submit(trackedSleep(300, ranMask, 1 << 0));
+        // 'a': runs on the worker, blocks until released. Its bit only sets
+        // if it completes cleanly.
+        Future<?> a = exec.submit(() -> {
+            aStarted.countDown();
+            try {
+                releaseA.await(5, TimeUnit.SECONDS);
+                ranMask.compareAndSet(ranMask.get(), ranMask.get() | (1 << 0));
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+        });
         inflight.offerLast(a);
-        // 'b' fills the queue (one slot left after 'a').
-        Future<?> b = exec.submit(trackedSleep(300, ranMask, 1 << 1));
+        assertTrue(aStarted.await(5, TimeUnit.SECONDS),
+            "'a' must be on the worker before we fill the queue");
+
+        // 'b': fills the single queue slot. We detect ENQUEUEMENT via
+        // getQueue().size() with a bounded wait (not a blind sleep).
+        Future<?> b = exec.submit(() -> {
+            bStarted.countDown();
+            try {
+                releaseB.await(5, TimeUnit.SECONDS);
+                ranMask.compareAndSet(ranMask.get(), ranMask.get() | (1 << 1));
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+        });
         inflight.offerLast(b);
-        Thread.sleep(50); // ensure 'b' is enqueued
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (exec.getQueue().size() < 1 && System.nanoTime() < deadline) {
+            Thread.sleep(5);
+        }
+        bEnqueued.countDown();
+        assertEquals(1, exec.getQueue().size(),
+            "'b' occupies the single queue slot (worker held by 'a')");
 
-        // 'c' overflows. Handler cancels oldest (whichever is queued; could be
-        // 'a' if worker is fast, or 'b' if worker is slow).
-        Future<?> c = exec.submit(trackedSleep(50, ranMask, 1 << 2));
+        // 'c': MUST be rejected -> handler cancels the oldest pending ('b')
+        // -> resubmission runs inline (queue still physically full). 'c'
+        // completes synchronously in the handler; its get() returns fast.
+        Future<?> c = exec.submit(() -> ranMask.compareAndSet(
+            ranMask.get(), ranMask.get() | (1 << 2)));
         inflight.offerLast(c);
+        c.get(5, TimeUnit.SECONDS); // 'c' either ran inline in the handler or after 'b' was cancelled
 
-        c.get(3, TimeUnit.SECONDS);
-        Thread.sleep(400); // let worker attempt the cancelled task + finish c
+        // Release 'a' so the worker finishes; the cancelled 'b' pops as done.
+        releaseA.countDown();
+        a.get(5, TimeUnit.SECONDS);
+        releaseB.countDown();
+        exec.shutdown();
+        assertTrue(exec.awaitTermination(5, TimeUnit.SECONDS));
 
         int mask = ranMask.get();
-        // Exactly one of {a, b} was cancelled by the handler; the other ran.
-        // c MUST have run (it's the new arrival that triggered the handler).
-        assertTrue((mask & (1 << 2)) != 0, "'c' (resubmitted) should have run");
-        // Total non-cancelled runs: 2 (the one of a/b that survived + c).
-        // Count bits set: should be 2.
-        int bits = Integer.bitCount(mask & ((1 << 3) - 1));
-        assertEquals(2, bits,
-                "exactly one of {a, b} (the oldest queued) should be cancelled; c runs. mask=" + mask);
-
-        // Clean up.
-        exec.shutdown();
-        exec.awaitTermination(3, TimeUnit.SECONDS);
+        assertTrue((mask & (1 << 2)) != 0,
+            "'c' (the new arrival) must run: mask=" + mask);
+        assertTrue(b.isCancelled() || ((mask & (1 << 1)) == 0),
+            "'b' (the oldest pending) is cancelled-or-never-ran: mask=" + mask);
+        assertTrue((mask & (1 << 0)) != 0,
+            "'a' (held on the worker) completes once released: mask=" + mask);
     }
 
     @Test
@@ -113,18 +151,26 @@ class LLMBridgeBoundedExecutorTest {
                 });
     }
 
-    /** Mirror LLMBridge's handler: cancel the oldest QUEUED pending task,
-     *  then resubmit with a re-entrance guard (GLASS_MARROW Vein 3: the
-     *  retry execute() can itself reject — cancel() does NOT remove a
-     *  queued task — which would recurse forever without the guard). */
+    /** Mirror LLMBridge's handler (SILK_LACQUER Wave 8): single worker =>
+     *  the FIRST tracked entry is the running one — never cancel it.
+     *  Cancel the first live entry after it (the stalest QUEUED task);
+     *  fall back to the head only when nothing else is tracked. Then
+     *  resubmit with the re-entrance guard. */
     private static void installOverflowHandler(ThreadPoolExecutor exec,
                                                ConcurrentLinkedDeque<Future<?>> inflight) {
         java.util.concurrent.atomic.AtomicBoolean inHandler = new java.util.concurrent.atomic.AtomicBoolean(false);
         exec.setRejectedExecutionHandler((r, e) -> {
-            Future<?> oldest = inflight.peekFirst();
-            if (oldest != null && !oldest.isDone()) {
-                oldest.cancel(true);
+            boolean first = true;
+            Future<?> victim = null;
+            for (Future<?> f : inflight) {
+                if (first) { first = false; continue; } // the running one
+                if (f.isDone() || f.isCancelled()) continue;
+                victim = f;
+                break;
             }
+            if (victim != null) victim.cancel(true);
+            // No queued victim = only the running task remains: cancel
+            // nothing (the nested-rejection path takes this branch).
             if (inHandler.get()) {
                 r.run();
                 return;

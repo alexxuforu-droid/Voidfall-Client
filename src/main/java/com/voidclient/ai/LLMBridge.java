@@ -70,15 +70,32 @@ public class LLMBridge {
                     return t;
                 },
                 (r, exec) -> {
-                    Future<?> oldest = inFlight.peekFirst();
-                    if (oldest != null && !oldest.isDone()) {
-                        oldest.cancel(true);
+                    // SILK_LACQUER Wave 8 (PROOF): single worker => the FIRST
+                    // tracked task is the RUNNING one (everything after it is
+                    // queued). Never cancel the running task — that kills a
+                    // live Ollama call. Walk from the SECOND tracked entry,
+                    // cancelling the first live one found (the stalest QUEUED
+                    // request). If only the running task is tracked (queue
+                    // was full of untracked work), fall back to the head.
+                    boolean first = true;
+                    Future<?> victim = null;
+                    for (Future<?> f : inFlight) {
+                        if (first) { first = false; continue; } // the running one
+                        if (f.isDone() || f.isCancelled()) continue;
+                        victim = f;
+                        break;
+                    }
+                    if (victim != null) {
+                        victim.cancel(true);
                         // GLASS_MARROW Vein 3 (HOLLOW): tell the player the
                         // AI queue overflowed and the stalest request was
                         // dropped — silent cancellation looks like the AI
                         // ignoring them. Rate-limited to one toast per 10s.
                         notifyQueueOverflow();
                     }
+                    // No queued victim (only the running task is tracked):
+                    // cancel nothing — the running call finishes; the new
+                    // task runs inline below. Never kill a live Ollama call.
                     // GLASS_MARROW Vein 3 (HOLLOW): the retry execute() can
                     // itself reject (cancel() does NOT remove a queued task),
                     // which would re-enter this handler and recurse forever.
