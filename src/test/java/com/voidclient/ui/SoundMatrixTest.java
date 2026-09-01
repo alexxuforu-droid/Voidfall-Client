@@ -36,7 +36,7 @@ class SoundMatrixTest {
         for (String f : INTERACTIVE_SCREENS) {
             String src = Files.readString(Path.of(f));
             if (!src.contains("playClick") && !src.contains("playToggle")
-                && !src.contains("playChime")) {
+                && !src.contains("playChime") && !src.contains("playHover")) {
                 silent.add(f);
             }
         }
