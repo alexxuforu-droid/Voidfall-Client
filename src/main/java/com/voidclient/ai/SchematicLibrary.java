@@ -218,4 +218,33 @@ public class SchematicLibrary {
     public boolean hasBlockData(String name) {
         return blockData.containsKey(name);
     }
+
+    /**
+     * BLACK_MILK Feature 1 (ARCHITECT): register a runtime custom schematic
+     * (from an imported share code). Derives the bounding box from the
+     * entries, adds catalog metadata, and seeds the block data — after
+     * this, /voidfall blueprint <name> and the AI's BUILD_STRUCTURE both
+     * work with it. Returns false if the name is taken or entries are
+     * empty.
+     */
+    public boolean registerCustom(String name, List<BlockEntry> entries) {
+        if (name == null || name.isBlank() || entries == null || entries.isEmpty()) return false;
+        if (findByName(name) != null) return false; // never shadow a catalog entry
+        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+        for (BlockEntry e : entries) {
+            minX = Math.min(minX, e.x); maxX = Math.max(maxX, e.x);
+            minY = Math.min(minY, e.y); maxY = Math.max(maxY, e.y);
+            minZ = Math.min(minZ, e.z); maxZ = Math.max(maxZ, e.z);
+        }
+        int sx = maxX - minX + 1, sy = maxY - minY + 1, sz = maxZ - minZ + 1;
+        Schematic meta = new Schematic(name, name, "shared",
+            "Imported via share code (" + entries.size() + " blocks).",
+            sx, sy, sz);
+        schematics.add(meta);
+        blockData.put(name, new ArrayList<>(entries));
+        VoidClientMod.LOGGER.info("[SchematicLibrary] Registered custom schematic '"
+            + name + "' (" + sx + "x" + sy + "x" + sz + ", " + entries.size() + " blocks)");
+        return true;
+    }
 }

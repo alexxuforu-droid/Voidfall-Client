@@ -276,8 +276,7 @@ public class VoidCommand {
                     // voidclient/telemetry.jsonl (append-only, capped 1000
                     // lines); 'show' prints the local log so the user can
                     // see exactly what's collected; 'clear' wipes it.
-                    .then(ClientCommandManager.literal("telemetry")
-                        .then(ClientCommandManager.literal("on")
+                    .then(ClientCommandManager.literal("telemetry")                        .then(ClientCommandManager.literal("on")
                             .executes(ctx -> {
                                 com.voidclient.telemetry.Telemetry.setEnabled(true);
                                 sendMessage("Telemetry ON (local file only — never sent anywhere). /voidfall telemetry show to inspect.");
@@ -896,6 +895,60 @@ results.add("§a[PASS] PatternLearner accessible");
                                 sendMessage("Blueprint cancelled.");
                                 return 1;
                             })
+                        )
+                    )
+                    // BLACK_MILK Feature 1 (ARCHITECT): schematic share codes.
+                    // export -> VF-... base36 gzip code for the whole schematic;
+                    // import -> registers it locally as a buildable custom
+                    // schematic. No cloud, no files — just text.
+                    .then(ClientCommandManager.literal("schematic")
+                        .then(ClientCommandManager.literal("export")
+                            .then(ClientCommandManager.argument("name", StringArgumentType.word())
+                                .suggests((ctx, builder) -> CommandSource.suggestMatching(
+                                    com.voidclient.ai.SchematicLibrary.getInstance().getNamesForPrompt(), builder))
+                                .executes(ctx -> {
+                                    final String name = StringArgumentType.getString(ctx, "name");
+                                    var lib = com.voidclient.ai.SchematicLibrary.getInstance();
+                                    if (!lib.hasBlockData(name)) {
+                                        sendError("No block data for '" + name + "' (metadata-only schematic can't be shared).");
+                                        return 0;
+                                    }
+                                    String code = com.voidclient.feature.architect.SchematicCode.encode(
+                                        name, lib.getBlockData(name));
+                                    sendMessage("§6Share code for '" + name + "' (" + code.length() + " chars):");
+                                    sendMessage("§f" + code);
+                                    sendMessage("§7Send it to a friend — they run /voidfall schematic import <code>.");
+                                    return 1;
+                                })
+                            )
+                        )
+                        .then(ClientCommandManager.literal("import")
+                            .then(ClientCommandManager.argument("code", StringArgumentType.greedyString())
+                                .executes(ctx -> {
+                                    final String rawCode = StringArgumentType.getString(ctx, "code");
+                                    var decoded = com.voidclient.feature.architect.SchematicCode.decode(rawCode);
+                                    if (decoded == null) {
+                                        sendError("Invalid share code (malformed or truncated).");
+                                        return 0;
+                                    }
+                                    var lib = com.voidclient.ai.SchematicLibrary.getInstance();
+                                    // Name collision with an existing schematic:
+                                    // suffix instead of refusing.
+                                    String finalName = decoded.name();
+                                    int n = 2;
+                                    while (lib.findByName(finalName) != null) {
+                                        finalName = decoded.name() + "_" + n++;
+                                    }
+                                    if (!lib.registerCustom(finalName, decoded.entries())) {
+                                        sendError("Failed to register imported schematic.");
+                                        return 0;
+                                    }
+                                    sendMessage("Imported schematic '" + finalName + "' ("
+                                        + decoded.entries().size() + " blocks). Build it with:");
+                                    sendMessage("§f/voidfall blueprint " + finalName);
+                                    return 1;
+                                })
+                            )
                         )
                     )
                     .then(ClientCommandManager.literal("wand")

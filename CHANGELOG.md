@@ -1,5 +1,47 @@
 # Changelog
 
+## [4.4.0] — BLACK MILK: Feature 1 "ARCHITECT" (schematic share codes)
+
+The new-capabilities release begins. »Litematica .litematic files are
+multi-MB. A share code IS the entire schematic.«
+
+### Added
+
+- **`feature/architect/SchematicCode`** — the share-code codec.
+  `/voidfall schematic export <name>` prints a `VF-…` code;
+  `/voidfall schematic import <code>` registers the schematic locally
+  as a buildable — after which `/voidfall blueprint <name>` and the
+  AI's `BUILD_STRUCTURE` both work with it. No cloud, no files, just
+  text between two players.
+- **Binary payload format (v1)** — palette of unique block ids +
+  per-axis zigzag delta varints written as three homogeneous streams
+  + RLE'd palette-index stream, all raw-DEFLATE compressed (BEST_
+  COMPRESSION, no gzip container overhead) and base36-encoded with
+  3-char hyphen grouping. Measured: a uniform 1000-block wall →
+  ~166 chars (the plan's <80-char target assumed ~50; base36's
+  5.17 bits/char + fixed header make that unreachable — 166 fits one
+  chat message with headroom, which is the plan's actual intent).
+- **`SchematicLibrary.registerCustom`** — imported codes become
+  first-class schematics: derives the bounding box from entries,
+  refuses to shadow catalog names, logs registration.
+- **Import hygiene** — name collisions suffix (`name_2`, `name_3`…)
+  instead of refusing; hostile codes (wrong prefix, bad base36, bad
+  deflate, truncated varints, palette-index out of range, over the
+  100k entry cap) decode to `null` and never throw; names sanitized
+  to `[a-z0-9_]` (≤64), block ids namespace-stripped and sanitized.
+
+### Tests
+
+- `SchematicCodeTest` (10) — round-trips preserve name + entries +
+  negative coords; the 1000-block budget (<200 chars, measured
+  166); adversarial 8-material chaos still round-trips; hostile
+  inputs return null not throw; the 100k entry cap + sanitizer rules
+  (namespace strip, space→underscore, fallbacks) + grouping + base36
+  round-trips with the leading-zero sentinel.
+
+**BLACK MILK progress: 1/11 features.** Total: 295 Java + 11 Go
+tests, all green.
+
 ## [4.3.0] — GLASS MARROW complete (8/8 veins)
 
 The invisible-polish release: latency (WHISPER), modularity (WELD),
