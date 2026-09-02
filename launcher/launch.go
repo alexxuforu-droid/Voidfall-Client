@@ -150,7 +150,7 @@ func (a *App) launchGame(serverAddr string, fullscreen bool) error {
 		"--username", account.Name,
 		"--uuid", account.UUID,
 		"--accessToken", mcToken,
-		"--version", "Voidfall-4.0.0",
+		"--version", "Voidfall-" + modVersionFromJar(base(modJar)),
 		"--gameDir", gameDir,
 		"--assetsDir", "assets",
 		"--assetIndex", vj.AssetIndex.ID,
@@ -213,6 +213,19 @@ func mustSize(path string) int64 {
 		return -1
 	}
 	return st.Size()
+}
+
+// modVersionFromJar turns "void-client-4.6.0-b113.jar" into "4.6.0" so the
+// crash-report version string always matches the jar actually staged.
+func modVersionFromJar(jarBase string) string {
+	s := strings.TrimSuffix(strings.TrimPrefix(jarBase, "void-client-"), ".jar")
+	if i := strings.Index(s, "-b"); i > 0 {
+		s = s[:i]
+	}
+	if s == "" {
+		return "dev"
+	}
+	return s
 }
 
 // stageArtifact makes the content check authoritative and uses a temporary

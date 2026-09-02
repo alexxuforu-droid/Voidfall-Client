@@ -196,6 +196,12 @@ var fabricLoaderDeps = []fabricLoaderDep{
 	{"org.ow2.asm", "asm-tree", "9.10.1", "e244332a17564c1d1572449399a842de35881be2"},
 	{"org.ow2.asm", "asm-util", "9.10.1", "7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15"},
 	{"net.fabricmc", "sponge-mixin", "0.17.4+mixin.0.8.7", "5f66cc9f59b8efaa942155a3d5a30599bf6640dd"},
+	// Intermediary mappings for the game version. Knot's LibClassifier
+	// looks for a classpath jar named intermediary-<mcVersion>.jar; without
+	// it mods are NOT remapped from intermediary to obfuscated at runtime
+	// and every entrypoint dies with ClassNotFoundException: net.minecraft.class_XXXX
+	// (the 2026-09-02 05:25 crash). Sha1 from maven.fabricmc.net.
+	{"net.fabricmc", "intermediary", mcVersion, "4b96f58657aa282efa6bb8ae9369c2d42cf96e8c"},
 }
 
 // downloadFabricLoaderDeps fetches the loader's runtime deps from Fabric's
