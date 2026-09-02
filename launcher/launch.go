@@ -105,10 +105,16 @@ func (a *App) launchGame(serverAddr string, fullscreen bool) error {
 		}
 	}
 
-	// classpath: client jar + every library + loader + mods
+	// classpath: client jar + every library + loader + mods.
+	// VOIDFRAME Phase B: natives jars are EXCLUDED — LWJGL natives jars
+	// carry the same classes as the core jar, and Knot's verifyClasspath
+	// dies with "duplicate ASM classes found on classpath" when both are
+	// present. Natives belong on java.library.path (extracted already via
+	// extractNatives), never on the classpath. The vanilla launcher does
+	// exactly this split.
 	var libs []string
 	_ = filepath.Walk("libraries", func(path string, info os.FileInfo, err error) error {
-		if err == nil && strings.HasSuffix(path, ".jar") {
+		if err == nil && strings.HasSuffix(path, ".jar") && !strings.Contains(path, "-natives-") {
 			libs = append(libs, path)
 		}
 		return nil

@@ -146,7 +146,8 @@ func findModArtifact() modArtifact {
 }
 
 // ensureVersion downloads/verifies everything needed to launch: version json,
-// client jar, libraries (+ native extraction), assets + asset index.
+// client jar, libraries (+ native extraction), assets + asset index, and the
+// Fabric loader's own runtime dependencies.
 func (a *App) ensureVersion() error {
 	a.prepMu.Lock()
 	defer a.prepMu.Unlock()
@@ -168,8 +169,51 @@ func (a *App) ensureVersion() error {
 	if err := extractNatives(vj); err != nil {
 		return fmt.Errorf("natives: %w", err)
 	}
+	if err := a.downloadFabricLoaderDeps(); err != nil {
+		return fmt.Errorf("fabric loader deps: %w", err)
+	}
 	if modJar := findModJar(); modJar == "" {
 		a.slog("WARN", "no void-client jar in build/libs — game will launch without the mod")
+	}
+	return nil
+}
+
+// fabricLoaderDep is a runtime dependency of fabric-loader that the vanilla
+// library list doesn't carry. Knot's verifyClasspath REQUIRES the ASM jars
+// to be present exactly once; shipping zero copies crashed every launch
+// with "duplicate ASM classes found on classpath:" (an empty-list variant
+// of the duplicate check — size 0 != 1). The coordinates + hashes come
+// straight from Fabric's launch metadata (meta.fabricmc.net v2) for
+// loader 0.16.5.
+type fabricLoaderDep struct {
+	groupID, artifactID, version, sha1 string
+}
+
+var fabricLoaderDeps = []fabricLoaderDep{
+	{"org.ow2.asm", "asm", "9.10.1", "ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236"},
+	{"org.ow2.asm", "asm-analysis", "9.10.1", "8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b"},
+	{"org.ow2.asm", "asm-commons", "9.10.1", "4229e4c55fd8e01c23f9fe9884075cc628aacc50"},
+	{"org.ow2.asm", "asm-tree", "9.10.1", "e244332a17564c1d1572449399a842de35881be2"},
+	{"org.ow2.asm", "asm-util", "9.10.1", "7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15"},
+	{"net.fabricmc", "sponge-mixin", "0.17.4+mixin.0.8.7", "5f66cc9f59b8efaa942155a3d5a30599bf6640dd"},
+}
+
+// downloadFabricLoaderDeps fetches the loader's runtime deps from Fabric's
+// maven mirror into libraries/, verifying each sha1. Idempotent — existing
+// correct files are skipped by download().
+func (a *App) downloadFabricLoaderDeps() error {
+	const mavenBase = "https://maven.fabricmc.net/"
+	total := uint64(len(fabricLoaderDeps))
+	for i, dep := range fabricLoaderDeps {
+		groupPath := strings.ReplaceAll(dep.groupID, ".", "/")
+		// sponge-mixin's version contains '+' which is literal in the path.
+		artifactFile := dep.artifactID + "-" + dep.version + ".jar"
+		url := mavenBase + groupPath + "/" + dep.artifactID + "/" + dep.version + "/" + artifactFile
+		dest := p("libraries", groupPath, dep.artifactID, dep.version, artifactFile)
+		if err := download(url, dest, dep.sha1); err != nil {
+			return fmt.Errorf("%s:%s: %w", dep.groupID, dep.artifactID, err)
+		}
+		a.progress("loader deps", uint64(i+1), total)
 	}
 	return nil
 }

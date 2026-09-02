@@ -1,5 +1,5 @@
 # VOIDFRAME Phase B gate: drive the launcher through the play pipeline.
-# Starts the exe, configures Java, triggers prepare, polls state.
+# ASCII ONLY - no em-dashes, no smart quotes (PS 5.1 + encoding safety).
 # Usage: powershell -ExecutionPolicy Bypass -File scripts\e2e-play.ps1 [-Launch]
 param([switch]$Launch)
 
@@ -33,35 +33,60 @@ $state = (Invoke-WebRequest -Uri "$base/api/state" -UseBasicParsing -TimeoutSec 
 Write-Output "state-before: $state"
 
 # 3) trigger the prepare/launch pipeline
-$endpoint = if ($Launch) { "/api/game/launch" } else { "/api/game/prepare" }
+$endpoint = "/api/game/launch"
+if (-not $Launch) { $endpoint = "/api/game/prepare" }
 $body = '{"serverAddr":""}'
 try {
     $r2 = Invoke-WebRequest -Uri "$base$endpoint" -Method POST -Body $body -ContentType "application/json" -UseBasicParsing -TimeoutSec 30
     Write-Output "$endpoint POST: HTTP $($r2.StatusCode) -> $($r2.Content)"
 } catch { Write-Output "$endpoint POST: $($_.Exception.Message)" }
 
-# 4) poll state for up to 8 minutes (first run downloads everything)
+# 4) poll state for up to 8 minutes
 $deadline = (Get-Date).AddMinutes(8)
 $last = ""
+$sawRunning = $false
 while ((Get-Date) -lt $deadline) {
-    Start-Sleep -Seconds 10
+    Start-Sleep -Seconds 5
     try {
         $s = (Invoke-WebRequest -Uri "$base/api/state" -UseBasicParsing -TimeoutSec 10).Content
-        if ($s -ne $last) { Write-Output "$(Get-Date -Format HH:mm:ss) $s"; $last = $s }
         $j = $s | ConvertFrom-Json
-        if ($j.game.status -eq "idle" -and $j.game.stage -eq "") { Write-Output "PIPELINE SETTLED (idle)"; break }
-        if ($j.game.status -eq "running") { Write-Output "GAME RUNNING (pid $($j.game.pid))"; break }
+        $line = "$(Get-Date -Format HH:mm:ss) status=$($j.game.status) stage=$($j.game.stage) pid=$($j.game.pid) exit=$($j.game.exit)"
+        if ($s -ne $last) { Write-Output $line; $last = $s }
+        if ($j.game.status -eq "running") {
+            $sawRunning = $true
+            Write-Output "GAME RUNNING pid=$($j.game.pid)"
+            Start-Sleep -Seconds 30
+            $java = Get-Process java -ErrorAction SilentlyContinue
+            if ($java) {
+                Write-Output "java alive after 30s: $($java.Count) proc, window: [$($java[0].MainWindowTitle)]"
+            } else {
+                Write-Output "java NOT alive after 30s - check game logs"
+            }
+            break
+        }
+        if ($j.game.status -eq "idle" -and $j.game.stage -eq "") {
+            Write-Output "PIPELINE SETTLED (idle)"
+            break
+        }
+        if ($j.game.status -eq "idle" -and $j.game.stage -eq "ready") {
+            Write-Output "PREPARE COMPLETE (ready)"
+            break
+        }
     } catch { Write-Output "poll error: $($_.Exception.Message)" }
 }
+Write-Output "sawRunning=$sawRunning"
 
 # 5) final artifacts check
 Write-Output "=== artifacts ==="
 Write-Output ("versions dir: " + (Test-Path "$root\versions\1.21.1"))
 if (Test-Path "$root\versions\1.21.1") {
-    Get-ChildItem "$root\versions\1.21.1" | ForEach-Object { Write-Output ("  $($_.Name) ($($_.Length) bytes)") }
+    foreach ($f in Get-ChildItem "$root\versions\1.21.1") {
+        Write-Output ("  " + $f.Name + " " + $f.Length + " bytes")
+    }
 }
 $libCount = (Get-ChildItem "$root\libraries" -Filter "*.jar" -Recurse -ErrorAction SilentlyContinue | Measure-Object).Count
 Write-Output "library jars: $libCount"
 $assetCount = (Get-ChildItem "$root\assets" -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
 Write-Output "asset files: $assetCount"
-Write-Output ("game processes: " + (Get-Process java -ErrorAction SilentlyContinue).Count)
+$javaCount = (Get-Process java -ErrorAction SilentlyContinue | Measure-Object).Count
+Write-Output "game processes: $javaCount"
