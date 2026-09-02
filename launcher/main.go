@@ -513,6 +513,24 @@ func parseInt(s string) int {
 	return n
 }
 
+// openRotatedLog opens path for append; when it exceeds maxBytes it is
+// rotated to path.1 and older generations shift down, keeping `keep` files.
+// Returns nil on failure - logging is best-effort, never fatal.
+func openRotatedLog(path string, maxBytes int64, keep int) *os.File {
+	if st, err := os.Stat(path); err == nil && st.Size() >= maxBytes {
+		_ = os.Remove(path + "." + itoa(keep))
+		for i := keep - 1; i >= 1; i-- {
+			_ = os.Rename(path+"."+itoa(i), path+"."+itoa(i+1))
+		}
+		_ = os.Rename(path, path+".1")
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return nil
+	}
+	return f
+}
+
 // ============================== window opener ==============================
 
 func openWindow(u string) {
@@ -561,9 +579,9 @@ func main() {
 		return
 	}
 	defer releaseInstanceLock()
-	if f, err := os.OpenFile(p(dataDir(), "launcher.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
-		logFile = f
-		defer f.Close()
+	logFile = openRotatedLog(p(dataDir(), "launcher.log"), 1<<20, 3)
+	if logFile != nil {
+		defer logFile.Close()
 	}
 
 	app := &App{hub: newHub()}

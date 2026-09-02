@@ -56,12 +56,12 @@ if ($booted) {
     # kill via launcher API so we also test the kill path
     try {
         $r3 = Invoke-WebRequest -Uri "$base/api/game/stop" -Method POST -UseBasicParsing -TimeoutSec 10
-        Write-Output "kill API: HTTP $($r3.StatusCode) -> $($r3.Content)"
+        Write-Output "stop API: HTTP $($r3.StatusCode) -> $($r3.Content)"
     } catch {
-        Write-Output "kill API FAILED: $($_.Exception.Message)"
+        Write-Output "stop API FAILED: $($_.Exception.Message)"
         Stop-Process -Name java -Force -ErrorAction SilentlyContinue
     }
-    Start-Sleep -Seconds 3
+    Start-Sleep -Seconds 6
 } else {
     Write-Output "BOOT FAILED - grabbing last log lines"
     try {
