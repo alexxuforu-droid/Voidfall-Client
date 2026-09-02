@@ -106,12 +106,23 @@ func registerRoutes(a *App, mux *http.ServeMux) {
 		writeJSON(w, 200, map[string]string{"java": jstatus})
 	})
 	mux.HandleFunc("GET /api/java", func(w http.ResponseWriter, r *http.Request) {
+		a.mu.Lock()
+		configured := a.settings.JavaPath
+		a.mu.Unlock()
 		java, err := a.javaExe()
 		if err != nil {
 			writeJSON(w, 200, map[string]string{"ok": "false", "path": ""})
 			return
 		}
-		writeJSON(w, 200, map[string]string{"ok": "true", "path": java})
+		resp := map[string]string{"ok": "true", "path": java}
+		// Fault-injection contract: a configured-but-missing java path is a
+		// fault the user must SEE, not a silent PATH fallback. Surface it so
+		// the UI can offer the Find Java fix-chip.
+		if configured != "" && !strings.EqualFold(configured, java) {
+			resp["fallback"] = "true"
+			resp["configured"] = configured
+		}
+		writeJSON(w, 200, resp)
 	})
 
 	// accounts / auth

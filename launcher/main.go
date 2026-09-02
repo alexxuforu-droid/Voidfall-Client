@@ -476,6 +476,43 @@ func findJava(jp string) (string, error) {
 	return exec.LookPath("java")
 }
 
+// ============================== watchdog ==============================
+
+// watchdogMain polls the launcher process; when it disappears (crash,
+// force-kill, anything) it kills the game process tree. It also exits if
+// the game is already gone - no zombie watchdogs.
+func watchdogMain(launcherPID, gamePID string) {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	for {
+		time.Sleep(2 * time.Second)
+		if !processAlive(parseInt(launcherPID)) {
+			// launcher dead - reap the game tree
+			c := exec.Command("taskkill", "/PID", gamePID, "/T", "/F")
+			setNoWindow(c)
+			_ = c.Run()
+			_ = exe // exe retained for future needs; document intent
+			return
+		}
+		if !processAlive(parseInt(gamePID)) {
+			return // game already gone - stop watching
+		}
+	}
+}
+
+func parseInt(s string) int {
+	n := 0
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
+}
+
 // ============================== window opener ==============================
 
 func openWindow(u string) {
@@ -508,6 +545,16 @@ func init() {
 }
 
 func main() {
+	// Watchdog mode: a self-invoked copy that kills the game when the main
+	// launcher dies. Windows Job Objects are the native mechanism for this,
+	// but AssignProcessToJobObject membership was neutralized on this
+	// system (EDR - see exec_windows.go probe trail), so the watchdog is
+	// the guaranteed path: poll the launcher PID; the moment it is gone,
+	// taskkill /T /F the game tree and exit.
+	if len(os.Args) >= 4 && os.Args[1] == "--watchdog" {
+		watchdogMain(os.Args[2], os.Args[3])
+		return
+	}
 	_ = os.MkdirAll(dataDir(), 0o755)
 	if err := acquireInstanceLock(); err != nil {
 		fmt.Fprintln(os.Stderr, err)

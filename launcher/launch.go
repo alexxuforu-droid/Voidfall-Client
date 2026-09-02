@@ -72,12 +72,23 @@ func (a *App) launchGame(serverAddr string, fullscreen bool) error {
 	artifact := findModArtifact()
 	modJar := artifact.Path
 	if modJar == "" {
-		return fmt.Errorf("no void-client jar in build/libs — run gradlew build first")
+		return fmt.Errorf("no void-client jar in build/libs - run gradlew build first")
 	}
 
 	java, err := a.javaExe()
 	if err != nil {
 		return fmt.Errorf("java not found: %w (set it in Settings)", err)
+	}
+	// A configured-but-missing java path is a fault the user must fix, not a
+	// silent PATH fallback — the PATH copy can be a different JDK entirely
+	// (e.g. 25 vs the configured 21). Block with a plain, actionable error.
+	a.mu.Lock()
+	configured := a.settings.JavaPath
+	a.mu.Unlock()
+	if configured != "" {
+		if _, statErr := os.Stat(configured); statErr != nil {
+			return fmt.Errorf("configured java not found: %s - open Settings and pick a valid java.exe", configured)
+		}
 	}
 
 	gameDir := p("instances", "default")
@@ -182,6 +193,21 @@ func (a *App) launchGame(serverAddr string, fullscreen bool) error {
 	a.gameCmd = cmd
 	pid := cmd.Process.Pid
 	a.mu.Unlock()
+	// Windows: tie the JVM to a kill-on-close Job Object so it cannot
+	// outlive the launcher (fault scenario 5: force-kill -> orphan game).
+	// Belt-and-suspenders: the Job Object is the native guarantee, and a
+	// self-watchdog covers systems where job membership is neutralized
+	// (proven to happen under some EDR policies).
+	if msg := attachGameJobCmd(cmd); msg != "" {
+		a.slog("WARN", "job attach failed: "+msg)
+	}
+	if exe, err := os.Executable(); err == nil {
+		wd := exec.Command(exe, "--watchdog", fmt.Sprint(os.Getpid()), fmt.Sprint(pid))
+		hideWindow(wd)
+		if err := wd.Start(); err == nil {
+			go func() { _ = wd.Wait() }()
+		}
+	}
 	a.setGame(func(g *GameState) { g.Status, g.Stage, g.PID, g.Exit = "running", "booting", pid, "" })
 	go a.streamGameLogs(stdout, stderr)
 
