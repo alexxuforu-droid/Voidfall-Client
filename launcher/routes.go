@@ -418,6 +418,18 @@ func registerRoutes(a *App, mux *http.ServeMux) {
 		}()
 		writeJSON(w, 200, map[string]bool{"started": true})
 	})
+
+	// Phase D: AI control center (status row, server verbs, model manager,
+	// playground, instructions editor, tier/diagnostics).
+	mux.HandleFunc("GET /api/ai/server", func(w http.ResponseWriter, r *http.Request) { aiServerHandler(a, w, r) })
+	mux.HandleFunc("POST /api/ai/server", func(w http.ResponseWriter, r *http.Request) { aiServerControlHandler(a, w, r) })
+	mux.HandleFunc("POST /api/ai/autostart", func(w http.ResponseWriter, r *http.Request) { aiAutoStartHandler(a, w, r) })
+	mux.HandleFunc("POST /api/ai/delete-model", func(w http.ResponseWriter, r *http.Request) { aiDeleteModelHandler(a, w, r) })
+	mux.HandleFunc("POST /api/ai/chat", func(w http.ResponseWriter, r *http.Request) { aiChatHandler(a, w, r) })
+	mux.HandleFunc("GET /api/ai/prompt-preview", func(w http.ResponseWriter, r *http.Request) { aiPromptPreviewHandler(a, w, r) })
+	mux.HandleFunc("GET /api/ai/instructions", func(w http.ResponseWriter, r *http.Request) { aiInstructionsHandler(a, w, r) })
+	mux.HandleFunc("POST /api/ai/instructions", func(w http.ResponseWriter, r *http.Request) { aiInstructionsHandler(a, w, r) })
+	mux.HandleFunc("GET /api/ai/capability", func(w http.ResponseWriter, r *http.Request) { aiCapabilityHandler(a, w, r) })
 }
 
 type snapshot struct {
@@ -463,7 +475,7 @@ func (a *App) snapshot() snapshot {
 		Settings: settings, Accounts: a.accounts, Selected: a.selected,
 		AuthFlow: a.authFlow, Game: a.game, ModJar: v, ModBuild: artifact.Build,
 		ModSHA256: modHash, ModVerified: modHash != "", LLM: llm,
-		Version: mcVersion + " · Fabric " + loaderVer,
+		Version: mcVersion + " / Fabric " + loaderVer,
 	}
 }
 

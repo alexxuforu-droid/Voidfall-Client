@@ -61,12 +61,14 @@ func (o *ollamaProc) clear() {
 }
 
 type LLMConfig struct {
-	Enabled   bool   `json:"enabled"`
-	Model     string `json:"model"`
-	Endpoint  string `json:"endpoint"`
-	NoGPU     bool   `json:"noGpu"`     // legacy single-bit toggle
-	GPUMode   string `json:"gpuMode"`   // "auto" | "cpu" | "cuda" | "rocm" | "vulkan"
-	GPULayers int    `json:"gpuLayers"` // -1 = all, 0 = none, N = first N
+	Enabled      bool   `json:"enabled"`
+	Model        string `json:"model"`
+	Endpoint     string `json:"endpoint"`
+	NoGPU        bool   `json:"noGpu"`     // legacy single-bit toggle
+	GPUMode      string `json:"gpuMode"`   // "auto" | "cpu" | "cuda" | "rocm" | "vulkan"
+	GPULayers    int    `json:"gpuLayers"` // -1 = all, 0 = none, N = first N
+	AutoStart    bool   `json:"autoStart,omitempty"`
+	UserPreamble string `json:"userPreamble,omitempty"` // player instructions, <= 2000 chars
 }
 
 func readLLMConfig() LLMConfig {
@@ -268,6 +270,23 @@ func ollamaModels() ([]string, error) {
 		out = append(out, m.Name)
 	}
 	return out, nil
+}
+
+// ollamaDeleteModel removes a pulled model via the CLI (the HTTP API's
+// DELETE /api/delete needs a request body, but the CLI is simpler and
+// matches what the user would run themselves).
+func ollamaDeleteModel(model string) error {
+	cli := findOllamaCLI()
+	if cli == "" {
+		return fmt.Errorf("ollama CLI not found")
+	}
+	cmd := exec.Command(cli, "rm", model)
+	hideWindow(cmd)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%s", truncate(string(out), 200))
+	}
+	return nil
 }
 
 func aiTest(model string) map[string]interface{} {

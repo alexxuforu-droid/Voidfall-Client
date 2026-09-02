@@ -3,301 +3,385 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Voidfall Launcher</title>
+<title>Voidfall</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div class="starfield" id="starfield" aria-hidden="true"></div>
-<div class="vignette" aria-hidden="true"></div>
 <div class="shell">
 
   <aside class="side">
     <div class="brand">
       <div class="brand-mark">V</div>
       <div>
-        <div class="brand-name">VOIDFALL</div>
-        <div class="brand-sub">LAUNCHER // COMMAND DECK</div>
+        <div class="brand-name">Voidfall</div>
+        <div class="brand-sub">launcher</div>
       </div>
     </div>
     <nav id="nav">
-      <button class="nav-item active" data-view="play"><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg><span>PLAY</span></button>
-      <button class="nav-item" data-view="mods"><svg viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/><path d="M3 6h10M6 3v3M10 3v3M6 10h4"/></svg><span>MOD LIBRARY</span></button>
-      <button class="nav-item" data-view="account"><svg viewBox="0 0 16 16"><circle cx="8" cy="5" r="3"/><path d="M2 15c0-3.3 2.7-5 6-5s6 1.7 6 5z"/></svg><span>ACCOUNT</span></button>
+      <button class="nav-item active" data-view="play"><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg><span>Play</span></button>
+      <button class="nav-item" data-view="mods"><svg viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/><path d="M3 6h10M6 3v3M6 10h4"/></svg><span>Library</span></button>
+      <button class="nav-item" data-view="account"><svg viewBox="0 0 16 16"><circle cx="8" cy="5" r="3"/><path d="M2 15c0-3.3 2.7-5 6-5s6 1.7 6 5z"/></svg><span>Account</span></button>
       <button class="nav-item" data-view="ai"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1"/><path d="M6 1v3M10 1v3M6 12v3M10 12v3M1 6h3M1 10h3M12 6h3M12 10h3"/></svg><span>AI</span></button>
-      <button class="nav-item" data-view="settings"><svg viewBox="0 0 16 16"><path d="M2 4h8M12 4h2M2 8h2M6 8h8M2 12h8M12 12h2" stroke-width="1.6"/><circle cx="10.5" cy="4" r="1.4"/><circle cx="4.5" cy="8" r="1.4"/><circle cx="10.5" cy="12" r="1.4"/></svg><span>SETTINGS</span></button>
-      <button class="nav-item" data-view="logs"><svg viewBox="0 0 16 16"><path d="M2 3h12M2 7h9M2 11h12"/></svg><span>LOGS</span></button>
+      <button class="nav-item" data-view="settings"><svg viewBox="0 0 16 16"><path d="M2 4h8M12 4h2M2 8h2M6 8h8M2 12h8M12 12h2" stroke-width="1.6"/><circle cx="10.5" cy="4" r="1.4"/><circle cx="4.5" cy="8" r="1.4"/><circle cx="10.5" cy="12" r="1.4"/></svg><span>Settings</span></button>
+      <button class="nav-item" data-view="logs"><svg viewBox="0 0 16 16"><path d="M2 3h12M2 7h9M2 11h12"/></svg><span>Logs</span></button>
     </nav>
     <div class="side-foot">
-      <div class="micro">BUILD</div>
-      <div class="mono" id="foot-version">—</div>
+      <div class="muted small" id="foot-version">&nbsp;</div>
     </div>
   </aside>
 
   <main class="main">
+    <div class="main-inner">
 
-    <!-- PLAY -->
-    <section class="view active" data-view="play">
-      <!-- OBSIDIAN_HAND Wave 4 (FORK): WELCOME card for first-time launcher
-           users. Dismissed by clicking the X; persists via localStorage. -->
-      <div class="panel chamfer pad welcome-card" id="welcome-card">
-        <div class="row-head">
-          <div class="micro">WELCOME TO VOIDFALL</div>
-          <button class="linkish" id="welcome-dismiss" aria-label="Dismiss">✕ DISMISS</button>
-        </div>
-        <div class="welcome-body">
-          <p class="dim small">This launcher handles <strong>installation</strong>, <strong>updates</strong>, and <strong>AI setup</strong> for the Voidfall Minecraft mod.</p>
-          <ul class="welcome-list">
-            <li><strong>PLAY</strong> — start the game. Your instance is preconfigured.</li>
-            <li><strong>MOD LIBRARY</strong> — add Fabric mods from Modrinth.</li>
-            <li><strong>AI</strong> — install Ollama + a recommended model for the in-game assistant.</li>
-            <li><strong>SETTINGS</strong> — Java path, GPU mode, theme.</li>
-          </ul>
-          <p class="dim small">In-game, press <span class="kc-mini">RSHIFT</span> for the main menu, <span class="kc-mini">F1</span> for searchable help, or type <code>/voidfall tour</code> to replay the first-time tour.</p>
-        </div>
-      </div>
-
-      <div class="hero panel chamfer">
-        <div class="hero-left">
-          <div class="micro">INSTANCE · DEFAULT</div>
-          <h1 class="hero-title">VOIDFALL CLIENT</h1>
-          <div class="hero-meta mono" id="play-meta">MC — · —</div>
-          <div class="chips">
-            <span class="chip" id="chip-modjar">MOD: …</span>
-            <span class="chip" id="chip-account">NO ACCOUNT</span>
-            <span class="chip" id="chip-java">JAVA …</span>
+      <!-- first-run wizard -->
+      <section class="view" data-view="wizard" id="wizard">
+        <div class="wizard-card panel">
+          <div class="wizard-step" data-step="1">
+            <div class="step-label">First run · 1 of 3</div>
+            <h1>Check your system</h1>
+            <div id="wiz-checks" class="checks"></div>
+            <div class="row">
+              <button class="btn" id="wiz-recheck">Check again</button>
+              <button class="btn-primary" id="wiz-next1">Continue</button>
+            </div>
+          </div>
+          <div class="wizard-step hidden" data-step="2">
+            <div class="step-label">First run · 2 of 3</div>
+            <h1>Download the game</h1>
+            <p class="lede">One click downloads Minecraft 1.21.1 with Fabric — about 550 MB. You can skip this and download later from the Play screen.</p>
+            <div class="progress-track"><div class="progress-fill" id="wiz-progress"></div></div>
+            <div class="mono muted small" id="wiz-progress-label">&nbsp;</div>
+            <div class="row">
+              <button class="btn-primary" id="wiz-download">Download</button>
+              <button class="btn" id="wiz-skip">Not now</button>
+            </div>
+          </div>
+          <div class="wizard-step hidden" data-step="3">
+            <div class="step-label">First run · 3 of 3</div>
+            <h1>Pick an account</h1>
+            <p class="lede">Play offline right now, or sign in with Microsoft for online servers and skins.</p>
+            <div class="row">
+              <input id="wiz-offline-name" class="input mono grow" maxlength="16" placeholder="offline username">
+              <button class="btn" id="wiz-offline">Add</button>
+            </div>
+            <div class="row">
+              <button class="btn-primary" id="wiz-msa">Sign in with Microsoft</button>
+              <button class="btn" id="wiz-done">Start playing</button>
+            </div>
           </div>
         </div>
-        <div class="hero-right">
-          <label class="micro" for="server-input">JOIN SERVER (OPTIONAL)</label>
-          <input id="server-input" class="input mono" type="text" placeholder="host:port" spellcheck="false">
-          <label class="check"><input type="checkbox" id="opt-fullscreen"> FULLSCREEN</label>
-          <button id="btn-play" class="btn-primary big chamfer">DESCEND</button>
-          <button id="btn-stop" class="btn danger hidden">KILL GAME</button>
-        </div>
-      </div>
+      </section>
 
-      <div class="panel chamfer pad">
-        <div class="row-head"><div class="micro">PIPELINE</div><div class="mono dim" id="pipeline-count"></div></div>
-        <ol class="stages" id="stages">
-          <li data-stage="manifest">VERSION MANIFEST</li>
-          <li data-stage="libraries">LIBRARIES</li>
-          <li data-stage="assets">ASSETS</li>
-          <li data-stage="client">CLIENT JAR</li>
-          <li data-stage="natives">NATIVES</li>
-          <li data-stage="jvm">JVM</li>
-        </ol>
-        <div class="progress-track"><div class="progress-fill" id="prep-progress"></div></div>
-        <div class="mono dim small" id="game-error"></div>
-      </div>
-
-      <div class="panel chamfer pad grow">
-        <div class="row-head"><div class="micro">LIVE OUTPUT</div><button class="linkish" id="goto-logs">FULL LOGS →</button></div>
-        <pre class="log-mini" id="log-mini"></pre>
-      </div>
-    </section>
-
-    <!-- MOD LIBRARY -->
-    <section class="view" data-view="mods">
-      <div class="library-head panel chamfer">
-        <div><div class="micro">MOD LIBRARY · FABRIC 1.21.1</div><h1 class="hero-title">BUILD YOUR INSTANCE</h1><p class="hero-meta">Version-aware discovery across trusted mod platforms.</p></div>
-        <div class="library-search"><label class="micro" for="mod-search">SEARCH MODS</label><div class="inline-row"><select id="mod-source" class="input mono"><option value="modrinth">MODRINTH</option><option value="curseforge">CURSEFORGE</option></select><input id="mod-search" class="input mono" placeholder="sodium, minimap, shaders…"><button id="mod-search-btn" class="btn-primary chamfer">SEARCH</button></div></div>
-      </div>
-      <div class="library-grid">
-        <div class="panel chamfer pad"><div class="row-head"><div class="micro">DISCOVER</div><span class="pill" id="mod-library-status">READY</span></div><div id="mod-results" class="mod-results"><div class="empty-state">Search Modrinth for Fabric mods compatible with this instance.</div></div></div>
-        <div class="panel chamfer pad"><div class="row-head"><div class="micro">INSTALLED · DEFAULT</div><button id="mod-refresh" class="linkish">REFRESH</button></div><div id="installed-mods" class="installed-list"></div></div>
-      </div>
-    </section>
-
-    <!-- ACCOUNT -->
-    <section class="view" data-view="account">
-      <div class="panel chamfer pad">
-        <div class="micro">ACCOUNTS</div>
-        <div id="account-list" class="acct-list"></div>
-      </div>
-      <div class="cols">
-        <div class="panel chamfer pad">
-          <div class="micro">MICROSOFT SIGN-IN</div>
-          <p class="dim small">Full online access — real servers, skins, multiplayer. A code will be shown to enter at microsoft.com/link.</p>
-          <button id="btn-msa" class="btn-primary chamfer">SIGN IN WITH MICROSOFT</button>
-        </div>
-        <div class="panel chamfer pad">
-          <div class="micro">OFFLINE ACCOUNT</div>
-          <p class="dim small">For singleplayer &amp; offline-mode servers only. Online servers will reject it.</p>
-          <div class="inline-row">
-            <input id="offline-name" class="input mono" maxlength="16" placeholder="Username">
-            <button id="btn-offline" class="btn chamfer">ADD</button>
+      <!-- PLAY -->
+      <section class="view active" data-view="play">
+        <div class="hero panel">
+          <div class="hero-left">
+            <h1 class="hero-title">Voidfall Client</h1>
+            <div class="hero-meta mono" id="play-meta">&nbsp;</div>
+            <div class="chips" id="play-chips">
+              <span class="chip" id="chip-modjar">Checking mod…</span>
+              <span class="chip" id="chip-account">No account</span>
+              <span class="chip" id="chip-java">Java…</span>
+            </div>
+            <div id="fix-chips" class="fix-chips"></div>
+          </div>
+          <div class="hero-right">
+            <label class="field" for="server-input"><span>Server (optional)</span>
+              <input id="server-input" class="input mono" type="text" placeholder="host:port" spellcheck="false">
+            </label>
+            <label class="check"><input type="checkbox" id="opt-fullscreen"> Fullscreen</label>
+            <button id="btn-play" class="btn-primary big">Play</button>
+            <button id="btn-stop" class="btn danger hidden">Stop game</button>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- AI -->
-    <section class="view" data-view="ai">
-      <div class="panel chamfer pad">
-        <div class="row-head">
-          <div class="micro">VOIDFALL AI · LOCAL LLM VIA OLLAMA</div>
-          <span class="pill" id="ai-pill">CHECKING…</span>
+        <div class="panel">
+          <div class="head"><h2>Setup</h2><div class="meta" id="pipeline-count">&nbsp;</div></div>
+          <ol class="stages" id="stages">
+            <li data-stage="manifest">manifest</li>
+            <li data-stage="libraries">libraries</li>
+            <li data-stage="assets">assets</li>
+            <li data-stage="client">client jar</li>
+            <li data-stage="natives">natives</li>
+            <li data-stage="jvm">jvm</li>
+          </ol>
+          <div class="progress-track"><div class="progress-fill" id="prep-progress"></div></div>
+          <div class="mono small dim" id="game-error" style="margin-top:10px"></div>
         </div>
-        <p class="dim small">The in-game AI decision engine consults a local model every ~20s. When disabled, zero overhead.</p>
-        <div class="grid-2">
-          <label class="field"><span class="micro">ENABLED</span>
-            <label class="switch"><input type="checkbox" id="ai-enabled"><span class="slider"></span></label>
-          </label>
-          <label class="field"><span class="micro">ACTIVE MODEL</span>
-            <select id="ai-model" class="input mono"></select>
-          </label>
-        </div>
-        <label class="check"><input type="checkbox" id="ai-no-gpu"> NO GPU · CPU ONLY</label>
-        <div class="inline-row gap8" id="ai-update-row">
-          <span class="pill warn hidden" id="ai-update-pill">UPDATE AVAILABLE</span>
-          <button class="btn chamfer hidden" id="ai-update-btn">UPDATE OLLAMA</button>
-        </div>
-      </div>
 
-      <div class="panel chamfer pad" id="ai-gpu-panel">
-        <div class="row-head">
-          <div class="micro">GPU ACCELERATION · BACKEND</div>
-          <button class="linkish" id="ai-gpu-detect-refresh">RE-DETECT</button>
+        <div class="panel grow">
+          <div class="head"><h2>Output</h2><button class="linkish" id="goto-logs">All logs</button></div>
+          <pre class="log-mini" id="log-mini"></pre>
         </div>
-        <p class="dim small" id="ai-gpu-detected">Detecting GPU…</p>
-        <div class="grid-2">
-          <label class="field"><span class="micro">BACKEND<span class="info-tip" data-tip="Which GPU backend Ollama should use. AUTO picks the best detected hardware; CPU forces CPU-only. Vulkan is the fallback when CUDA/ROCm drivers are missing.">?</span></span>
-            <select id="ai-gpu-mode" class="input mono">
-              <option value="auto">AUTO (recommended)</option>
-              <option value="cpu">CPU ONLY (slow, no GPU)</option>
-              <option value="cuda">NVIDIA CUDA</option>
-              <option value="rocm">AMD ROCm</option>
-              <option value="vulkan">INTEL/AMD VULKAN</option>
-            </select>
-          </label>
-          <label class="field"><span class="micro">LAYERS OFFLOAD <span id="ai-gpu-layers-label">all</span><span class="info-tip" data-tip="How many model layers to push onto the GPU. -1 = all (fastest, most VRAM). 0 = none (CPU-only). N = first N layers (split between CPU and GPU).">?</span></span>
-            <input type="range" id="ai-gpu-layers" min="-1" max="100" value="-1" step="1" class="input">
-          </label>
-        </div>
-        <p class="dim small">Env vars are set when Ollama starts. After APPLY, the launcher restarts Ollama so the new backend takes effect.</p>
-        <div class="inline-row">
-          <button id="ai-gpu-apply" class="btn-primary chamfer">APPLY</button>
-          <span class="dim small" id="ai-gpu-status"></span>
-        </div>
-      </div>
+      </section>
 
-      <div class="panel chamfer pad">
-        <div class="row-head"><div class="micro">QUICK INSTALL · CURATED MODELS</div><button class="linkish" id="ai-models-refresh">REFRESH</button></div>
-        <p class="dim small">Click any model to download. The launcher will install Ollama if needed and stream progress to the live output below.</p>
-        <div id="ai-models-list" class="ai-models-list">
-          <div class="empty-state small dim">Fetching recommended models…</div>
-        </div>
-      </div>
-
-      <div class="panel chamfer pad">
-        <div class="row-head"><div class="micro">CUSTOM MODEL · ADVANCED</div></div>
-        <div class="inline-row">
-          <input id="ai-pull-model" class="input mono grow" placeholder="custom model tag e.g. llama3.2:3b">
-          <button id="ai-pull" class="btn chamfer">PULL</button>
-        </div>
-        <div class="inline-row">
-          <button id="ai-save" class="btn-primary chamfer">SAVE CONFIG</button>
-          <button id="ai-test" class="btn chamfer">TEST MODEL</button>
-        </div>
-        <pre class="out mono hidden" id="ai-out"></pre>
-        <div class="helpbox dim small" id="ai-help">
-          Ollama not detected. Install it, then run <span class="mono cyan">ollama serve</span> and
-          <span class="mono cyan">ollama pull qwen2.5:1.5b</span> (~1.1&nbsp;GB).
-          <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- SETTINGS -->
-    <section class="view" data-view="settings">
-      <div class="panel chamfer pad">
-        <div class="micro">RUNTIME</div>
-        <div class="grid-2">
-          <label class="field"><span class="micro">MEMORY</span>
-            <div class="ram-row"><input type="range" id="set-ram" min="1024" max="16384" step="512"><span class="mono" id="ram-label">4 GB</span></div>
-          </label>
-          <label class="field"><span class="micro">JAVA PATH (BLANK = AUTO)</span>
-            <input id="set-java" class="input mono" placeholder="auto-detect">
-            <span class="small dim mono" id="java-status"></span>
-          </label>
-        </div>
-        <label class="field"><span class="micro">EXTRA JVM ARGS</span>
-          <input id="set-jvmargs" class="input mono" placeholder="-XX:+UseG1GC …">
-        </label>
-        <details>
-          <summary class="micro">ADVANCED · CUSTOM AZURE CLIENT ID</summary>
-          <p class="dim small">Optional override for Microsoft auth. Leave blank to use the built-in official Minecraft title ID via login.live.com. If you register your own Azure app ("public client flows" enabled), it is used against the v2 endpoint instead.</p>
-          <input id="set-clientid" class="input mono" placeholder="00000000-0000-0000-0000-000000000000">
-        </details>
-        <label class="field"><span class="micro">CURSEFORGE API KEY (OPTIONAL)</span>
-          <input id="set-curseforge" class="input mono" type="password" autocomplete="off" placeholder="stored locally; never shown">
-          <span class="small dim">Required by CurseForge’s official API. Modrinth works without a key.</span>
-        </label>
-        <div class="inline-row end">
-          <span class="small dim mono" id="root-label"></span>
-          <button id="set-save" class="btn-primary chamfer">SAVE</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- LOGS -->
-    <section class="view" data-view="logs">
-      <div class="panel chamfer pad grow col">
-        <div class="row-head">
-          <div class="chip-row" id="log-filters">
-            <button class="chip filter active" data-f="ALL">ALL</button>
-            <button class="chip filter" data-f="INFO">INFO</button>
-            <button class="chip filter" data-f="WARN">WARN</button>
-            <button class="chip filter" data-f="ERROR">ERROR</button>
-            <button class="chip filter" data-f="GAME">GAME</button>
+      <!-- LIBRARY -->
+      <section class="view" data-view="mods">
+        <div class="library-head panel">
+          <div>
+            <div class="step-label">Fabric 1.21.1</div>
+            <h1>Library</h1>
+            <p>Version-aware discovery across trusted mod platforms.</p>
           </div>
-          <div class="inline-row gap8">
-            <label class="check"><input type="checkbox" id="autoscroll" checked> AUTOSCROLL</label>
-            <button class="linkish" id="log-clear">CLEAR</button>
-            <button class="linkish" id="log-copy">COPY</button>
-            <button class="linkish" id="log-copy-errors">COPY ERRORS</button>
+          <div class="library-search">
+            <label class="field" for="mod-search"><span>Search mods</span>
+              <div class="row">
+                <select id="mod-source" class="input mono"><option value="modrinth">Modrinth</option><option value="curseforge">CurseForge</option></select>
+                <input id="mod-search" class="input mono grow" placeholder="sodium, minimap, shaders…">
+                <button id="mod-search-btn" class="btn-primary">Search</button>
+              </div>
+            </label>
           </div>
         </div>
-        <pre class="log-full mono grow" id="log-full"></pre>
-      </div>
-    </section>
+        <div class="library-grid">
+          <div class="panel">
+            <div class="head"><h2>Results</h2><span class="pill" id="mod-library-status">Ready</span></div>
+            <div id="mod-results" class="mod-results">
+              <div class="empty-state">No search yet. Look up a mod by name to see what's compatible with this instance.</div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="head"><h2>Installed</h2><button class="linkish" id="mod-refresh">Refresh</button></div>
+            <div id="installed-mods" class="installed-list">
+              <div class="empty-state">Nothing extra installed — the core Voidfall mod ships with the launcher.</div>
+            </div>
+          </div>
+        </div>
+      </section>
 
+      <!-- ACCOUNT -->
+      <section class="view" data-view="account">
+        <div class="panel">
+          <div class="head"><h2>Accounts</h2></div>
+          <div id="account-list" class="acct-list"></div>
+        </div>
+        <div class="cols">
+          <div class="panel">
+            <div class="head"><h2>Microsoft</h2></div>
+            <p class="small dim">Online servers, skins, multiplayer. You'll get a code to enter at microsoft.com/link.</p>
+            <div class="row">
+              <button id="btn-msa" class="btn-primary">Sign in with Microsoft</button>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="head"><h2>Offline</h2></div>
+            <p class="small dim">Singleplayer and offline-mode servers only. Online servers will reject it.</p>
+            <div class="row">
+              <input id="offline-name" class="input mono grow" maxlength="16" placeholder="Username">
+              <button id="btn-offline" class="btn">Add</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI -->
+      <section class="view" data-view="ai">
+        <div class="panel" id="ai-status-row">
+          <div class="head">
+            <div class="ai-status-main">
+              <span class="dot idle" id="ai-dot"></span>
+              <span id="ai-word">Offline</span>
+            </div>
+            <div class="ai-status-actions">
+              <button class="btn" id="ai-start">Start</button>
+              <button class="btn" id="ai-stop">Stop</button>
+              <button class="btn" id="ai-restart">Restart</button>
+            </div>
+          </div>
+          <div class="mono small dim" id="ai-endpoint"></div>
+          <div class="ai-status-meta">
+            <label class="check"><input type="checkbox" id="ai-autostart"> Start with launcher</label>
+            <span class="mono small muted" id="ai-memory">&nbsp;</span>
+            <button class="linkish" id="ai-diagnostics-btn">Diagnostics</button>
+          </div>
+        </div>
+
+        <div class="panel hidden" id="ai-setup-hero">
+          <div class="head"><h2>Local AI runtime</h2></div>
+          <p class="small dim" style="margin-bottom:12px">The in-game assistant needs Ollama with a local model. One click installs both and starts serving — no terminal, no URLs.</p>
+          <button class="btn-primary big" id="ai-install-ollama">Install Ollama + default model</button>
+        </div>
+
+        <div class="panel">
+          <div class="head"><h2>In-game assistant</h2><span class="pill" id="ai-pill">Checking…</span></div>
+          <div class="grid-2">
+            <label class="field"><span>Enabled</span>
+              <label class="switch"><input type="checkbox" id="ai-enabled"><span class="slider"></span></label>
+            </label>
+            <label class="field"><span>Active model</span>
+              <select id="ai-model" class="input mono"></select>
+            </label>
+          </div>
+          <div class="row">
+            <button class="btn-primary" id="ai-save">Save</button>
+            <button class="btn" id="ai-test">Test</button>
+          </div>
+          <pre class="out mono hidden" id="ai-out"></pre>
+        </div>
+
+        <div class="panel">
+          <div class="head"><h2>Models</h2><button class="linkish" id="ai-models-refresh">Refresh</button></div>
+          <div id="ai-models-list" class="ai-models-list">
+            <div class="empty-state">Loading models…</div>
+          </div>
+          <div class="row">
+            <input id="ai-pull-model" class="input mono grow" placeholder="custom model tag, e.g. llama3.2:3b">
+            <button class="btn" id="ai-pull">Pull</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="head"><h2>Playground</h2><button class="linkish" id="ai-prompt-toggle">View system prompt</button></div>
+          <p class="small dim">The exact endpoint, model, and prompt the game uses. If it works here, it works in-game.</p>
+          <pre class="out mono hidden" id="ai-prompt-preview" style="margin-top:10px"></pre>
+          <div id="pg-thread" class="pg-thread">
+            <div class="empty-state">No messages yet. Say something to the assistant.</div>
+          </div>
+          <div class="row">
+            <input id="pg-input" class="input mono grow" placeholder="Message the assistant…">
+            <button class="btn-primary" id="pg-send">Send</button>
+            <button class="btn" id="pg-clear">Clear</button>
+          </div>
+          <div class="mono small muted" id="pg-stats" style="margin-top:8px">&nbsp;</div>
+        </div>
+
+        <div class="panel">
+          <div class="head"><h2>Player instructions</h2><span class="meta" id="instr-count">0 / 2000</span></div>
+          <p class="small dim">Appended to every prompt as “# Player instructions”. Shape the assistant's personality: answer in pirate-speak, prefer bows, never touch redstone…</p>
+          <textarea id="instr-text" class="input mono" rows="4" maxlength="2000" placeholder="e.g. Always answer in one short sentence. Prefer safe actions."></textarea>
+          <div class="row">
+            <button class="btn-primary" id="instr-save" disabled>Save instructions</button>
+            <span class="small dim" id="instr-status"></span>
+          </div>
+          <div class="row gap8">
+            <button class="chip" data-preset="You are terse. Answer in one sentence unless asked for detail.">Terse</button>
+            <button class="chip" data-preset="Explain your plan before acting. Prefer safe actions.">Careful planner</button>
+            <button class="chip" data-preset="Answer in pirate-speak, but keep the JSON actions exact.">Pirate</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="head"><h2>Capability</h2><span class="pill" id="ai-tier">T?</span></div>
+          <p class="small dim" id="ai-tier-next">&nbsp;</p>
+          <ul class="tier-list" id="ai-tier-list"></ul>
+          <div id="ai-diagnostics" class="hidden" style="margin-top:14px">
+            <div class="head" style="margin-bottom:6px"><h2>Diagnostics</h2></div>
+            <div id="ai-diag-rows"></div>
+          </div>
+        </div>
+
+        <div class="panel" id="ai-gpu-panel">
+          <div class="head"><h2>GPU backend</h2><button class="linkish" id="ai-gpu-detect-refresh">Detect again</button></div>
+          <p class="small dim" id="ai-gpu-detected">Detecting GPU…</p>
+          <div class="grid-2">
+            <label class="field"><span>Backend<span class="info-tip" data-tip="Which GPU Ollama should use. Auto picks the best detected hardware; CPU forces CPU-only. Vulkan is the fallback when CUDA/ROCm drivers are missing.">?</span></span>
+              <select id="ai-gpu-mode" class="input mono">
+                <option value="auto">Auto (recommended)</option>
+                <option value="cpu">CPU only</option>
+                <option value="cuda">NVIDIA CUDA</option>
+                <option value="rocm">AMD ROCm</option>
+                <option value="vulkan">Intel/AMD Vulkan</option>
+              </select>
+            </label>
+            <label class="field"><span>Layers offload <span id="ai-gpu-layers-label">all</span><span class="info-tip" data-tip="How many model layers to push onto the GPU. -1 = all (fastest, most VRAM). 0 = none (CPU only). N = first N layers.">?</span></span>
+              <input type="range" id="ai-gpu-layers" min="-1" max="100" value="-1" step="1" class="input">
+            </label>
+          </div>
+          <div class="row">
+            <button id="ai-gpu-apply" class="btn-primary">Apply</button>
+            <span class="small dim" id="ai-gpu-status"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="view" data-view="settings">
+        <div class="panel">
+          <div class="head"><h2>Runtime</h2></div>
+          <div class="grid-2">
+            <label class="field"><span>Memory</span>
+              <div class="ram-row"><input type="range" id="set-ram" min="1024" max="16384" step="512"><span class="mono" id="ram-label">4 GB</span></div>
+              <span class="small muted" id="ram-suggest"></span>
+            </label>
+            <label class="field"><span>Java path (blank = auto)</span>
+              <input id="set-java" class="input mono" placeholder="auto-detect">
+              <span class="small dim mono" id="java-status"></span>
+            </label>
+          </div>
+          <label class="field"><span>Extra JVM args</span>
+            <input id="set-jvmargs" class="input mono" placeholder="-XX:+UseG1GC …">
+          </label>
+          <details>
+            <summary>Advanced · custom Azure client ID</summary>
+            <p class="small dim" style="margin:8px 0">Optional override for Microsoft auth. Leave blank to use the built-in official Minecraft title ID.</p>
+            <input id="set-clientid" class="input mono" placeholder="00000000-0000-0000-0000-000000000000">
+          </details>
+          <label class="field"><span>CurseForge API key (optional)</span>
+            <input id="set-curseforge" class="input mono" type="password" autocomplete="off" placeholder="stored locally; never shown">
+            <span class="small dim">Required by CurseForge's official API. Modrinth works without a key.</span>
+          </label>
+          <div class="row end">
+            <button class="btn" id="btn-repair">Repair instance</button>
+            <button id="set-save" class="btn-primary">Save</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- LOGS -->
+      <section class="view" data-view="logs">
+        <div class="panel grow col">
+          <div class="head">
+            <div class="chips" id="log-filters">
+              <button class="chip filter active" data-f="ALL">All</button>
+              <button class="chip filter" data-f="INFO">Info</button>
+              <button class="chip filter" data-f="WARN">Warn</button>
+              <button class="chip filter" data-f="ERROR">Error</button>
+              <button class="chip filter" data-f="GAME">Game</button>
+            </div>
+            <div class="row gap8" style="margin-top:0">
+              <label class="check"><input type="checkbox" id="autoscroll" checked> Autoscroll</label>
+              <button class="linkish" id="log-clear">Clear</button>
+              <button class="linkish" id="log-copy">Copy</button>
+              <button class="linkish" id="log-copy-errors">Copy errors</button>
+            </div>
+          </div>
+          <pre class="log-full mono grow" id="log-full"></pre>
+        </div>
+      </section>
+
+    </div>
   </main>
 </div>
 
 <footer class="statusbar">
   <div class="status-left">
     <span class="dot idle" id="status-dot"></span>
-    <span id="status-text">IDLE</span>
-    <span class="mono dim" id="status-stage"></span>
+    <span id="status-text">Idle</span>
+    <span class="mono muted" id="status-stage"></span>
   </div>
   <div class="status-progress"><div class="progress-fill" id="status-bar"></div></div>
-  <!-- OBSIDIAN_HAND Wave 1 (PULSE): in-game hotkey legend with keycap
-       stickers so launcher users can see at a glance which keys do what
-       in the mod. (GLASS_MARROW Vein 2 MIRROR: fixed H/F1 mixup — H
-       toggles the HUD; F1 opens the searchable help.) -->
-  <div class="status-hotkeys mono dim" aria-label="In-game hotkeys">
-    <span class="kc">H</span><span class="kc-label">HUD</span>
-    <span class="kc">;</span><span class="kc-label">AI</span>
-    <span class="kc">B</span><span class="kc-label">BROWSER</span>
-    <span class="kc">F1</span><span class="kc-label">HELP</span>
+  <div class="status-hotkeys mono muted" aria-label="In-game hotkeys">
+    <span class="kc">H</span><span class="kc-label">hud</span>
+    <span class="kc">;</span><span class="kc-label">ai</span>
+    <span class="kc">B</span><span class="kc-label">browser</span>
+    <span class="kc">F1</span><span class="kc-label">help</span>
   </div>
-  <div class="status-right mono dim" id="status-account"></div>
+  <div class="status-right mono muted" id="status-account"></div>
 </footer>
 
 <!-- device-code modal -->
 <div class="modal-backdrop hidden" id="auth-modal">
-  <div class="modal chamfer">
-    <div class="micro">MICROSOFT SIGN-IN</div>
+  <div class="modal">
+    <div class="step-label">Microsoft sign-in</div>
     <h2>Enter this code</h2>
-    <p class="dim small">Go to the link below on any device and enter:</p>
+    <p class="small dim">Open the link below on any device and enter the code.</p>
     <div class="code mono" id="auth-code">·····</div>
-    <div class="inline-row">
-      <button id="auth-open" class="btn-primary chamfer grow">OPEN microsoft.com/link</button>
-      <button id="auth-copy" class="btn chamfer">COPY CODE</button>
+    <div class="row">
+      <button id="auth-open" class="btn-primary grow">Open microsoft.com/link</button>
+      <button id="auth-copy" class="btn">Copy code</button>
     </div>
     <div class="polling small dim" id="auth-polling">waiting for you to sign in…</div>
-    <button id="auth-cancel" class="linkish">cancel</button>
+    <button id="auth-cancel" class="linkish">Cancel</button>
   </div>
 </div>
 

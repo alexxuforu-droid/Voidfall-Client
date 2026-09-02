@@ -53,6 +53,18 @@ public final class LlmPromptBuilder {
         }
         sb.append("\n\n");
 
+        // Phase D (AI STUDIO): the player's custom instructions, written by
+        // the launcher into llm.json userPreamble and surfaced by VoidConfig
+        // as llmUserPreamble. Appended verbatim, budget-capped at 2000 chars
+        // launcher-side; a blank preamble adds nothing.
+        try {
+            String preamble = com.voidclient.VoidClientMod.getInstance().getConfig().llmUserPreamble;
+            if (preamble != null && !preamble.isBlank()) {
+                sb.append("# Player instructions\n");
+                sb.append(preamble.strip()).append("\n\n");
+            }
+        } catch (Throwable ignored) {}
+
         // ARTISAN F2 (LIBRARY): the enabled knowledge packs (budget-capped,
         // sanitized — a hostile pack can't smuggle an action into the prompt).
         try {

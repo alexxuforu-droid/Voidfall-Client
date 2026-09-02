@@ -44,6 +44,10 @@ public class VoidConfig {
     public String llmGpuMode = "auto";
     /** Layers to offload. -1 = all, 0 = none (CPU only), N = first N layers. */
     public int llmGpuLayers = -1;
+    /** Player instructions from the launcher's AI Studio (llm.json
+     * userPreamble, <= 2000 chars). Appended verbatim to every system
+     * prompt under "# Player instructions". */
+    public String llmUserPreamble = "";
     
     // Phase 4C: Swarm Coordination (opt-in, zero overhead when disabled)
     public boolean swarmEnabled = false;
