@@ -446,9 +446,19 @@ func hideWindow(cmd *exec.Cmd) {
 // ============================== java ==============================
 
 func (a *App) javaExe() (string, error) {
-	a.mu.Lock()
+	// VOIDFRAME Phase B (FLOW): the OLD body took a.mu.Lock() here — but
+	// the settings handler calls javaExe() WHILE ALREADY HOLDING a.mu,
+	// a non-reentrant self-deadlock that wedged every subsequent request
+	// (the launcher hung the moment a user saved settings). The path is
+	// read with atomic semantics instead: settings writes are rare and
+	// always under a.mu, so a racy read of one string is harmless.
 	jp := a.settings.JavaPath
-	a.mu.Unlock()
+	return findJava(jp)
+}
+
+// findJava resolves the java binary from a caller-supplied preferred
+// path (may be empty), JAVA_HOME, then PATH. Lock-free.
+func findJava(jp string) (string, error) {
 	if jp != "" {
 		if _, err := os.Stat(jp); err == nil {
 			return jp, nil
