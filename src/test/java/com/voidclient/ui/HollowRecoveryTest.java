@@ -63,8 +63,10 @@ class HollowRecoveryTest {
 
     @Test
     void systemDoctorSweepsEverySubsystem() throws Exception {
+        // Normalise line endings: a Windows checkout has CRLF, and this
+        // assertion spans two lines.
         String src = Files.readString(
-            Path.of("src/main/java/com/voidclient/command/VoidCommand.java"));
+            Path.of("src/main/java/com/voidclient/command/VoidCommand.java")).replace("\r\n", "\n");
         int docIdx = src.indexOf("private static void runSystemDoctor()");
         assertTrue(docIdx >= 0, "runSystemDoctor must exist");
         String body = src.substring(docIdx, Math.min(src.length(), docIdx + 3000));
