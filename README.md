@@ -107,7 +107,7 @@ Confirmation prompts for destructive actions, local-only telemetry that is off b
 
 ---
 
-## Hotkeys
+## Default hotkeys
 
 | Key | Action |
 |-----|--------|
@@ -118,12 +118,11 @@ Confirmation prompts for destructive actions, local-only telemetry that is off b
 | `O` | Toggle the command palette |
 | `B` | Open the browser overlay |
 | `X` | Close the browser overlay |
-| `Esc` | Close the browser overlay while it has focus |
 | `G` | Cycle browser quality (360p / 480p / 720p) |
 | `;` | Open the AI chat overlay |
 | `F1` | Open the help overlay |
 
-The main UI opens with `/voidfall` or from the Voidfall button in the pause menu. Every keybind can be rebound in Minecraft's controls screen under "Voidfall".
+The main UI opens with `/voidfall` or from the Voidfall button in the pause menu. Escape closes the browser overlay while it has focus. Every keybind can be rebound in Minecraft's controls screen under "Voidfall".
 
 ---
 
