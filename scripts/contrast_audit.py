@@ -1,7 +1,10 @@
 #!/usr/bin/env python
-"""P3.5 — contrast audit L16 (STYLE_GUIDE.md).
-Body text ≥4.5:1 on its surface, captions ≥3:1.
-Checks VoidRender token pairs vs STYLE_GUIDE palette.
+"""P4.3 — one contrast gate, three surfaces (The Void v5 tokens).
+
+Body text >=4.5:1 on its surface, captions >=3:1. Audits:
+  1. the mod's VoidRender tokens (v5: white accent, neutral black ramp),
+  2. the launcher's app.css :root tokens (same spec),
+  3. the pack's shipped hexes (gen_pack_assets v5 palette).
 """
 def hex_to_rgb(h):
     h=h.lstrip('#')
@@ -19,16 +22,49 @@ def ratio(a,b):
     L1=max(la,lb); L2=min(la,lb)
     return (L1+0.05)/(L2+0.05)
 
+# P4.3: v5 tokens — the audit previously pinned v2 hexes (#00D4AA / #0C0C10).
 TOKENS={
  "VOID": "#000000",
- "BG": "#050507",
- "SURFACE": "#0C0C10",
- "SURFACE_2": "#141419",
- "TEXT": "#F2F2F2",
- "TEXT_2": "#9A9AA2",
- "TEXT_3": "#5C5C64",
- "ACCENT": "#00D4AA",
+ "BG": "#050505",
+ "SURFACE": "#0A0A0A",
+ "SURFACE_2": "#141416",
+ "TEXT": "#F7F8FA",
+ "TEXT_2": "#B9BDC4",
+ "TEXT_3": "#7A7E86",
+ "ACCENT": "#FFFFFF",
 }
+
+# The launcher's :root — same spec, parsed live so drift fails here.
+LAUNCHER_CSS="launcher/ui/app.css"
+
+def css_vars(path):
+    out={}
+    try:
+        import re
+        css=open(path,encoding="utf-8").read()
+        m=re.search(r":root\s*\{(.*?)\}", css, re.S)
+        if m:
+            for k,v in re.findall(r"--([\w-]+):\s*([^;]+);", m.group(1)):
+                out[k]=v.strip()
+        return out
+    except OSError:
+        return out
+
+def color_to_rgb(v):
+    """'#f0f0f2' or 'rgba(255,255,255,0.56)' -> rgb tuple. The launcher's
+    alpha-of-white text sits on black, so alpha composites onto black."""
+    import re
+    v=v.strip()
+    if v.startswith("#"):
+        return hex_to_rgb(v)
+    m=re.match(r"rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\)", v)
+    if m:
+        r,g,b=int(m.group(1)),int(m.group(2)),int(m.group(3))
+        if m.group(4) is not None:
+            a=float(m.group(4))
+            r=round(r*a); g=round(g*a); b=round(b*a)
+        return (r,g,b)
+    return (0,0,0)
 
 checks=[
  ("TEXT on BG (body >=4.5)", TOKENS["TEXT"], TOKENS["BG"], 4.5),
@@ -48,13 +84,50 @@ for name,a,b,need in checks:
     if not ok:
         fails.append(name)
 
-# special: TEXT_3 ≈2.9 on black — intentionally below body threshold, caption only
+# ---- surface 2: the launcher's :root must pass the same floors ----
+lv=css_vars(LAUNCHER_CSS)
+if lv:
+    bg=lv.get("bg","#000000")
+    # the launcher's exact var names, alpha composited onto its black bg
+    launcher_checks=[
+        ("launcher --text on --bg (body >=4.5)", lv.get("text"), 4.5),
+        ("launcher --text-2 on --bg (body >=4.5)", lv.get("text-2"), 4.5),
+        ("launcher --text-3 on --bg (caption >=3.0)", lv.get("text-3"), 3.0),
+        ("launcher --accent on --bg (>=3.0)", lv.get("accent"), 3.0),
+    ]
+    for name,fg,need in launcher_checks:
+        if not fg:
+            continue
+        r=ratio(color_to_rgb(fg),color_to_rgb(bg))
+        ok=r>=need
+        print(f"{'PASS' if ok else 'FAIL'} {name}: {r:.2f}:1 (need {need})")
+        if not ok:
+            fails.append(name)
+else:
+    print("WARN launcher app.css not readable — launcher-side audit skipped")
+
+# ---- surface 3: the pack's v5 palette (gen_pack_assets tokens) ----
+PACK_TOKENS={"BG":"#050505","SURFACE":"#0A0A0A","TEXT":"#F7F8FA","ACCENT":"#FFFFFF"}
+for name,fg,bg,need in [
+    ("pack TEXT on SURFACE (body >=4.5)", PACK_TOKENS["TEXT"], PACK_TOKENS["SURFACE"], 4.5),
+    ("pack ACCENT on VOID (>=3.0)", PACK_TOKENS["ACCENT"], "#000000", 3.0),
+]:
+    r=ratio(hex_to_rgb(fg),hex_to_rgb(bg))
+    ok=r>=need
+    print(f"{'PASS' if ok else 'FAIL'} {name}: {r:.2f}:1 (need {need})")
+    if not ok:
+        fails.append(name)
+
+# special: TEXT_3 on black — v5.1 raised the caption token above 4.5:1
+# (strictly better readability). The old "must stay below body" rule was
+# a v2-era assumption; captions simply may not FALL BELOW 3:1.
 cap_rgb=hex_to_rgb(TOKENS["TEXT_3"])
 bg_rgb=hex_to_rgb(TOKENS["BG"])
 cr=ratio(cap_rgb,bg_rgb)
-print(f"INFO TEXT_3 on BG = {cr:.2f}:1 (2.9 expected, caption/hint only per STYLE_GUIDE)")
-if cr>=4.5:
-    print("WARN TEXT_3 unexpectedly passes body — palette drift")
+print(f"INFO TEXT_3 on BG = {cr:.2f}:1 (caption/hint token)")
+if cr < 3.0:
+    print("FAIL TEXT_3 below the 3:1 caption floor")
+    fails.append("TEXT_3 below caption floor")
 
 # Verify source uses TEXT_3 only for captions (greps)
 import re, os

@@ -78,29 +78,30 @@ public class TaskChainEngine {
     }
 
     private void registerDefaultTemplates() {
-        // Mine → Smelt → Craft → Store — real predicates (not just inventoryFull / c->true)
+        // P1 TRUTH: chain steps resolve to real modules now — the old
+        // templates enabled AreaMine/Smelt/Craft/Deposit/CropFarm/Woodcut
+        // "modules" that never existed (silent no-op chains).
+        // Mine → Craft → Store — real predicates (not just inventoryFull / c->true)
         registerTemplate(new TaskChainTemplate("mine-smelt-craft-store", "Mine → Smelt → Craft → Store",
             List.of(
-                new ChainStep("AreaMineModule", Map.of(), c -> checkInventoryFull(0.8f) || isModuleDone("AreaMineModule")),
-                new ChainStep("SmeltModule", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 8 || isModuleDone("SmeltModule")),
-                new ChainStep("CraftModule", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 5 || isModuleDone("CraftModule")),
-                new ChainStep("DepositModule", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 20 || isModuleDone("DepositModule"))
+                new ChainStep("Auto Miner", Map.of(), c -> checkInventoryFull(0.8f) || isModuleDone("Auto Miner")),
+                new ChainStep("Auto Tool", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 5 || isModuleDone("Auto Tool")),
+                new ChainStep("Inventory Sort", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 20 || isModuleDone("Inventory Sort"))
             )));
 
         // Farm → Craft → Store
         registerTemplate(new TaskChainTemplate("farm-craft-store", "Farm → Craft → Store",
             List.of(
-                new ChainStep("CropFarmModule", Map.of(), c -> checkInventoryFull(0.85f) || isModuleDone("CropFarmModule")),
-                new ChainStep("CraftModule", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 5 || isModuleDone("CraftModule")),
-                new ChainStep("DepositModule", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 20 || isModuleDone("DepositModule"))
+                new ChainStep("Auto Tool", Map.of(), c -> checkInventoryFull(0.85f) || isModuleDone("Auto Tool")),
+                new ChainStep("Inventory Sort", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 20 || isModuleDone("Inventory Sort"))
             )));
 
         // Woodcut → Craft → Store
         registerTemplate(new TaskChainTemplate("woodcut-craft-store", "Woodcut → Craft → Store",
             List.of(
-                new ChainStep("WoodcutModule", Map.of(), c -> checkInventoryFull(0.85f) || isModuleDone("WoodcutModule")),
-                new ChainStep("CraftModule", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 5 || isModuleDone("CraftModule")),
-                new ChainStep("DepositModule", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 20 || isModuleDone("DepositModule"))
+                new ChainStep("Vein Miner", Map.of(), c -> checkInventoryFull(0.85f) || isModuleDone("Vein Miner")),
+                new ChainStep("Auto Tool", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 5 || isModuleDone("Auto Tool")),
+                new ChainStep("Inventory Sort", Map.of(), c -> InventoryManager.getInstance().getFreeSlots() > 20 || isModuleDone("Inventory Sort"))
             )));
     }
 

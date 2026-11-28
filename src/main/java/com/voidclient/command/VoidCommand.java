@@ -458,18 +458,20 @@ public class VoidCommand {
                             java.util.List<String> results = new java.util.ArrayList<>();
                             
                             // Test 1: Module enable/disable cycle
+                            // P1 TRUTH: "Auto Eat" was a phantom (always SKIP);
+                            // use a real registered module.
                             try {
                                 var mm = com.voidclient.module.ModuleManager.getInstance();
-                                var testMod = mm.getModule("Auto Eat");
+                                var testMod = mm.getModule("Auto Totem");
                                 if (testMod != null) {
                                     testMod.enable();
-                                    if (!testMod.isEnabled()) throw new Exception("Auto Eat enable failed");
+                                    if (!testMod.isEnabled()) throw new Exception("Auto Totem enable failed");
                                     testMod.disable();
-                                    if (testMod.isEnabled()) throw new Exception("Auto Eat disable failed");
+                                    if (testMod.isEnabled()) throw new Exception("Auto Totem disable failed");
                                     results.add("§a[PASS] Module enable/disable cycle");
                                     passed++;
                                 } else {
-                                    results.add("§e[SKIP] Module enable/disable (Auto Eat not found)");
+                                    results.add("§e[SKIP] Module enable/disable (Auto Totem not found)");
                                     skipped++;
                                 }
                             } catch (Exception e) {
@@ -591,27 +593,18 @@ results.add("§a[PASS] PatternLearner accessible");
                             }
                             
                             // Test 10: ModuleManager module count
+                            // P1 TRUTH: was `total < 80` with 28 real modules —
+                            // a permanently-FAILing lie. The registry has 30
+                            // (28 core + ESP + Structure Finder, P1 1.2).
                             try {
                                 var mm = com.voidclient.module.ModuleManager.getInstance();
                                 int total = mm.getModules().size();
                                 int active = mm.getActiveCount();
-                                if (total < 80) throw new Exception("Only " + total + " modules");
+                                if (total < 30) throw new Exception("Only " + total + " modules");
                                 results.add("§a[PASS] ModuleManager: " + total + " total, " + active + " active");
                                 passed++;
                             } catch (Exception e) {
                                 results.add("§c[FAIL] ModuleManager: " + e.getMessage());
-                                failed++;
-                            }
-                            
-                            // Test 10: Statistics tracking
-                            try {
-                                var stats = com.voidclient.stats.Statistics.getInstance();
-                                long diamonds = stats.diamondsFound;
-                                long blocks = stats.blocksMined;
-                                results.add("§a[PASS] Statistics: " + diamonds + " diamonds, " + blocks + " blocks");
-                                passed++;
-                            } catch (Exception e) {
-                                results.add("§c[FAIL] Statistics: " + e.getMessage());
                                 failed++;
                             }
                             
@@ -665,50 +658,30 @@ results.add("§a[PASS] PatternLearner accessible");
                                 failed++;
                             }
                             
-                            // Test 14: PathFinder basic
+                            // Test 14: Statistics tracking
+                            // P1 TRUTH: was a duplicate "Test 10" label pasted
+                            // after Test 9 — renumbered.
                             try {
-                                var pf = com.voidclient.core.PathFinder.getInstance();
-                                results.add("§a[PASS] PathFinder accessible");
+                                var stats = com.voidclient.stats.Statistics.getInstance();
+                                long diamonds = stats.diamondsFound;
+                                long blocks = stats.blocksMined;
+                                results.add("§a[PASS] Statistics: " + diamonds + " diamonds, " + blocks + " blocks");
                                 passed++;
                             } catch (Exception e) {
-                                results.add("§c[FAIL] PathFinder: " + e.getMessage());
+                                results.add("§c[FAIL] Statistics: " + e.getMessage());
                                 failed++;
                             }
-                            
-                            // Test 15: RecipeDatabase recipes
-                            try {
-                                var rd = com.voidclient.ai.RecipeDatabase.getInstance();
-                                if (rd.size() < 300) throw new Exception("Size " + rd.size() + " < 300");
-                                results.add("§a[PASS] RecipeDatabase size: " + rd.size());
-                                passed++;
-                            } catch (Exception e) {
-                                results.add("§c[FAIL] RecipeDatabase size: " + e.getMessage());
-                                failed++;
-                            }
-                            
-                            // Test 16: Config migration
-                            try {
-                                var vc = com.voidclient.config.VoidConfig.getInstance();
-                                if (vc.configVersion < 3) throw new Exception("Config version " + vc.configVersion);
-                                results.add("§a[PASS] Config version: " + vc.configVersion);
-                                passed++;
-                            } catch (Exception e) {
-                                results.add("§c[FAIL] Config: " + e.getMessage());
-                                failed++;
-                            }
-                            
-                            // Test 17: IntegrationManager
-                            try {
-                                var im = com.voidclient.integration.IntegrationManager.getInstance();
-                                im.screenshotMilestone("SelfTest");
-                                results.add("§a[PASS] IntegrationManager screenshot");
-                                passed++;
-                            } catch (Exception e) {
-                                results.add("§c[FAIL] IntegrationManager: " + e.getMessage());
-                                failed++;
-                            }
-                            
+
+                            // P1 TRUTH (1.2): removed the four pasted duplicate
+                            // blocks (old "Test 14" PathFinder-accessible copy
+                            // of Test 3, "Test 15" copy of Test 4's RecipeDatabase
+                            // size check, "Test 16" copy of Test 11's config
+                            // check, "Test 17" copy of Test 11's IntegrationManager
+                            // check) — every contract is already covered once
+                            // above.
+
                             sendMessage("§6=== SelfTest Summary ===");
+                            for (String r : results) sendMessage(r);
                             sendMessage("§aPassed: §f" + passed);
                             sendMessage("§cFailed: §f" + failed);
                             sendMessage("§eSkipped: §f" + skipped);
@@ -1086,6 +1059,19 @@ results.add("§a[PASS] PatternLearner accessible");
                         )
                     )
                     .then(ClientCommandManager.literal("blueprint")
+                        // P5.2: the command its help already promised —
+                        // opens the latest build replay in the scrubber.
+                        .then(ClientCommandManager.literal("open")
+                            .executes(ctx -> {
+                                var last = com.voidclient.ai.build.BuildRecorder.last();
+                                if (last == null) {
+                                    sendError("No build replays yet — build something first.");
+                                    return 0;
+                                }
+                                openReplay(last);
+                                return 1;
+                            })
+                        )
                         .then(ClientCommandManager.literal("status")
                             .executes(ctx -> {
                                 sendMessage("Blueprint: " + com.voidclient.ai.BlueprintPlacer.getInstance().getStats());
@@ -1488,19 +1474,197 @@ results.add("§a[PASS] PatternLearner accessible");
                     )
                     .then(ClientCommandManager.literal("wand")
                         .executes(ctx -> {
+                            // P3.4 (HANDS): the real selection wand — a named
+                            // wooden hoe (vanilla's region-tool convention).
                             // OBSIDIAN_HAND Wave 7 (BEACON): confirm before
-                            // spawning an item — could be flagged by some
-                            // anti-cheat heuristics on servers.
+                            // spawning an item on servers.
                             requestConfirmation(
                                 "Spawn Voidfall Wand in inventory?",
                                 () -> {
                                     MinecraftClient client = MinecraftClient.getInstance();
                                     if (client.player != null) {
-                                        ItemStack wandStack = new ItemStack(Items.BLAZE_ROD);
+                                        ItemStack wandStack = new ItemStack(Items.WOODEN_HOE);
                                         wandStack.set(DataComponentTypes.CUSTOM_NAME, Text.of("§5§l[§dVOIDFALL§5§l] §dWand"));
                                         client.player.getInventory().offerOrDrop(wandStack);
-                                        sendMessage("Voidfall Wand given!");
+                                        sendMessage("Voidfall Wand given! Hold it, left-click = corner A, right-click = corner B.");
                                     }
+                                });
+                            return 1;
+                        })
+                        // P3.4: manual corner set + status + clear + copy.
+                        .then(ClientCommandManager.literal("status")
+                            .executes(ctx -> {
+                                sendMessage(com.voidclient.build.WandSelection.getInstance().describe());
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("clear")
+                            .executes(ctx -> {
+                                com.voidclient.build.WandSelection.getInstance().clear();
+                                sendMessage("Wand selection cleared.");
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("copy")
+                            .then(ClientCommandManager.argument("name", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    // P3.4: CopyPaste the region into the
+                                    // SchematicLibrary as a buildable custom
+                                    // schematic (dead 98 LOC — now live).
+                                    final String name = StringArgumentType.getString(ctx, "name");
+                                    var sel = com.voidclient.build.WandSelection.getInstance();
+                                    if (!sel.hasSelection()) {
+                                        sendError("No wand selection — hold the wand and click two corners (or /voidfall wand pos1|pos2 x y z).");
+                                        return 0;
+                                    }
+                                    var cp = com.voidclient.build.CopyPaste.getInstance();
+                                    if (!cp.copy(sel)) {
+                                        sendError("Copy failed (no world?).");
+                                        return 0;
+                                    }
+                                    var lib = com.voidclient.ai.SchematicLibrary.getInstance();
+                                    String finalName = name;
+                                    int n = 2;
+                                    while (lib.findByName(finalName) != null) finalName = name + "_" + n++;
+                                    // Export: CopyPaste blocks -> SchematicLibrary entries.
+                                    java.util.List<com.voidclient.ai.SchematicLibrary.BlockEntry> entries = new java.util.ArrayList<>();
+                                    var min = sel.getMinCorner();
+                                    for (var pos : cp.getPastePositions(min)) {
+                                        var rel = pos.subtract(min);
+                                        var state = MinecraftClient.getInstance().world.getBlockState(pos);
+                                        entries.add(new com.voidclient.ai.SchematicLibrary.BlockEntry(
+                                            rel.getX(), rel.getY(), rel.getZ(),
+                                            net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).toString()));
+                                    }
+                                    if (entries.isEmpty() || !lib.registerCustom(finalName, entries)) {
+                                        sendError("Copy produced no blocks or registration failed.");
+                                        return 0;
+                                    }
+                                    sendMessage("Copied " + entries.size() + " blocks to schematic '" + finalName
+                                        + "' — build it with /voidfall blueprint " + finalName
+                                        + " or ask the AI to BUILD_STRUCTURE " + finalName + ".");
+                                    playFeatureSuccess();
+                                    return 1;
+                                })
+                            )
+                        )
+                    )
+                    // P3.5 (HANDS): the honest swarm — named background
+                    // goals sharing the one action executor. No simulation.
+                    .then(ClientCommandManager.literal("swarm")
+                        .then(ClientCommandManager.literal("add")
+                            .then(ClientCommandManager.argument("name", StringArgumentType.word())
+                                .then(ClientCommandManager.argument("goal", StringArgumentType.greedyString())
+                                    .executes(ctx -> {
+                                        String name = StringArgumentType.getString(ctx, "name");
+                                        String goal = StringArgumentType.getString(ctx, "goal");
+                                        var coord = com.voidclient.ai.SwarmCoordinator.getInstance();
+                                        if (!coord.isEnabled()) {
+                                            // Swarm is opt-in; enable on first add.
+                                            try {
+                                                var config = com.voidclient.config.VoidConfig.getInstance();
+                                                config.swarmEnabled = true;
+                                                config.save();
+                                                coord.initialize();
+                                            } catch (Exception e) {
+                                                sendError("Could not enable swarm: " + e.getMessage());
+                                                return 0;
+                                            }
+                                        }
+                                        int id = coord.spawnNamedGoal(name, goal);
+                                        if (id > 0) {
+                                            sendMessage("Swarm goal '" + name + "' added (bot #" + id + "): " + goal);
+                                            playFeatureSuccess();
+                                            return 1;
+                                        }
+                                        sendError("Could not add goal (max " + coord.getMaxBots() + " reached?).");
+                                        return 0;
+                                    })
+                                )
+                            )
+                        )
+                        .then(ClientCommandManager.literal("list")
+                            .executes(ctx -> {
+                                var coord = com.voidclient.ai.SwarmCoordinator.getInstance();
+                                var all = coord.getAllBots();
+                                if (all.isEmpty()) {
+                                    sendMessage("No swarm goals. Add one: /voidfall swarm add miner-1 64 iron");
+                                    return 1;
+                                }
+                                sendMessage("§6=== Swarm goals (" + all.size() + "/" + coord.getMaxBots() + ") ===");
+                                for (var bot : all) {
+                                    String step = bot.getCurrentPlan() != null
+                                        ? (bot.getCurrentStepIndex() + 1) + "/" + bot.getCurrentPlan().steps.size()
+                                        : "-";
+                                    sendMessage("§f" + com.voidclient.ai.SwarmCoordinator.botName(bot)
+                                        + "§7: " + bot.getCurrentGoal() + " §8[" + step + "]");
+                                }
+                                return 1;
+                            })
+                        )
+                        .then(ClientCommandManager.literal("remove")
+                            .then(ClientCommandManager.argument("name", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    String name = StringArgumentType.getString(ctx, "name");
+                                    var coord = com.voidclient.ai.SwarmCoordinator.getInstance();
+                                    for (var bot : coord.getAllBots()) {
+                                        if (com.voidclient.ai.SwarmCoordinator.botName(bot).equalsIgnoreCase(name)
+                                            || String.valueOf(bot.getId()).equals(name)) {
+                                            coord.despawnBot(bot.getId());
+                                            sendMessage("Removed swarm goal '" + name + "'.");
+                                            return 1;
+                                        }
+                                    }
+                                    sendError("No swarm goal named '" + name + "'.");
+                                    return 0;
+                                })
+                            )
+                        )
+                    )
+                    // ==================== 6.0.0: COMBAT PROVING GROUND ====================
+                    // /voidfall combattest — the APEX test rig. HARD GATED:
+                    // singleplayer + creative + operator only (it spawns
+                    // and kills test entities). Refuses everywhere else.
+                    .then(ClientCommandManager.literal("combattest")
+                        .executes(ctx -> {
+                            var pg = com.voidclient.quality.CombatProvingGround.getInstance();
+                            boolean ok = pg.start();
+                            return ok ? 1 : 0;
+                        })
+                    )
+                    // ==================== 6.0.0: THE APEX PRESET ====================
+                    // Everything on, all power 5, the full stack.
+                    .then(ClientCommandManager.literal("apex")
+                        .executes(ctx -> {
+                            requestConfirmation(
+                                "Enable APEX? (all combat on, power 5, Timer combat-sync)",
+                                () -> {
+                                    ModuleManager mm = ModuleManager.getInstance();
+                                    String[] apexSet = {
+                                        "Kill Aura", "Critical Hits", "Auto Totem", "Auto Heal",
+                                        "Auto Eat", "No Knockback", "Velocity", "Auto Block",
+                                        "Reach", "Auto Crystal", "No Fall"
+                                    };
+                                    int count = 0;
+                                    for (String name : apexSet) {
+                                        var m = mm.getModule(name);
+                                        if (m == null) continue;
+                                        m.setPowerLevel(5);
+                                        com.voidclient.config.VoidConfig.getInstance()
+                                            .setModulePowerLevel(name, 5);
+                                        if (!m.isEnabled()) m.enable();
+                                        count++;
+                                    }
+                                    var cfg = com.voidclient.config.VoidConfig.getInstance();
+                                    if (cfg.combatGuard != null) {
+                                        cfg.combatGuard.enabled = true;
+                                        cfg.combatGuard.powerSurge = true;
+                                    }
+                                    var timer = mm.getModule("Timer");
+                                    if (timer != null && !timer.isEnabled()) timer.enable();
+                                    sendMessage("\u00a7fAPEX \u00a77engaged — " + count
+                                        + " modules at power 5. CombatGuard + Timer sync live.");
+                                    playFeatureSuccess();
                                 });
                             return 1;
                         })
@@ -1521,6 +1685,61 @@ results.add("§a[PASS] PatternLearner accessible");
                                 return 1;
                             })
                         )
+                    )
+                    // ==================== 5.1.0 VOIDFORGE: POWER ====================
+                    // /voidfall power <module> <0-5> — the dial that scales real
+                    // module strength (APS, range, targets, reaction speed).
+                    // /voidfall power all <0-5> sets every module at once.
+                    .then(ClientCommandManager.literal("power")
+                        .then(ClientCommandManager.argument("module", StringArgumentType.string())
+                            .suggests((ctx, builder) -> CommandSource.suggestMatching(
+                                java.util.stream.Stream.concat(
+                                    ModuleManager.getInstance().getModuleNames().stream(),
+                                    java.util.stream.Stream.of("all")).toList(), builder))
+                            .then(ClientCommandManager.argument("level", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 5))
+                                .executes(ctx -> {
+                                    String name = StringArgumentType.getString(ctx, "module");
+                                    int level = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "level");
+                                    if (name.equalsIgnoreCase("all")) {
+                                        for (Module m : ModuleManager.getInstance().getModules()) {
+                                            m.setPowerLevel(level);
+                                            com.voidclient.config.VoidConfig.getInstance()
+                                                .setModulePowerLevel(m.getName(), level);
+                                        }
+                                        sendMessage("\u00a7fPOWER \u00a77all modules \u2192 \u00a7f" + level
+                                            + (level >= 5 ? " \u00a7e(godlike)" : level == 0 ? " \u00a78(dormant)" : ""));
+                                        playFeatureSuccess();
+                                        return 1;
+                                    }
+                                    Module module = ModuleManager.getInstance().getModule(name);
+                                    if (module == null) {
+                                        sendError("Module not found: " + name);
+                                        return 0;
+                                    }
+                                    module.setPowerLevel(level);
+                                    com.voidclient.config.VoidConfig.getInstance()
+                                        .setModulePowerLevel(module.getName(), level);
+                                    int eff = module.getEffectivePowerLevel();
+                                    sendMessage("\u00a7fPOWER \u00a77" + module.getName() + " \u2192 \u00a7f" + level
+                                        + (eff < level ? " \u00a78(anti-detection caps at " + eff + ")" : "")
+                                        + (level >= 5 ? " \u00a7e(godlike)" : ""));
+                                    playFeatureSuccess();
+                                    return 1;
+                                })
+                            )
+                        )
+                        .executes(ctx -> {
+                            // Bare /voidfall power: dump every module's level.
+                            sendMessage("\u00a7lPOWER LEVELS");
+                            for (Module m : ModuleManager.getInstance().getModules()) {
+                                int p = m.getPowerLevel();
+                                int eff = m.getEffectivePowerLevel();
+                                String bar = "\u00a7f" + "■".repeat(Math.max(0, eff)) + "\u00a78" + "■".repeat(5 - eff);
+                                sendMessage("  " + m.getName() + " \u00a77" + bar
+                                    + (eff < p ? " \u00a78(" + p + " capped)" : ""));
+                            }
+                            return 1;
+                        })
                     )
                     .then(ClientCommandManager.literal("hotkey")
                         .then(ClientCommandManager.argument("module", StringArgumentType.string())
@@ -1606,16 +1825,22 @@ results.add("§a[PASS] PatternLearner accessible");
     /**
      * OBSIDIAN_HAND Wave 7 (BEACON): the set of modules whose enable action
      * warrants a confirmation prompt. Conservative — better to nag too often
-     * than miss a real anti-cheat surface. Case-insensitive match.
+     * than miss a real anti-cheat surface.
+     *
+     * <p>P1 TRUTH (1.2): dead aliases ({@code killauralegit},
+     * {@code antiknockback}) removed, and matching now goes through
+     * {@link ModuleManager#normalizeModuleName} — the old
+     * {@code name.toLowerCase()} compare never matched "Kill Aura" against
+     * "killaura", so the whole set was inert.</p>
      */
     private static final java.util.Set<String> DESTRUCTIVE_MODULES = java.util.Set.of(
         "killaura", "autocrystal", "nuker", "packetmine", "reach",
-        "killauralegit", "velocity", "antiknockback", "fly", "phase"
+        "velocity", "noknockback", "fly", "phase"
     );
 
     private static boolean isDestructive(String moduleName) {
         if (moduleName == null) return false;
-        return DESTRUCTIVE_MODULES.contains(moduleName.toLowerCase(java.util.Locale.ROOT));
+        return DESTRUCTIVE_MODULES.contains(ModuleManager.normalizeModuleName(moduleName));
     }
 
     private static boolean stopModule(String name) {
@@ -1894,29 +2119,35 @@ results.add("§a[PASS] PatternLearner accessible");
         });
     }
 
+    /**
+     * P1 TRUTH (1.2): presets rewritten against the resolver — every entry
+     * is either a real registered module or a resolvable service-action
+     * seed. The old presets enabled only phantom modules (silent no-ops).
+     */
     private static void applyPreset(String preset) {
         ModuleManager mm = ModuleManager.getInstance();
         switch (preset.toLowerCase()) {
             case "pvp" -> {
                 mm.enableModule("Auto Totem");
-                mm.enableModule("Auto Eat");
-                mm.enableModule("Auto Shield");
                 mm.enableModule("Reach");
-                mm.enableModule("Hit Select");
-                mm.enableModule("Anti Knockback");
+                mm.enableModule("Critical Hits");
+                mm.enableModule("No Knockback");
+                mm.enableModule("Velocity");
             }
             case "mining" -> {
                 mm.enableModule("Auto Miner");
                 mm.enableModule("Vein Miner");
-                mm.enableModule("Auto Smelt");
-                mm.enableModule("Deposit");
                 mm.enableModule("Auto Tool");
-                mm.enableModule("Auto Armor");
+                // "Auto Smelt" + "Auto Armor" become real via the service layer:
+                com.voidclient.ai.ArmorService.equipBestArmor();
             }
             case "farm", "farm afk" -> {
-                mm.enableModule("Auto Fish");
-                mm.enableModule("Auto Eat");
-                mm.enableModule("Anti AFK");
+                mm.enableModule("Auto Tool");
+                mm.enableModule("Inventory Sort");
+                mm.enableModule("Auto Totem");
+                // "Auto Fish" seed: cast once if rod + water; the real
+                // FishService drives it (no phantom "Auto Fish" module).
+                com.voidclient.ai.FishService.getInstance().startFishing();
             }
             default -> sendMessage("Unknown preset: " + preset + " (available: pvp, mining, farm)");
         }

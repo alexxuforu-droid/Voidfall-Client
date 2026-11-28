@@ -1,7 +1,7 @@
 # Guard: verify every getElementById in app.js exists in index.html,
 # and the Phase E6 design contract on app.css. ASCII only.
 $ErrorActionPreference = "Stop"
-$root = "Z:\Roblox HACKER\Void client"
+$root = Split-Path -Parent $PSScriptRoot
 
 $js = Get-Content "$root\launcher\ui\app.js" -Raw
 $html = Get-Content "$root\launcher\ui\index.html" -Raw

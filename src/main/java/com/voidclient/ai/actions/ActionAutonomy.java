@@ -27,7 +27,12 @@ public final class ActionAutonomy {
 
     public enum Level { NONE, MANUAL, FULL }
 
-    private static final AtomicInteger level = new AtomicInteger(Level.NONE.ordinal());
+    /**
+     * P3.7: default MANUAL — the ladder is NONE (chat + mentor only) /
+     * MANUAL (confirm per generic action) / FULL (executes). The old
+     * default NONE made every verb silently refuse.
+     */
+    private static final AtomicInteger level = new AtomicInteger(Level.MANUAL.ordinal());
     private static volatile boolean serverWarningShown;
 
     public static Level get() {
@@ -61,6 +66,34 @@ public final class ActionAutonomy {
     /** Whether PLAN chains of verbs are allowed (FULL only). */
     public static boolean chainingEnabled() {
         return level.get() == Level.FULL.ordinal();
+    }
+
+    /**
+     * P3.7: MANUAL is the default — at MANUAL every generic verb needs a
+     * keypress confirmation before it executes. The caller wraps the
+     * action in this gate: returns true when the action may run NOW
+     * (FULL), false when it was queued behind a confirm (MANUAL) or
+     * refused (NONE).
+     */
+    public static boolean gate(String verbName, Runnable action) {
+        Level lvl = get();
+        if (lvl == Level.NONE) return false;
+        if (lvl == Level.FULL) {
+            action.run();
+            return true;
+        }
+        // MANUAL: confirm per action.
+        try {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            com.voidclient.ui.ConfirmOverlay.request(mc,
+                "Allow AI action " + verbName + "?",
+                action,
+                false);
+        } catch (Throwable headless) {
+            // No UI (tests): refuse rather than auto-run at MANUAL.
+            return false;
+        }
+        return false; // the queued action reports its own result
     }
 
     /** Parse a level name (command input). */

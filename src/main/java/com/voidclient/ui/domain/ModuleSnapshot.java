@@ -22,7 +22,9 @@ public record ModuleSnapshot(
     List<SettingSnapshot> settings,
     ModuleLifecycle lifecycle,
     boolean dependenciesMet,
-    String dependencyMessage
+    String dependencyMessage,
+    int powerLevel,
+    int effectivePower
 ) {
     public ModuleSnapshot {
         id = requireText(id, "id");
@@ -37,6 +39,8 @@ public record ModuleSnapshot(
         settings = settings == null ? List.of() : List.copyOf(settings);
         lifecycle = lifecycle == null ? ModuleLifecycle.from(enabled, paused, !dependenciesMet) : lifecycle;
         dependencyMessage = dependencyMessage == null ? "" : dependencyMessage;
+        powerLevel = Math.max(0, Math.min(5, powerLevel));
+        effectivePower = Math.max(0, Math.min(5, effectivePower));
     }
 
     public static ModuleSnapshot from(ModuleView module) {
@@ -56,7 +60,9 @@ public record ModuleSnapshot(
             module.settings().stream().map(SettingSnapshot::from).toList(),
             module.lifecycle(),
             module.dependenciesMet(),
-            module.dependencyMessage()
+            module.dependencyMessage(),
+            module.powerLevel(),
+            module.effectivePower()
         );
     }
 

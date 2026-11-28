@@ -1,50 +1,64 @@
 package com.voidclient.module.mining;
 
 import com.voidclient.VoidClientMod;
+import com.voidclient.core.BreakMath;
 import com.voidclient.core.PacketInterceptor;
-import com.voidclient.core.PlayerController;
 import com.voidclient.module.Module;
 import com.voidclient.module.ModuleCategory;
 import com.voidclient.module.ModuleSetting;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
 import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
-import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Queue;
 
+/**
+ * Instant Mine — 7.0.0 EVENT HORIZON P1.6: rebuilt as the honest one-hit
+ * module.
+ *
+ * <p>Before: cube-scanned around the player, queued every block in range,
+ * fired START+STOP in one tick regardless of hardness — a burst no honest
+ * client can produce. Now it targets the CROSSHAIR, checks the vanilla
+ * insta-break condition ({@link BreakMath}: tool speed &gt;= hardness × 30
+ * with a harvesting tool), and only then sends the one-hit packet pair.
+ * Blocks that need real breaking time are honestly refused (Packet Mine's
+ * paced path handles those). Multi mode pierces along the look ray up to
+ * maxBlocks — the cells the pickaxe would actually sweep — not a cube.</p>
+ */
 public class InstantMineModule extends Module {
 
     private int mineCooldown = 0;
-    private final List<BlockPos> breakQueue = new ArrayList<>();
+    private final Queue<BlockPos> breakQueue = new ArrayDeque<>();
 
     public InstantMineModule() {
-        super("Instant Mine", "Break any block instantly (1 tick) via mixin + packet spoof", ModuleCategory.MINING);
+        // 7.0.0 P0.4: honest description — the old one claimed injector
+        // backing that never existed (the fast-break gates were dead code
+        // on an unregistered module).
+        super("Instant Mine", "One-hits the block you're looking at when your tool could honestly one-hit it (vanilla insta-break math); Multi pierces along the look ray", ModuleCategory.MINING);
     }
 
     @Override
     protected void registerSettings() {
-        addSetting(ModuleSetting.toggle("enabled", "Enabled", "Toggle instant mine", false));
-        addSetting(ModuleSetting.number("range", "Range", "Block reach distance", 4, 10, 6));
-        addSetting(ModuleSetting.toggle("packet", "Packet Mine", "Send break packets without server confirmation", true));
-        addSetting(ModuleSetting.toggle("requireTool", "Require Tool", "Only instant mine with correct tool", true));
-        addSetting(ModuleSetting.toggle("noGhost", "No Ghost Blocks", "Auto-resync to prevent ghost blocks", true));
-        addSetting(ModuleSetting.toggle("autoSync", "Auto Sync", "Resync inventory on desync", true));
-        addSetting(ModuleSetting.number("delay", "Delay", "Ticks between instant breaks", 0, 5, 0));
-        addSetting(ModuleSetting.toggle("multi", "Multi-Block", "Break multiple blocks per tick", false));
-        addSetting(ModuleSetting.number("maxBlocks", "Max Blocks", "Max blocks per tick", 1, 6, 1));
+        // 7.0.0 P0.1: the internal "enabled" toggle is DELETED — the UI
+        // toggle is the one true toggle (the old duplicate defaulted OFF).
+        addSetting(ModuleSetting.number("range", "Range", "Crosshair reach distance", 4, 10, 6));
+        addSetting(ModuleSetting.toggle("multi", "Multi-Block", "Pierce along the look ray (up to Max Blocks)", false));
+        addSetting(ModuleSetting.number("maxBlocks", "Max Blocks", "Max cells pierced per activation", 1, 6, 2));
+        addSetting(ModuleSetting.number("delay", "Delay", "Ticks between one-hits", 0, 5, 2));
+        addSetting(ModuleSetting.toggle("requireHarvest", "Require Harvest", "Refuse drops you couldn't get honestly (tool tier check)", true));
     }
 
     @Override
     public void onEnable() {
-        VoidClientMod.LOGGER.info("Instant Mine enabled (Mixin + Packet)");
+        VoidClientMod.LOGGER.info("Instant Mine enabled (crosshair, vanilla insta-break math)");
         mineCooldown = 0;
         breakQueue.clear();
     }
@@ -52,60 +66,59 @@ public class InstantMineModule extends Module {
     @Override
     public void onDisable() {
         VoidClientMod.LOGGER.info("Instant Mine disabled");
+        breakQueue.clear();
     }
 
     @Override
     public void onTick() {
         if (player == null) return;
-        if (!getToggle("enabled")) return;
         if (mineCooldown > 0) { mineCooldown--; return; }
 
-        World world = player.getWorld();
-        if (world == null) return;
-
-        int maxBlocks = getToggle("multi") ? getNumber("maxBlocks") : 1;
-        int broken = 0;
-
-        while (!breakQueue.isEmpty() && broken < maxBlocks) {
-            BlockPos pos = breakQueue.remove(0);
+        // Pace the queue one cell per delay window.
+        if (!breakQueue.isEmpty()) {
+            BlockPos pos = breakQueue.poll();
             if (instantBreak(pos)) {
-                broken++;
-                mineCooldown = getNumber("delay");
+                mineCooldown = Math.max(1, getNumber("delay"));
             }
+            return;
         }
 
-        if (breakQueue.isEmpty()) {
-            scanForTargets(world);
+        // Re-acquire from the crosshair each window.
+        acquireFromCrosshair();
+    }
+
+    private void acquireFromCrosshair() {
+        BlockHitResult hit = BreakMath.raycastBlock(player, getNumber("range"));
+        if (hit == null) return;
+
+        World world = player.getWorld();
+        BlockPos first = hit.getBlockPos();
+        if (!isOneHittable(world, first)) return;
+
+        breakQueue.add(first);
+
+        if (getToggle("multi")) {
+            List<BlockPos> pierce = BreakMath.rayPiercingPositions(
+                player, player.getEyePos(), getNumber("range"), getNumber("maxBlocks"));
+            for (BlockPos pos : pierce) {
+                if (pos.equals(first)) continue;
+                if (isOneHittable(world, pos)) breakQueue.add(pos);
+            }
         }
     }
 
-    private void scanForTargets(World world) {
-        int range = getNumber("range");
-        BlockPos playerPos = player.getBlockPos();
+    /** The vanilla insta-break gate: hardness, tool speed, and harvest tier. */
+    private boolean isOneHittable(World world, BlockPos pos) {
+        BlockState state = world.getBlockState(pos);
+        if (state.isAir()) return false;
+        if (state.getBlock() == Blocks.BEDROCK) return false;
 
-        for (int x = -range; x <= range; x++) {
-            for (int y = -range; y <= range; y++) {
-                for (int z = -range; z <= range; z++) {
-                    BlockPos pos = playerPos.add(x, y, z);
-                    BlockState state = world.getBlockState(pos);
-                    if (state.getBlock() == Blocks.AIR) continue;
+        ItemStack tool = player.getMainHandStack();
+        boolean canHarvest = state.isToolRequired() ? tool.isSuitableFor(state) : true;
+        if (getToggle("requireHarvest") && !canHarvest) return false;
 
-                    if (isValidTarget(state)) {
-                        breakQueue.add(pos);
-                    }
-                }
-            }
-        }
-    }
-
-    private boolean isValidTarget(BlockState state) {
-        if (getToggle("requireTool")) {
-            ItemStack stack = player.getMainHandStack();
-            if (stack.isEmpty() || !stack.isSuitableFor(state)) return false;
-        }
-        return state.getBlock() != Blocks.BEDROCK && 
-               state.getBlock() != Blocks.END_PORTAL_FRAME &&
-               state.getBlock() != Blocks.COMMAND_BLOCK;
+        float toolSpeed = tool.getMiningSpeedMultiplier(state);
+        return BreakMath.instaBreak(state.getHardness(world, pos), toolSpeed, canHarvest);
     }
 
     private boolean instantBreak(BlockPos pos) {
@@ -113,46 +126,30 @@ public class InstantMineModule extends Module {
         if (world == null) return false;
 
         BlockState state = world.getBlockState(pos);
-        if (state.getBlock() == Blocks.AIR) return false;
+        if (state.isAir()) return false;
 
-        PlayerController.getInstance().lookAtBlock(pos);
+        // Re-check at fire time — the window may have moved the target.
+        if (!isOneHittable(world, pos)) return false;
 
-        if (getToggle("packet")) {
-            Direction dir = getDirectionToBlock(pos);
-            
-            PacketInterceptor.getInstance().injectOutgoing(new PlayerActionC2SPacket(
-                PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, dir));
-            
-            PacketInterceptor.getInstance().injectOutgoing(new PlayerActionC2SPacket(
-                PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, pos, dir));
-            
-            player.swingHand(Hand.MAIN_HAND);
-            
-            com.voidclient.core.WorldScanner.getInstance().invalidateChunk(pos);
-            
-            return true;
-        } else {
-            return PlayerController.getInstance().breakBlock(pos);
-        }
+        Direction dir = faceFromEye(pos);
+        PacketInterceptor.getInstance().injectOutgoing(new PlayerActionC2SPacket(
+            PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, dir));
+        PacketInterceptor.getInstance().injectOutgoing(new PlayerActionC2SPacket(
+            PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, pos, dir));
+
+        player.swingHand(Hand.MAIN_HAND);
+        com.voidclient.core.WorldScanner.getInstance().invalidateChunk(pos);
+        return true;
     }
 
-    private Direction getDirectionToBlock(BlockPos pos) {
-        if (player == null) return Direction.NORTH;
-        
-        var eyePos = player.getEyePos();
-        var blockCenter = net.minecraft.util.math.Vec3d.ofCenter(pos);
-        var direction = blockCenter.subtract(eyePos);
-        
-        double absX = Math.abs(direction.x);
-        double absY = Math.abs(direction.y);
-        double absZ = Math.abs(direction.z);
-        
-        if (absY > absX && absY > absZ) {
-            return direction.y > 0 ? Direction.UP : Direction.DOWN;
-        } else if (absX > absZ) {
-            return direction.x > 0 ? Direction.EAST : Direction.WEST;
-        } else {
-            return direction.z > 0 ? Direction.SOUTH : Direction.NORTH;
-        }
+    /** The honest hit face: the side of the block the eyes are on. */
+    private Direction faceFromEye(BlockPos pos) {
+        var eye = player.getEyePos();
+        var center = net.minecraft.util.math.Vec3d.ofCenter(pos);
+        var d = center.subtract(eye);
+        double ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z);
+        if (ay >= ax && ay >= az) return d.y > 0 ? Direction.UP : Direction.DOWN;
+        if (ax >= az) return d.x > 0 ? Direction.EAST : Direction.WEST;
+        return d.z > 0 ? Direction.SOUTH : Direction.NORTH;
     }
 }

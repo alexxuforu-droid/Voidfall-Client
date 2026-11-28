@@ -3,7 +3,7 @@
 # runtime library coordinates our launcher/libs is missing (asm, mixin, etc).
 $ErrorActionPreference = "Stop"
 $profileUrl = "https://meta.fabricmc.net/v2/versions/loader/1.21.1/0.16.5/profile"
-$out = "Z:\Roblox HACKER\Void client\launcher-data\fabric-profile.json"
+$out = Join-Path (Split-Path -Parent $PSScriptRoot) "launcher-data\fabric-profile.json"
 Invoke-WebRequest -Uri $profileUrl -OutFile $out -UseBasicParsing -TimeoutSec 30
 Write-Output "profile downloaded: $((Get-Item $out).Length) bytes"
 

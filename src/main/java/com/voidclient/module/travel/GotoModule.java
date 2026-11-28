@@ -17,44 +17,57 @@ public class GotoModule extends Module {
     
     private BlockPos destination;
     private boolean pathing;
-    
+
     private int blocksTraveled;
-    
+
+    // 7.0.0 P1.9: stuck detection. The old module would loop "recalculate
+    // path" forever against a wall — pathfinder fails, no movement, retry,
+    // repeat. Now: track the last position + a patience window; when the
+    // player has barely moved while pathing for STUCK_TICKS, stop retrying,
+    // tell the player, and disable instead of spinning.
+    private net.minecraft.util.math.BlockPos lastStuckCheckPos;
+    private int ticksAtSamePos;
+    private static final int STUCK_TICKS = 60;        // 3s of near-zero movement
+    private static final double STUCK_EPSILON_SQ = 0.75; // < ~0.87 blocks
+
     public GotoModule() {
-        super("Goto", "Walks you to exact coordinates using the A* pathfinder: every tick it re-checks progress, sprints when the route is clear, and disables itself the moment you arrive within the arrival distance", ModuleCategory.TRAVEL);
-        
+        super("Goto", "Walks you to exact coordinates using the A* pathfinder: re-checks progress every tick, sprints when the route is clear, arrives within the arrival distance, and detects when you're stuck (recalculates, then disables with a reason instead of spinning)", ModuleCategory.TRAVEL);
+
         controller = PlayerController.getInstance();
         pathFinder = PathFinder.getInstance();
-        
+
         pathing = false;
         blocksTraveled = 0;
     }
-    
+
     @Override
     protected void registerSettings() {
         addSetting(ModuleSetting.number("arrivalDistance", "Arrival Distance", "How close to stop (blocks)", 1, 10, 3));
         addSetting(ModuleSetting.toggle("sprint", "Auto Sprint", "Sprint while traveling", true));
     }
-    
+
     @Override
     public void onEnable() {
         VoidClientMod.LOGGER.info("Goto enabled");
-        
+
+        lastStuckCheckPos = null;
+        ticksAtSamePos = 0;
+
         if (destination != null && player != null) {
             startPathing();
         }
     }
-    
+
     @Override
     public void onDisable() {
         VoidClientMod.LOGGER.info("Goto disabled. Traveled: " + blocksTraveled + " blocks");
         pathFinder.stopPathing();
     }
-    
+
     @Override
     public void onTick() {
         if (player == null || destination == null) return;
-        
+
         // Check if arrived
         BlockPos playerPos = player.getBlockPos();
         if (playerPos.getX() == destination.getX() && playerPos.getY() == destination.getY() && playerPos.getZ() == destination.getZ()) {
@@ -62,7 +75,32 @@ public class GotoModule extends Module {
             disable();
             return;
         }
-        
+
+        // 7.0.0 P1.9: stuck detection — if we're pathing (or retrying) but
+        // the player hasn't meaningfully moved for 3 seconds, the terrain
+        // is beyond the pathfinder (or a wall/void blocks it). One recal-
+        // culation happens naturally below; this catches the loop case.
+        if (lastStuckCheckPos == null) {
+            lastStuckCheckPos = playerPos;
+            ticksAtSamePos = 0;
+        } else if (playerPos.getSquaredDistance(lastStuckCheckPos) < STUCK_EPSILON_SQ) {
+            ticksAtSamePos++;
+            if (ticksAtSamePos >= STUCK_TICKS) {
+                var p = player;
+                if (p != null) {
+                    int d = getDistance();
+                    p.sendMessage(net.minecraft.text.Text.of(
+                        "\u00a7c[Void] \u00a7fGoto stuck \u00a77(" + d + " blocks out — no route found)\u00a7f. Disable and pick a closer waypoint."), false);
+                }
+                VoidClientMod.LOGGER.warn("Goto stuck for " + STUCK_TICKS + " ticks — disabling");
+                disable();
+                return;
+            }
+        } else {
+            lastStuckCheckPos = playerPos;
+            ticksAtSamePos = 0;
+        }
+
         // Continue pathing
         if (!pathFinder.isPathing() && pathing) {
             // Path finished or failed
@@ -70,8 +108,12 @@ public class GotoModule extends Module {
             int dy = playerPos.getY() - destination.getY();
             int dz = playerPos.getZ() - destination.getZ();
             int distSq = dx * dx + dy * dy + dz * dz;
-            if (distSq < 16) {
-                // Close enough
+            int arrivalSq = getNumber("arrivalDistance") * getNumber("arrivalDistance");
+            if (distSq <= arrivalSq) {
+                // Within the configured arrival distance (the old code
+                // demanded exact-cell arrival — arrivalDistance existed but
+                // was never read).
+                VoidClientMod.LOGGER.info("Arrived within " + getNumber("arrivalDistance") + " blocks");
                 disable();
             } else {
                 // Recalculate path

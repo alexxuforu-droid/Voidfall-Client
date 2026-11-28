@@ -4,10 +4,20 @@
      chronological-newest-first; each wave/vein/feature keeps its own
      detailed entry. -->
 
+- **[6.0.0] — SUPERNOVA** — the APEX combat protocol (real crits,
+  sprint-reset, CHARGED timing, weapon DPS 2.0, crystal math 2.0),
+  the Timer fix, Auto Eat, the Combat Proving Ground test rig, and
+  the combat-sound identity
+- **[5.1.0] — VOIDFORGE** — modules turn ON when attacked (CombatGuard),
+  power levels that actually scale strength (0-5, UI + commands), the
+  stronger-modules pass, Auto Heal, and vanilla-exact themed menus
+- **[5.0.0] — THE ONE VOID** — one identity, one brain, honest hands,
+  one face, and the QA gates that prove it (see the full entry below)
 - **[4.6.0] — ARTISAN** — the AI that practices a craft: player-verb
   executor (modules structurally off-limits), installable knowledge
   packs, the build detailer, and redstone intelligence tiered by model
-  quality
+  quality. *Correction: this entry originally claimed SNEAK/SPRINT as
+  live verbs — they were unreachable until 5.0.0 wired the dispatch.*
 - **[4.5.0] — SILK LACQUER** — the finishing coat: wired what shipped
   unwired, cut what was dead, sealed the seams with guards
 - **[4.4.0] — BLACK MILK** — 11 net-new capabilities (ARCHITECT, BESTIARY,
@@ -20,6 +30,290 @@
   sounds, onboarding, confirmations, colors, docs, easter eggs)
 - **[4.1.0] — AI Expansion** — 17 actions, PLAN chains, 5-model launcher
 - **[4.0.x] — Foundation** — schematics, browser, polish rounds
+
+---
+
+## [6.0.0] — SUPERNOVA: the APEX combat protocol + the Proving Ground
+
+> The user directive: »the strongest we could possibly make every
+> module — never miss, always hit, always crit — and a full in-game
+> test rig so it's easy to verify.« The deep audit that preceded this
+> found the combat stack was largely theater: the crit modules were
+> silent no-ops (reflection targeted the wrong class + a mixin that
+> never existed), the weapon picker was a name table that thought plain
+> diamond beat Sharpness V netherite, the crystal math capped at 12
+> real damage 42.5, and Timer could StackOverflowError at any speed.
+> SUPERNOVA makes the claims true and measures them.
+
+### APEX — the combat protocol
+
+- **`core/CombatPackets`** — the shared technique library: the REAL
+  crit dance (0.0625-up + down packets → genuine server-registered
+  fall → vanilla flags the mid-fall hit → true 1.5× on every attack),
+  sprint-reset (+1 damage + knockback per hit), the fixed
+  fall-distance setter (targets `Entity` — the declaring class in
+  1.21.1; the old `LivingEntity` reflection never worked, not once,
+  ever), and one-shot ground spoof. All anti-detection gated: full
+  power in singleplayer, safe profile on protected servers.
+- **Critical Hits: first working implementation of its life.** Wired
+  into KillAura's real attack path (arm → attack → land), sprint
+  bonus built in, the dead `shouldCrit` API and the lie comment
+  deleted.
+- **KillAura APEX loop:** the **CHARGED** mode (default) fires the
+  exact tick the vanilla cooldown hits full — every hit maximum
+  damage, up to 60 full-power attacks/sec under combat Timer; the
+  **SPAM** dial kept, honestly labeled as weaker-per-hit. Weapon
+  selection 2.0 reads real attribute damage + attack speed + actual
+  Sharpness levels (true DPS — the name table is gone). `hitsPerTarget`
+  and `hitboxSize` wired (both were registered-but-dead since they
+  were written); `antiAim` deleted (it edited angles AFTER the packet
+  was sent — a literal no-op); the dead forceCriticalHit deleted.
+- **AutoCrystal 2.0:** the vanilla-faithful damage model — real 42.5
+  max falloff, armor points, resistance, blast protection, and a
+  block-occlusion raycast (the old model's own comment claimed armor
+  reduction it never applied). `antiTotem` WIRED: a totem-holding
+  target gets faceplaced to pop the totem. P4+ bypasses the hidden
+  10-16 tick human-jitter on crystal breaks.
+- **Timer, fixed for real:** a ThreadLocal re-entrancy guard kills the
+  recursion bomb structurally; fractional speeds actually work now
+  (2.5× = 2,3,2,3); CombatGuard auto-syncs 3× during fights (manual
+  slider always wins); the three dead settings deleted. Safe at any
+  slider value.
+
+### The Combat Proving Ground
+
+- **`/voidfall combattest`** — the full APEX test rig, run in-game.
+  Spawns armored test dummies, runs 5 measured scenarios (raw DPS on
+  a diamond-armored zombie, crit-rate, weapon-selection, the power
+  ladder P1 vs P5, CombatGuard engage/stand-down), reports REAL
+  numbers — hits, hits/sec, crit %, damage dealt, effective DPS,
+  time-to-kill — to chat and `combattest-report.json`.
+- **Hard gates:** singleplayer AND creative AND operator (permission
+  level 2). The rig spawns and kills entities; it refuses everywhere
+  that isn't a sanctioned test environment.
+
+### The rest of the supernova
+
+- **Auto Eat (module #32)** — the real hunger module: eats the best
+  safe food below the threshold, waits for your swing, skips rotten
+  flesh, power-scaled reaction.
+- **`/voidfall apex` + the APEX quick button** — everything on, all
+  combat power 5, CombatGuard + Timer sync armed. One command or one
+  click.
+- **Combat-sound identity:** guard-engage (the urgent low-root
+  strike), power-dial ticks that rise with the level, and the
+  godlike triad when a module pins at P5.
+- **`ApexProtocolTest`** — the guard suite: the crit dance is pinned,
+  the Entity-class reflection is pinned, the crash fix is pinned,
+  the damage model is unit-tested against vanilla expectations
+  (naked ≈ 42, full diamond ≈ a quarter, blast prot near-immune,
+  occlusion cuts hard, beyond 12 blocks = zero), and the
+  registered-but-dead combat setting class is source-scanned to
+  extinction.
+
+---
+
+## [5.1.0] — VOIDFORGE: never weaker when it matters
+
+> The user reports that drove this: »modules turn off randomly when I'm
+> getting attacked« (root-caused: SafetySystem's LOW_HEALTH handler
+> called stopAll() at <20% HP — silent, permanent, fired at the worst
+> moment), »I couldn't find any power level setting« (there wasn't one —
+> power existed in code with zero UI, zero commands, and zero effect),
+> and »the menus are way off« (hand-drawn pack textures with guessed
+> slot coordinates).
+
+### CombatGuard — full panic mode (user decision)
+
+- **The LOW_HEALTH stopAll() path is dead.** Being attacked now
+  ENGAGES: force-enables the combat set (Kill Aura, Auto Totem, No
+  Knockback, Velocity, Critical Hits, Auto Block, Reach, Auto Crystal,
+  Auto Heal, No Fall), **temporarily raises each combat module's power
+  +1** for the fight, then restores the exact pre-fight state (what was
+  on stays on; what we turned on turns off; power levels restored) when
+  the fight ends (no hostiles 8s + HP recovered, 20s hard timeout).
+  CombatGuard NEVER disables anything.
+- Settings (SettingsUI → Safety): enable, power surge, engage toast,
+  trigger-health slider (10-90%).
+- **Auto Totem's pop-and-die dependency removed** — it used to
+  auto-disable the instant your totem popped (i.e. on the lethal hit).
+  Now no-ops quietly when out of totems.
+- **AntiStuck no longer stops all modules** — 20s stuck pauses the
+  movement modules only and auto-resumes on movement.
+
+### Power levels that actually do something
+
+- One shared ladder on `Module`: P0 dormant, P1 base, P3 = 2x, P5 =
+  godlike (5x). Combat modules read it live:
+  **KillAura** (APS, range, max-targets, target capacity all scale),
+  **Velocity** (knockback reduction pushed toward 100%), **Reach**
+  (ceiling 3.5 → 4.5 blocks at P5), **CriticalHits** (P0 dormant),
+  **AutoBlock** (blocks earlier per level), **NoFall** (faster spoof
+  bursts), **AutoTotem** (5x faster reaction at P5).
+- **The POWER row** in ModuleListUI — every module gets it (the
+  expand-panel gate that hid zero-setting modules is gone), 0-5 stepper
+  + 5-segment power bar + click-a-segment, persists via the previously
+  dead `setModulePowerLevel` API, shows the server-capped effective
+  level when anti-detection clamps.
+- **`/voidfall power <module> 0-5`**, **`/voidfall power all <n>`**, and
+  bare **`/voidfall power`** dumps every module's level as a bar.
+
+### Stronger defaults + bug fixes
+
+- **Auto Block**: internal master toggle defaulted OFF (silent no-op
+  bug) → ON; trigger threshold 50% → 40%.
+- **No Fall**: same internal-toggle bug fixed (defaulted OFF → ON).
+- **AutoHeal (module #31)**: drinks healing potions → eats gapples →
+  eats best food, combat-aware (waits for your swing), power-scaled
+  reaction speed, never leaves you mid-use.
+
+### The menus are fixed (vanilla-exact theming)
+
+- `scripts/repack_vanilla_gui.py`: extracts the REAL 1.21.1 GUI
+  textures from the loom cache and recolors them pixel-for-pixel to The
+  Void ramp — inventory, chest, horse, hopper, dispenser, furnaces,
+  crafter, crafting/anvil/beacon/brewing/enchanting/villager/loom/
+  cartography/stonecutter/grindstone/smithing/shulker, gamemode
+  switcher, recipe book, menu background, book (25 surfaces). Slot
+  coordinates are vanilla's own — they land exactly right.
+- The broken hand-drawn `inventory/generic_54/horse/chat` overrides
+  and the global font override (a bad-ttf-breaks-all-text risk) are
+  deleted from the forge.
+
+---
+
+## [5.0.0] — THE ONE VOID: three surfaces, one identity, one brain, zero lies
+
+> The master plan (ONE_VOID_PLAN.md): every number the project claims is
+> either true or fixed; every feature that exists is reachable; launcher,
+> mod, and pack look like one product made by one hand.
+
+### P1 TRUTH — every lie killed
+
+- **The module-name resolver.** ~25 phantom module names across four
+  subsystems (planner templates, decision engine, presets, triggers)
+  silently no-opped. One `core/ModuleNameResolver` now maps every
+  caller-emittable name to a real module or a real service-action
+  (EAT/SMELT/DEPOSIT/SORT/EQUIP_ARMOR/FISH/COMBAT). The
+  `PhantomModuleGuardTest` makes the bug class unshippable.
+- **ESP + Structure Finder registered** (30 modules now, not 28) — the
+  909-line ESPRenderer was 100% dead; `RenderHooks`/`GameRendererMixin`
+  are driven from real module state.
+- **Presets rewritten** against the resolver (pvp/mining/farm each enable
+  ≥3 real modules, selftest-asserted). Selftest: module-count assertion
+  fixed (was ≥80 with 28 real — permanently failing), Test 1's phantom
+  lookup fixed, the four pasted duplicate blocks removed, per-test
+  results now printed.
+- **The ten behavioral bugs**: orchestrator module leakage on natural
+  completion (every DONE path tears down), GATHERING 30s deadline,
+  DETAIL_BUILD (0,0,0) → real census coordinates, SettingsUI 5-vs-6
+  tabs, ErrorRecovery farming+general strategies, substring resource
+  matching (exact-or-family + cache), LLMBridge Gson + HTTP-retry parity
+  + endpoint circuit breaker, Fly anti-kick real packets, containerCount
+  wired, per-module isBusy. Plus the stuck-eat-key (useKey pressed,
+  never released).
+
+### P2 ONE BRAIN — the two AI stacks are one
+
+- **One action vocabulary**: the 7-verb private vocabulary is dead; both
+  stacks speak the same schema. SNEAK/SPRINT wired for real (the 4.6.0
+  claim finally true).
+- **One safety layer**: `AiCommandValidator` — command blacklist, PvP
+  refusal, structural validation, server rules; both stacks route
+  through it. The unused BLOCKED_PACKET_ACTIONS set deleted.
+- **One tier table**: the mod exports `tiers.json`; the launcher reads it
+  (embedded fallback) — a 70b model can never read VERIFIER in-game and
+  "T3" in the launcher again. `/voidfall ai capability` and
+  `/api/ai/capability` render the same table.
+- **The honest playground**: the golden-file prompt contract
+  (`qa/prompt-golden.json`) — the launcher embeds the game's real
+  prompt + generation params; drift tests on both sides.
+- **Memory**: the AI remembers the last 6 turns + the session goal
+  ("continue where you left off" works). **Streaming**: Ollama SSE →
+  typewriter in the AI chat overlay (`?` prefix), non-stream fallback.
+- **Prompt quality**: per-tier num_predict/temperature profiles
+  (coder-class models get lower temp + more tokens), the action list
+  compressed to numbered one-liners, WorldUnderstanding's W1–W12 scan
+  wired into the system prompt.
+
+### P3 HANDS — the AI that actually plays
+
+- **Goal predicates**: MINE_TREE finishes when the logs are in
+  inventory, MINE_BLOCK when the count is met, FIGHTING when the
+  hostiles-at-start are cleared — timers are fallbacks only.
+- **Semantic targets**: `PATHFIND_TO home|spawn|nearest_hostile|
+  nearest_tree|nearest_<block>|<waypoint>`; mining paths toward the
+  located target before enabling modules.
+- **The MINE/CRAFT chain is real**: CrafterService gained the honest
+  smelt path (consume raw + fuel, yield ingots) — "mine iron, smelt,
+  craft a pickaxe" executes.
+- **The selection wand** (locked decision, implemented): named wooden
+  hoe, corner clicks, in-world ghost box, `/voidfall wand copy` exports
+  regions to the schematic library (the 98-LOC CopyPaste is live).
+- **The honest swarm** (locked decision): a "bot" is a named background
+  goal sharing the one action executor; steps run real modules/services
+  with a 3-strike skip; `/voidfall swarm add|list|remove`; the 25.6s
+  comms delay is opt-in realism (default off); the simulate-completion
+  log theater is gone.
+- **PREDICT wired to reality**: the oracle's what-if cites the real
+  predictor stack (TPS trend, weather, diamonds/hr, path hazards).
+- **One autonomy ladder**: NONE/MANUAL/FULL everywhere, default MANUAL
+  (confirm per generic action), launcher-parity documented.
+
+### P4 ONE FACE — The Void everywhere (locked decision)
+
+- **Tokens**: white is the only accent (`0xFFFFFFFF`); graphite ramp →
+  pure neutral black family (`0A0A0A/141416/1D1D21`); semantic
+  ok/warn/err stay. Chat-code table + typography spec updated.
+- **The menu backdrop is the launcher's night sky**: the nebula atlases
+  regenerated as white-star sheets at the launcher's EXACT
+  `body::before` coordinates (`gen_nebula_atlas.py`).
+- **Resource pack v5.0.0 "The Void"**: white diamond on black; widgets
+  white-on-black with white corner brackets; crosshair white;
+  hearts/food/armor stay semantic; glint white streaks; panorama pure
+  star field; **coverage extended** (chat panel + input, advancement
+  toast, boss bar, mob-effect background, recipe book, horse GUI — 66
+  files).
+- **One contrast gate, three surfaces**: `contrast_audit.py` retargeted
+  to v5 tokens and extended to audit the launcher `:root` and the pack
+  (the launcher's --text-3 raised to pass the 3:1 caption floor).
+- **Sound identity**: every cue re-pitched to one A-minor pentatonic
+  table; 3 new cues (goal-complete chime, swarm-checkin blip,
+  wand-select tick).
+
+### P5 REFACTORS (partial, guarded)
+
+- `blueprint open` exists (the command its help always promised).
+- The 1.21.1 Frustum migration shipped (`RenderBudget.frustumCull` —
+  was a stub returning false).
+- The mod-jar font JSONs deleted (dead code paths — decided once).
+- i18n: the main-screen titles + AI chat strings routed through
+  LanguageManager (en-only by design).
+- **Guarded for later**: the VoidCommand registrar split and the
+  SettingsUI declarative rewrite are protected by the new
+  CommandTreeIdentityTest snapshot — the physical split can land
+  provably-neutral whenever needed.
+
+### P6 PROOF — the QA gates actually run
+
+- **QaHarness** (P6.1): config marker `qa.autoTestOnLaunch` → the mod
+  runs itself on world join (selftest checks + moduletest + AI offline
+  smoke) and writes one consolidated `qa-report.json`;
+  `scripts/e2e-qa-boot.ps1` boots the game, waits, parses the verdict —
+  CI can now test the mod in a real game.
+- **vision_check.py** (P6.2): the referenced-but-missing script exists —
+  black-lock (no navy), ≥4.5:1 body contrast, non-empty, ≥2px motion
+  delta across captures.
+
+### P7 SHIP — the numbers are true
+
+- README truth pass: 30 modules / 34 actions / 27 schematics, the real
+  keybind table (no phantom Right-Shift), one Build section, no stale
+  v4.1 footer.
+- **One version stamp**: 5.0.0 in mod (`fabric.mod.json` via gradle),
+  `pack.version`, `pack.mcmeta`, launcher (derives from the jar).
+- `fabric.mod.json` description tells the truth (30 modules, 34
+  actions, the wand, the swarm).
 
 ---
 

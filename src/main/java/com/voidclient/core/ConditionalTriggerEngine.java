@@ -152,10 +152,11 @@ public class ConditionalTriggerEngine {
         }
         
         // Common module shortcuts
-        registerAction("enable_deposit", () -> ModuleManager.getInstance().enableModule("Deposit"));
-        registerAction("enable_autoeat", () -> ModuleManager.getInstance().enableModule("Auto Eat"));
+        // P1 TRUTH: phantom shortcuts removed ("Deposit", "Auto Eat",
+        // "Auto Shield" were modules that never existed — silent no-ops).
+        // The per-module loop above already registers enable_/disable_/
+        // toggle_ actions for every REAL module, which is the honest set.
         registerAction("enable_autototem", () -> ModuleManager.getInstance().enableModule("Auto Totem"));
-        registerAction("enable_autoshield", () -> ModuleManager.getInstance().enableModule("Auto Shield"));
         registerAction("stop_all", ModuleManager.getInstance()::stopAll);
         registerAction("pause_all", ModuleManager.getInstance()::pauseAll);
     }

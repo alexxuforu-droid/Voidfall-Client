@@ -104,13 +104,13 @@ public final class VoidBackdrop {
                 ctx.fill(sx, sy + 2, sx + 1, sy + 3, VoidRender.withAlpha(VoidRender.TEXT, a / 3));
             }
         }
-        // ---- L4 dust motes: 12 px/s + sway, cyan-gray ----
+        // ---- L4 dust motes: 12 px/s + sway, neutral gray (P4.2) ----
         for (int i = 0; particles && i < 40; i++) {
             float y = wrap((L4[i * 4 + 1] / 10000f) * h + time * 12f, h);
             float sway = reduced ? 0f : (float) Math.sin(time * 0.7f + L4[i * 4 + 2]) * 3f;
             float x = (L4[i * 4] / 10000f) * w + sway + p2 * 0.5f;
             ctx.fill(Math.round(x), Math.round(y), Math.round(x) + 1, Math.round(y) + 1,
-                VoidRender.withAlpha(0x7A8A86, (int) (50 * master)));
+                VoidRender.withAlpha(0x8A8A8E, (int) (50 * master)));
         }
 
         if (!reduced && particles) {
@@ -185,7 +185,9 @@ public final class VoidBackdrop {
         }
     }
 
-    /** One nebula = a cluster of soft accent-gray blooms at staggered offsets. */
+    /** One nebula = a cluster of soft WHITE blooms at staggered offsets (P4.2:
+     *  The Void — the old desaturated teal-gray gas is gone; the fallback is
+     *  the same white-star wash as the atlas). */
     private static void nebula(DrawContext ctx, int w, int h, float cy, float strength, float boost) {
         if (strength <= 0.004f) return;
         long now = System.currentTimeMillis();
@@ -204,7 +206,8 @@ public final class VoidBackdrop {
             int rr = Math.round(r * f);
             int a = (int) (14 * strength * (1f - f * 0.55f) * (1f + boost * 1.6f));
             if (a <= 0) continue;
-            int col = VoidRender.withAlpha(0x3E6B62, a);   // desaturated teal-gray gas
+            // P4.2 (THE VOID): pure white glow, zero hue.
+            int col = VoidRender.withAlpha(0xFFFFFF, a);
             int j = Math.round(rr * 0.35f);
             ctx.fill(cx - rr, cy - j, cx + rr, cy + j, col);
             ctx.fill(cx - j, cy - rr, cx + j, cy + rr, col);

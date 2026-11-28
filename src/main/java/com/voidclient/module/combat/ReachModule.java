@@ -38,6 +38,13 @@ public class ReachModule extends Module {
     }
 
     public double getReach() {
-        try { return getNumber("reach") / 10.0; } catch (Exception e) { return 3.0; }
+        try {
+            double base = getNumber("reach") / 10.0;
+            // 5.1.0: the power ladder raises the ceiling — P1 = setting
+            // (3.0-3.5), P3 = 4.0, P5 = 4.5. The old hard 3.5 cap is the
+            // ceiling at P1 only; godlike power reaches further.
+            double extra = (powerScaleF(1.0f, 0.5f) - 1.0f) * 0.25; // 0 .. 1.0
+            return Math.min(4.5, base + extra);
+        } catch (Exception e) { return 3.0; }
     }
 }

@@ -24,8 +24,9 @@ xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runClient &
 ## Vision check
 ```bash
 python qa/vision_check.py imagegen/gate_clips/*.png
-# checks: black-lock (no navy), contrast ≥4.5:1 body, brackets visible, motion ≥2px delta
-# already: contrast_audit.py PASS, qa_check 77/77, validate_pack PASS
+# checks: black-lock (no navy), contrast >=4.5:1 body, non-empty, motion >=2px delta
+# (P6.2: the script EXISTS now — the doc referenced it before it was written)
+# already: contrast_audit.py PASS x3 surfaces, validate_pack PASS
 ```
 
 ## Clip checklist (30-60s per surface)

@@ -1,7 +1,8 @@
 package com.voidclient.ai;
 
 import com.voidclient.VoidClientMod;
-import com.voidclient.core.*;
+import com.voidclient.core.ModuleNameResolver;
+import com.voidclient.core.TaskScheduler;
 import com.voidclient.module.Module;
 import com.voidclient.module.ModuleManager;
 
@@ -509,10 +510,10 @@ public class GoalPlanner {
                 GoalStep s = t.steps.get(i);
                 if (s.moduleName == null || s.moduleName.isBlank()) errors.add(id + " step " + i + ": blank moduleName");
                 if (s.settings == null) errors.add(id + " step " + i + ": null settings");
-                // Check module exists (warn if not, don't error — module may be WIP)
-                if (ModuleManager.getInstance().getModule(s.moduleName) == null) {
-                    // Only warn for truly unknown — still log
-                    VoidClientMod.LOGGER.warn("Template " + id + " references unknown module: " + s.moduleName);
+                // P1 TRUTH: every step name must resolve to a real module or
+                // service-action — this is now a hard error, not a warn.
+                if (!ModuleNameResolver.isResolvable(s.moduleName)) {
+                    errors.add(id + " step " + i + ": unresolvable module name '" + s.moduleName + "'");
                 }
             }
         }
@@ -670,19 +671,36 @@ public class GoalPlanner {
         
         GoalStep step = plan.steps.get(plan.currentStep);
         VoidClientMod.LOGGER.info("Executing step " + (plan.currentStep + 1) + "/" + plan.steps.size() + ": " + step.description);
-        
-        Module module = ModuleManager.getInstance().getModule(step.moduleName);
-        if (module == null) {
-            VoidClientMod.LOGGER.warn("Module not found: " + step.moduleName);
+
+        // P1 TRUTH: resolve through the single ModuleNameResolver — a step
+        // maps to a real module OR a service-action. Phantom names can no
+        // longer silently skip (the resolver makes every template step do
+        // something real or the guard test fails).
+        ModuleNameResolver.Resolved resolved = ModuleNameResolver.resolve(step.moduleName);
+        if (!resolved.exists()) {
+            VoidClientMod.LOGGER.warn("Step name unresolvable (no module, no action): " + step.moduleName);
             plan.currentStep++;
             advancePlan(plan);
             return;
         }
+        Module module = resolved.module; // null for service-action steps
         
         // Sprint 3.18: Inventory check before step — insert sub-goals for missing prerequisites
         if (!ensurePrerequisites(plan, step)) {
             // Sub-goals inserted; re-enter advancePlan to handle the newly inserted step
             advancePlan(plan);
+            return;
+        }
+
+        // Service-action steps execute immediately through the service
+        // layer (CrafterService / InventoryManager / ArmorService / …) —
+        // no module to enable; completion is checked by output count.
+        if (module == null) {
+            boolean ok = executeServiceStep(step, resolved.action);
+            if (!ok) {
+                VoidClientMod.LOGGER.warn("Service step failed: " + step.description);
+            }
+            scheduleStepCompletion(plan, step);
             return;
         }
 
@@ -725,7 +743,7 @@ public class GoalPlanner {
 
                 if (isStepComplete(step)) {
                     VoidClientMod.LOGGER.info("Step completed (real check): " + step.description);
-                    Module m = ModuleManager.getInstance().getModule(step.moduleName);
+                    Module m = ModuleNameResolver.resolveModule(step.moduleName);
                     if (m != null && m.isEnabled()) m.disable();
                     plan.currentStep++;
                     advancePlan(plan);
@@ -749,11 +767,11 @@ public class GoalPlanner {
                                 }
                             }
                         } else {
-                            var mod = ModuleManager.getInstance().getModule(step.moduleName);
+                            var mod = ModuleNameResolver.resolveModule(step.moduleName);
                             if (mod != null) ErrorRecovery.getInstance().attemptRecovery(step.moduleName, mod);
                         }
                     } catch (Exception ex) { VoidClientMod.LOGGER.warn("Failure handling failed", ex); }
-                    Module m = ModuleManager.getInstance().getModule(step.moduleName);
+                    Module m = ModuleNameResolver.resolveModule(step.moduleName);
                     if (m != null && m.isEnabled()) m.disable();
                     plan.currentStep++;
                     advancePlan(plan);
@@ -765,6 +783,103 @@ public class GoalPlanner {
             }
         };
         TaskScheduler.getInstance().schedule(checker, 100);
+    }
+
+    /**
+     * P3.5: the shared service-action executor for the honest swarm —
+     * same real service calls as executeServiceStep (SMELT needs the
+     * step-settings mapping, so swarm steps delegate here).
+     */
+    public boolean executeServiceStepForSwarm(GoalStep step) {
+        ModuleNameResolver.Resolved resolved = ModuleNameResolver.resolve(step.moduleName);
+        if (!resolved.isAction()) return false;
+        return executeServiceStep(step, resolved.action);
+    }
+
+    /**
+     * P3.3: execute a service-action step through the real service
+     * layer. Each action calls the same implementation the orchestrator's
+     * 32-action dispatch uses — no simulation, no fake progress.
+     * Returns true when the service reports progress or the action is
+     * inherently idempotent (sort passes, equip passes).
+     */
+    private boolean executeServiceStep(GoalStep step, com.voidclient.core.ModuleNameResolver.ServiceAction action) {
+        try {
+            switch (action) {
+                case EAT -> {
+                    var inv = com.voidclient.core.InventoryManager.getInstance();
+                    if (inv.hasFood() && inv.swapToFood()) {
+                        net.minecraft.client.MinecraftClient.getInstance().options.useKey.setPressed(true);
+                        // P1 TRUTH: press needs a release or eating never stops.
+                        TaskScheduler.getInstance().schedule(() ->
+                            net.minecraft.client.MinecraftClient.getInstance().options.useKey.setPressed(false), 40);
+                        return true;
+                    }
+                    return false;
+                }
+                case SMELT -> {
+                    // P3.3: the REAL smelt path — CrafterService.smelt
+                    // consumes raw input + fuel and yields the ingot.
+                    String input = step.settings.containsKey("input")
+                        ? String.valueOf(step.settings.get("input")) : null;
+                    String smeltInput = smeltInputFor(input);
+                    if (smeltInput != null) {
+                        int count = step.settings.containsKey("count")
+                            ? ((Number) step.settings.get("count")).intValue() : 8;
+                        return CrafterService.getInstance().smelt(smeltInput, count) > 0;
+                    }
+                    return false;
+                }
+                case DEPOSIT, SORT -> {
+                    var inv = com.voidclient.core.InventoryManager.getInstance();
+                    inv.sortInventory();
+                    if (inv.getFreeSlots() < 4) inv.dropJunkItems();
+                    return true;
+                }
+                case EQUIP_ARMOR -> {
+                    return ArmorService.equipBestArmor() > 0;
+                }
+                case FISH -> {
+                    return FishService.getInstance().startFishing();
+                }
+                case COMBAT -> {
+                    // The combat service-action enables the real combat
+                    // module at the anti-detection cap (same as ENGAGE_TARGET).
+                    var m = ModuleManager.getInstance().getModule("Kill Aura");
+                    if (m != null && !m.isEnabled()) {
+                        m.setPowerLevel(m.getEffectivePowerLevel());
+                        m.enable();
+                        return true;
+                    }
+                    return m != null && m.isEnabled();
+                }
+            }
+        } catch (Exception e) {
+            VoidClientMod.LOGGER.warn("Service step threw: " + e.getMessage());
+            return false;
+        }
+        return false;
+    }
+
+    /** Map a smelt step's input to a real smeltable input id (P3.3). */
+    private String smeltInputFor(String input) {
+        if (input == null) return null;
+        String s = input.toLowerCase(java.util.Locale.ROOT);
+        if (s.contains("raw_iron") || s.equals("iron")) return "raw_iron";
+        if (s.contains("raw_gold") || s.equals("gold")) return "raw_gold";
+        if (s.contains("raw_copper") || s.equals("copper")) return "raw_copper";
+        if (s.contains("iron_ore")) return "iron_ore";
+        if (s.contains("gold_ore")) return "gold_ore";
+        if (s.contains("copper_ore")) return "copper_ore";
+        if (s.contains("sand") || s.contains("glass")) return "sand";
+        if (s.contains("cobblestone")) return "cobblestone";
+        if (s.contains("ancient_debris") || s.contains("netherite")) return "ancient_debris";
+        if (s.contains("beef")) return "beef";
+        if (s.contains("chicken")) return "chicken";
+        if (s.contains("porkchop") || s.contains("pork")) return "porkchop";
+        if (s.contains("mutton")) return "mutton";
+        if (s.contains("diamond")) return null; // diamond ore drops diamonds directly
+        return null;
     }
 
     private boolean isStepComplete(GoalStep step) {
@@ -783,8 +898,15 @@ public class GoalPlanner {
                 }
                 // Also check count of generic blocks like obsidian counted as item
                 // Fallback: if module disabled externally, consider done
-                var m = ModuleManager.getInstance().getModule(module);
+                var m = ModuleNameResolver.resolveModule(module);
                 if (m != null && !m.isEnabled()) return true;
+                // Service-action steps complete when the inventory target
+                // is met or immediately for pass-style actions (SORT).
+                if (m == null && ModuleNameResolver.resolve(module).isAction()) {
+                    var action = ModuleNameResolver.resolve(module).action;
+                    if (action == com.voidclient.core.ModuleNameResolver.ServiceAction.SORT
+                        || action == com.voidclient.core.ModuleNameResolver.ServiceAction.DEPOSIT) return true;
+                }
                 return false;
             }
 
@@ -796,19 +918,19 @@ public class GoalPlanner {
                     int have = com.voidclient.core.InventoryManager.getInstance().getItemCount(item);
                     if (have >= 1) return true;
                 }
-                var m = ModuleManager.getInstance().getModule(module);
+                var m = ModuleNameResolver.resolveModule(module);
                 if (m != null && !m.isEnabled()) return true;
                 return false;
             }
 
             // Building steps — check module finished (disabled itself)
             if (module.toLowerCase().contains("build") || module.toLowerCase().contains("house") || module.toLowerCase().contains("portal")) {
-                var m = ModuleManager.getInstance().getModule(module);
+                var m = ModuleNameResolver.resolveModule(module);
                 return m == null || !m.isEnabled();
             }
 
             // Generic: if module turned off, step is done
-            var m = ModuleManager.getInstance().getModule(module);
+            var m = ModuleNameResolver.resolveModule(module);
             if (m != null && !m.isEnabled()) return true;
 
         } catch (Exception ignored) {}
@@ -905,7 +1027,7 @@ public class GoalPlanner {
                 if (item != null && com.voidclient.core.InventoryManager.getInstance().getItemCount(item) == 0
                     && step.moduleName.toLowerCase().contains("craft")) return FailureType.OUT_OF_RESOURCES;
             }
-            var mod = ModuleManager.getInstance().getModule(step.moduleName);
+            var mod = ModuleNameResolver.resolveModule(step.moduleName);
             if (mod != null && !mod.isEnabled()) return FailureType.MODULE_CRASHED;
             if (mc.world != null && !mc.world.isChunkLoaded(mc.player.getBlockPos())) return FailureType.WRONG_LOCATION;
         } catch (Exception ignored) {}

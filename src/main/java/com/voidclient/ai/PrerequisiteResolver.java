@@ -233,40 +233,19 @@ public class PrerequisiteResolver {
     }
 
     private String mapRawToModule(String itemId) {
-        String id = normalize(itemId);
-        // Dimension-aware: nether items should use NetherMine even if in overworld (will trigger portal)
-        boolean isNetherItem = id.contains("nether") || id.contains("ancient_debris") || id.contains("quartz") || id.contains("blackstone") || id.contains("basalt") || id.contains("warped") || id.contains("crimson") || id.contains("soul_sand") || id.contains("glowstone");
-        if (isNetherItem) {
-            // Check if player is already in nether — if not, resolver will need to inject portal via warnings
-            try {
-                var mc = MinecraftClient.getInstance();
-                if (mc.world != null && mc.world.getRegistryKey() != net.minecraft.world.World.NETHER) {
-                    // Still return NetherMineModule — GoalPlanner will handle dimension travel
-                }
-            } catch (Exception ignored) {}
-            return "NetherMineModule";
-        }
-        if (id.contains("log") || id.contains("planks") || id.contains("stick")) return "TreeFarmModule";
-        if (id.contains("cobblestone") || id.contains("stone") || id.contains("deepslate") || id.contains("ore") || id.contains("diamond") || id.contains("obsidian") || id.contains("sand") || id.contains("gravel") || id.contains("tuff") || id.contains("granite") || id.contains("diorite") || id.contains("andesite")) return "AreaMineModule";
-        if (id.contains("wheat") || id.contains("carrot") || id.contains("potato") || id.contains("beetroot") || id.contains("kelp") || id.contains("cactus") || id.contains("sugar_cane") || id.contains("bamboo") || id.contains("pumpkin") || id.contains("melon") || id.contains("cocoa") || id.contains("sweet_berries") || id.contains("glow_berries")) return "CropFarmModule";
-        if (id.contains("string") || id.contains("bone") || id.contains("gunpowder") || id.contains("spider_eye") || id.contains("slime") || id.contains("ghast") || id.contains("blaze") || id.contains("ender_pearl") || id.contains("breeze_rod") || id.contains("wind_charge") || id.contains("wither_skeleton_skull")) return "MobGrinderModule";
-        if (id.contains("leather") || id.contains("feather") || id.contains("beef") || id.contains("chicken") || id.contains("porkchop") || id.contains("mutton") || id.contains("rabbit") || id.contains("egg") || id.contains("honey") || id.contains("scute") || id.contains(" Wool") || id.contains("milk")) return "AnimalFarmModule";
-        if (id.contains("prismarine") || id.contains("nautilus") || id.contains("heart_of_the_sea") || id.contains("sponge")) return "GuardianFarmModule";
-        if (id.contains("chorus") || id.contains("shulker") || id.contains("end_stone") || id.contains("purpur")) return "EndFarmModule";
-        if (id.contains("coal") || id.contains("iron") || id.contains("gold") || id.contains("copper") || id.contains("emerald") || id.contains("lapis") || id.contains("redstone") || id.contains("amethyst")) return "AreaMineModule";
-        return "AreaMineModule";
+        // P1 TRUTH: returned phantom module names (NetherMine/TreeFarm/
+        // MobGrinder/AnimalFarm/GuardianFarm/EndFarm/CropFarm) — every
+        // resolve() plan silently no-op'd. All raw gathering maps to the
+        // registered Auto Miner (the scanning miner handles any block).
+        return "Auto Miner";
     }
 
     private String getModuleForRecipe(ResourceDependencyGraph.ResourceNode node) {
-        if (node == null) return "CraftModule";
-        return switch (node.type) {
-            case SMELTING, BLASTING, SMOKING -> "AutoSmeltModule";
-            case SMITHING -> "SmithingModule";
-            case STONECUTTING -> "StonecutterModule";
-            case BREWING -> "BrewingModule";
-            case CAMPFIRE -> "CampfireModule";
-            default -> "CraftModule";
-        };
+        // P1 TRUTH: Smithing/Stonecutter/Brewing/Campfire/AutoSmelt
+        // "modules" never existed. All crafting executes through
+        // CrafterService at step-execution time; the step's module slot
+        // uses the real Auto Tool module.
+        return "Auto Tool";
     }
 
     private String getYLevelHint(String itemId) {

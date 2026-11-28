@@ -160,7 +160,11 @@ async function buildMod() {
   switchView("logs");
   try {
     const r = await fetch("/api/mod/build", { method: "POST" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
+    if (!r.ok) {
+      let why = "HTTP " + r.status;
+      try { const j = await r.json(); if (j && j.error) why = j.error; } catch (_) {}
+      throw new Error(why);
+    }
   } catch (e) { toast("Couldn't start build: " + e.message, true); }
 }
 

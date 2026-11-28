@@ -45,6 +45,8 @@ public class AiCommand {
     public Integer slot;               // SELECT_SLOT: 0-8
     public Integer inspectRadius;      // INSPECT_AREA: 1-10 (default 6)
     public Integer tx, ty, tz;         // LOOK / PLACE verb targets
+    public Boolean sneakOn;            // SNEAK: true=press, false=release (P2.1)
+    public Boolean sprintOn;           // SPRINT: true=press, false=release (P2.1)
     public String circuitGoal;         // BUILD_CIRCUIT: the goal phrase
     public String templateId;         // BUILD_CIRCUIT: optional explicit template
     /** Nested sub-actions for PLAN. Each element is the JSON object as the LLM sent it. */
@@ -85,6 +87,10 @@ public class AiCommand {
             optInt(obj, "inspectRadius",  i -> cmd.inspectRadius = i);
             optBool(obj, "drop_all", b -> cmd.dropAll = b);
             optBool(obj, "dropAll",  b -> cmd.dropAll = b);
+            optBool(obj, "sneak",    b -> cmd.sneakOn = b);
+            optBool(obj, "sneak_on", b -> cmd.sneakOn = b);
+            optBool(obj, "sprint",   b -> cmd.sprintOn = b);
+            optBool(obj, "sprint_on", b -> cmd.sprintOn = b);
             optString(obj, "craft_item",  s -> cmd.craftItem = s);
             optString(obj, "craftItem",   s -> cmd.craftItem = s);
             optString(obj, "mblock",      s -> cmd.mblock = s);
@@ -150,6 +156,8 @@ public class AiCommand {
             case SELECT_SLOT:       return slot != null;
             case LOOK:              return tx != null && ty != null && tz != null;
             case JUMP:              return true;
+            case SNEAK:             return sneakOn != null;   // P2.1
+            case SPRINT:            return sprintOn != null; // P2.1
             case INSPECT_AREA:      return true;
             case DETAIL_BUILD:      return true; // optional style arg; inspect drives
             case INSPECT_CIRCUIT:   return true; // the VERIFIER tier's read

@@ -43,8 +43,14 @@ public class VelocityModule extends Module {
                 if (getToggle("onlyGround") && !player.isOnGround()) {
                     // skip
                 } else {
-                    double h = getNumber("horizontal") / 100.0;
-                    double v = getNumber("vertical") / 100.0;
+                    // 5.1.0: reduction scales with power — P1 = the setting
+                    // as-is; P5 pushes toward 100% (near-total knockback
+                    // immunity at godlike).
+                    double settingH = getNumber("horizontal") / 100.0;
+                    double settingV = getNumber("vertical") / 100.0;
+                    double boost = powerScaleF(1.0f, 1.0f); // 0.5..5
+                    double h = Math.min(1.0, settingH + (boost - 1.0) * 0.05);
+                    double v = Math.min(1.0, settingV + (boost - 1.0) * 0.05);
                     String mode = getDropdown("mode");
                     if ("Matrix".equals(mode)) {
                         // Matrix mode: use setVelocity with 0.6 horizontal factor

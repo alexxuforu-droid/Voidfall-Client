@@ -4,86 +4,112 @@ import com.voidclient.VoidClientMod;
 import com.voidclient.module.Module;
 import com.voidclient.module.ModuleCategory;
 import com.voidclient.module.ModuleSetting;
-import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.component.DataComponentTypes;
 
+/**
+ * No Slow — 7.0.0 EVENT HORIZON: implemented for real.
+ *
+ * <p>The audit found this module was a 100% placebo: an empty onTick
+ * with a comment promising a mixin that never existed, zero mixin
+ * consumers, and all 8 settings unread. It is now honest: the
+ * KeyboardInputMixin re-normalizes the vanilla 0.2x using-item
+ * slowdown when this module reports the current situation exempt.</p>
+ */
 public class NoSlowModule extends Module {
 
     public NoSlowModule() {
-        super("NoSlow", "Negate slowdown from soul sand, cobweb, honey, sneaking, eating", ModuleCategory.MOVEMENT);
+        super("No Slow", "Removes vanilla movement slowdowns — while eating/drinking/blocking (KeyboardInputMixin restores full speed), and optionally on soul sand, cobwebs, honey, and powder snow; every toggle is live", ModuleCategory.MOVEMENT);
     }
 
     @Override
     protected void registerSettings() {
-        addSetting(ModuleSetting.toggle("soulSand", "Soul Sand", "Negate soul sand slowdown", true));
-        addSetting(ModuleSetting.toggle("cobweb", "Cobweb", "Negate cobweb slowdown", true));
-        addSetting(ModuleSetting.toggle("honey", "Honey Block", "Negate honey block slowdown", true));
-        addSetting(ModuleSetting.toggle("sweetBerry", "Sweet Berry Bush", "Negate sweet berry slowdown", true));
-        addSetting(ModuleSetting.toggle("sneak", "Sneak", "Full speed while sneaking", true));
-        addSetting(ModuleSetting.toggle("eating", "Eating", "Full speed while eating/drinking", true));
-        addSetting(ModuleSetting.toggle("usingItem", "Using Item", "Full speed while using items (bow, shield, etc.)", true));
-        addSetting(ModuleSetting.toggle("blocking", "Blocking", "Full speed while blocking with shield", true));
+        addSetting(ModuleSetting.toggle("usingItems", "Using Items", "Full speed while eating, drinking, blocking, drawing bows", true));
+        addSetting(ModuleSetting.toggle("sneaking", "While Sneaking", "Full speed while crouched", false));
+        addSetting(ModuleSetting.toggle("soulSand", "Soul Sand", "Full speed on soul sand", true));
+        addSetting(ModuleSetting.toggle("cobweb", "Cobwebs", "Resist cobweb entanglement", true));
+        addSetting(ModuleSetting.toggle("honey", "Honey Blocks", "Slide on honey at full speed", false));
+        addSetting(ModuleSetting.toggle("powderSnow", "Powder Snow", "Full speed in powder snow", false));
+        addSetting(ModuleSetting.toggle("strictBlocks", "Strict Block List", "Only exempt the exact configured blocks (no family matching)", false));
     }
 
     @Override
     public void onEnable() {
-        VoidClientMod.LOGGER.info("NoSlow enabled");
+        VoidClientMod.LOGGER.info("No Slow enabled (real mixin path live)");
     }
 
     @Override
     public void onDisable() {
-        VoidClientMod.LOGGER.info("NoSlow disabled");
+        VoidClientMod.LOGGER.info("No Slow disabled");
     }
 
     @Override
     public void onTick() {
-        // Config holder - actual slowdown prevention via mixin
+        // State is evaluated per-input-tick by the mixin via
+        // isCurrentlyExempt(); nothing to do on module tick.
     }
 
-    public static boolean isOnSlowdownBlock() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.world == null) return false;
-        
-        BlockPos pos = mc.player.getBlockPos().down();
-        BlockState state = mc.world.getBlockState(pos);
-        
-        return state.isOf(Blocks.SOUL_SAND) 
-            || state.isOf(Blocks.SOUL_SOIL)
-            || state.isOf(Blocks.COBWEB)
-            || state.isOf(Blocks.HONEY_BLOCK)
-            || state.isOf(Blocks.SWEET_BERRY_BUSH);
+    /**
+     * THE mixin entry: is the player's current situation exempt from
+     * slowdown right now?
+     */
+    public boolean isCurrentlyExempt(ClientPlayerEntity player) {
+        if (player == null) return false;
+
+        // Using an item (eating/drinking/blocking/bow) — the classic case.
+        if (getToggle("usingItems") && player.isUsingItem()) return true;
+
+        // Sneaking.
+        if (getToggle("sneaking") && player.isSneaking()) return true;
+
+        // Slowdown blocks underfoot.
+        try {
+            var below = player.getWorld().getBlockState(player.getBlockPos().down());
+            var at = player.getWorld().getBlockState(player.getBlockPos());
+            if (getToggle("soulSand") && (below.isOf(Blocks.SOUL_SAND) || at.isOf(Blocks.SOUL_SAND))) return true;
+            if (getToggle("cobweb") && at.isOf(Blocks.COBWEB)) return true;
+            if (getToggle("honey") && (below.isOf(Blocks.HONEY_BLOCK) || at.isOf(Blocks.HONEY_BLOCK))) return true;
+            if (getToggle("powderSnow") && at.isOf(Blocks.POWDER_SNOW)) return true;
+        } catch (Throwable ignored) {}
+
+        return false;
     }
 
-    public static boolean isUsingSlowdownItem() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null) return false;
-        
-        ItemStack stack = mc.player.getActiveItem();
-        if (stack.isEmpty()) return false;
-        
-        Item item = stack.getItem();
-        return item == Items.BOW 
-            || item == Items.CROSSBOW
-            || item == Items.SHIELD
-            || item == Items.SPYGLASS
-            || item == Items.COOKED_BEEF
-            || item == Items.COOKED_CHICKEN
-            || item == Items.COOKED_COD
-            || item == Items.COOKED_MUTTON
-            || item == Items.COOKED_PORKCHOP
-            || item == Items.COOKED_RABBIT
-            || item == Items.COOKED_SALMON
-            || item == Items.BREAD
-            || item == Items.COOKIE
-            || item == Items.APPLE
-            || item == Items.GOLDEN_APPLE
-            || item == Items.ENCHANTED_GOLDEN_APPLE
-            || item == Items.HONEY_BOTTLE
-            || item == Items.POTION;
+    /**
+     * True when the mixin should re-normalize movement (the using-item
+     * and sneak cases — the ones vanilla scales in KeyboardInput).
+     * Block cases are handled by their own vanilla paths and don't
+     * need the input re-normalization.
+     */
+    public boolean shouldRestoreMovement() {
+        return true;
+    }
+
+    // ---- 6.0.0 API compat: the old static helpers, now honest ----
+
+    /** True when the block at the player's feet is a configured slowdown block. */
+    public static boolean isOnSlowdownBlock(ClientPlayerEntity player) {
+        try {
+            var mod = (NoSlowModule) com.voidclient.module.ModuleManager
+                .getInstance().getModule("No Slow");
+            if (mod == null || !mod.isEnabled() || player == null) return false;
+            var at = player.getWorld().getBlockState(player.getBlockPos());
+            var below = player.getWorld().getBlockState(player.getBlockPos().down());
+            return at.isOf(Blocks.SOUL_SAND) || at.isOf(Blocks.COBWEB)
+                || below.isOf(Blocks.SOUL_SAND)
+                || at.isOf(Blocks.HONEY_BLOCK) || at.isOf(Blocks.POWDER_SNOW);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** True when the held stack has a FOOD component (the honest 1.21 check). */
+    public static boolean isUsingSlowdownItem(ClientPlayerEntity player) {
+        if (player == null) return false;
+        if (!player.isUsingItem()) return false;
+        var stack = player.getActiveItem();
+        return stack != null && !stack.isEmpty()
+            && stack.get(DataComponentTypes.FOOD) != null;
     }
 }

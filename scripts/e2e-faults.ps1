@@ -9,9 +9,11 @@
 param([string]$Only = "")
 
 $ErrorActionPreference = "Continue"
-$root = "Z:\Roblox HACKER\Void client"
+$root = Split-Path -Parent $PSScriptRoot
 $lockPath = "$root\launcher-data\launcher.lock"
-$javaReal = "C:/Program Files/Eclipse Adoptium/jdk-21.0.9.10-hotspot/bin/java.exe"
+$javaReal = if ($env:JAVA_HOME) { (Join-Path $env:JAVA_HOME "bin\java.exe") -replace '\\', '/' } else { ((Get-Command java -ErrorAction SilentlyContinue).Source) -replace '\\', '/' }
+if (-not $javaReal) { throw "java not found - set JAVA_HOME or put java on PATH" }
+$settingsJson = "{`"javaPath`":`"$javaReal`",`"ramMB`":4096}"
 
 function Start-Launcher {
     Remove-Item $lockPath -Force -ErrorAction SilentlyContinue
@@ -41,7 +43,7 @@ if ($Only -eq "" -or $Only -eq "1") {
     try {
         Rename-Item "$root\assets\objects" "$root\assets\objects-bak" -ErrorAction Stop
         $l = Start-Launcher
-        Post-JSON $l.base "/api/settings" '{"javaPath":"C:/Program Files/Eclipse Adoptium/jdk-21.0.9.10-hotspot/bin/java.exe","ramMB":4096}' | Out-Null
+        Post-JSON $l.base "/api/settings" $settingsJson | Out-Null
         Post-JSON $l.base "/api/game/prepare" '{}' | Out-Null
         $deadline = (Get-Date).AddMinutes(6)
         $ok = $false
@@ -116,7 +118,7 @@ if ($Only -eq "" -or $Only -eq "3") {
         Copy-Item $libPath $bak -Force
         "corruption" | Out-File $libPath -Encoding ascii
         $l = Start-Launcher
-        Post-JSON $l.base "/api/settings" '{"javaPath":"C:/Program Files/Eclipse Adoptium/jdk-21.0.9.10-hotspot/bin/java.exe","ramMB":4096}' | Out-Null
+        Post-JSON $l.base "/api/settings" $settingsJson | Out-Null
         Post-JSON $l.base "/api/game/prepare" '{}' | Out-Null
         $deadline = (Get-Date).AddMinutes(6)
         $ok = $false
@@ -156,7 +158,7 @@ if ($Only -eq "" -or $Only -eq "4") {
     try {
         Move-Item $libsDir $bakDir
         $l = Start-Launcher
-        Post-JSON $l.base "/api/settings" '{"javaPath":"C:/Program Files/Eclipse Adoptium/jdk-21.0.9.10-hotspot/bin/java.exe","ramMB":4096}' | Out-Null
+        Post-JSON $l.base "/api/settings" $settingsJson | Out-Null
         Post-JSON $l.base "/api/game/launch" '{"serverAddr":""}' | Out-Null
         $deadline = (Get-Date).AddMinutes(2)
         $plainErr = ""
@@ -192,7 +194,7 @@ if ($Only -eq "" -or $Only -eq "5") {
     Write-Output "`n=== SCENARIO 5: kill launcher while game runs ==="
     try {
         $l = Start-Launcher
-        Post-JSON $l.base "/api/settings" '{"javaPath":"C:/Program Files/Eclipse Adoptium/jdk-21.0.9.10-hotspot/bin/java.exe","ramMB":4096}' | Out-Null
+        Post-JSON $l.base "/api/settings" $settingsJson | Out-Null
         Post-JSON $l.base "/api/game/launch" '{"serverAddr":""}' | Out-Null
         $deadline = (Get-Date).AddMinutes(4)
         $running = $false

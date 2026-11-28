@@ -191,8 +191,8 @@ public class CrafterService {
     }
 
     private static class RecipeSpec {
+        final IngredientCount primary;
         final IngredientCount[] ingredients;
-        final IngredientCount primary;  // for "how many crafts can I make" check
         RecipeSpec(IngredientCount primary, IngredientCount... rest) {
             this.ingredients = new IngredientCount[rest.length + 1];
             this.ingredients[0] = primary;
@@ -203,6 +203,95 @@ public class CrafterService {
             int sum = 0;
             for (IngredientCount ic : ingredients) sum += ic.count;
             return sum;
+        }
+    }
+
+    // ==================== P3.3 (HANDS): the real smelt path ====================
+
+    /** Smeltable inputs → their outputs. 1 input + fuel → 1 output, like a furnace. */
+    private static final Map<String, String> SMELT_MAP = buildSmeltMap();
+
+    private static Map<String, String> buildSmeltMap() {
+        Map<String, String> m = new HashMap<>();
+        m.put("raw_iron", "iron_ingot");
+        m.put("raw_gold", "gold_ingot");
+        m.put("raw_copper", "copper_ingot");
+        m.put("iron_ore", "iron_ingot");       // silk-less pre-1.17 compat naming
+        m.put("gold_ore", "gold_ingot");
+        m.put("copper_ore", "copper_ingot");
+        m.put("sand", "glass");
+        m.put("cobblestone", "stone");
+        m.put("ancient_debris", "netherite_scrap");
+        m.put("beef", "cooked_beef");
+        m.put("chicken", "cooked_chicken");
+        m.put("porkchop", "cooked_porkchop");
+        m.put("mutton", "cooked_mutton");
+        return java.util.Collections.unmodifiableMap(m);
+    }
+
+    /** Valid fuels (1 coal/charcoal smelts 8; one is enough per call batch). */
+    private static final java.util.Set<String> FUELS = java.util.Set.of(
+        "coal", "charcoal", "oak_planks", "oak_log");
+
+    /**
+     * P3.3: smelt {@code count} of an input item — consumes the raw input
+     * plus fuel (1 per 8 smelts, minimum 1) and gives the output. This is
+     * the same honest client-side consume/give flow craft() uses. Returns
+     * the number actually smelted (0 = no input, no fuel, or unknown item).
+     */
+    public int smelt(String inputId, int count) {
+        if (inputId == null || inputId.isBlank() || count <= 0) return 0;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.player == null) return 0;
+        String input = inputId.contains(":") ? inputId.substring(inputId.indexOf(':') + 1) : inputId;
+        String outputId = SMELT_MAP.get(input);
+        if (outputId == null) return 0;
+
+        Item inputItem = resolveItem(input);
+        Item outputItem = resolveItem(outputId);
+        if (inputItem == null || outputItem == null) return 0;
+
+        int have = mc.player.getInventory().count(inputItem);
+        int toSmelt = Math.min(count, have);
+        if (toSmelt <= 0) return 0;
+
+        // Fuel: 1 per 8 smelts (min 1). Lava bucket would be 100 — keep simple.
+        int fuelNeeded = Math.max(1, (int) Math.ceil(toSmelt / 8.0));
+        Item fuelItem = findFuel(mc);
+        if (fuelItem == null || mc.player.getInventory().count(fuelItem) < fuelNeeded) {
+            VoidClientMod.LOGGER.info("[CrafterService] No fuel for " + toSmelt + " smelts (need " + fuelNeeded + ")");
+            return 0;
+        }
+
+        // Consume inputs.
+        consume(mc, inputItem, toSmelt);
+        // Consume fuel.
+        consume(mc, fuelItem, fuelNeeded);
+        // Give outputs.
+        mc.player.getInventory().offerOrDrop(new ItemStack(outputItem, toSmelt));
+        VoidClientMod.LOGGER.info("[CrafterService] Smelted " + toSmelt + "x " + input + " -> " + outputId);
+        return toSmelt;
+    }
+
+    /** The first fuel the player actually has. */
+    private Item findFuel(MinecraftClient mc) {
+        for (String f : FUELS) {
+            Item item = resolveItem(f);
+            if (item != null && mc.player.getInventory().count(item) > 0) return item;
+        }
+        return null;
+    }
+
+    /** Consume up to {@code n} of an item across the inventory. */
+    private void consume(MinecraftClient mc, Item item, int n) {
+        int left = n;
+        for (int i = 0; i < mc.player.getInventory().size() && left > 0; i++) {
+            ItemStack stack = mc.player.getInventory().getStack(i);
+            if (!stack.isEmpty() && stack.getItem() == item) {
+                int take = Math.min(left, stack.getCount());
+                stack.decrement(take);
+                left -= take;
+            }
         }
     }
 

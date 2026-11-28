@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -233,35 +234,26 @@ func aiInstructionsHandler(a *App, w http.ResponseWriter, r *http.Request) {
 }
 
 // GET /api/ai/capability - D6 tier badges + diagnostics rows.
+//
+// P2.3 (ONE BRAIN): reads the mod's exported tiers.json (the single
+// source of truth) and computes the tier with the SAME regexes the
+// in-game ModelQualityGate uses. The old substring table disagreed
+// with the in-game gate (a 70b model read VERIFIER in-game, "T3 top
+// tier" here). Falls back to the embedded mirror when the mod hasn't
+// exported yet (fresh install, game never booted).
 func aiCapabilityHandler(a *App, w http.ResponseWriter, r *http.Request) {
 	llm := readLLMConfig()
 	st := aiStatus()
-	tier := "T0"
-	model := strings.ToLower(llm.Model)
-	switch {
-	case strings.Contains(model, "nemo") || strings.Contains(model, "70b"):
-		tier = "T3"
-	case strings.Contains(model, "7b") || strings.Contains(model, "8b") || strings.Contains(model, "coder"):
-		tier = "T2"
-	case strings.Contains(model, "3b") || strings.Contains(model, "1.5b"):
-		tier = "T1"
-	}
-	unlocks := map[string][]string{
-		"T0": {"Basic chat + mentor tips"},
-		"T1": {"Chat", "mentor", "simple commands", "player follow"},
-		"T2": {"Everything in T1", "PLAN multi-step chains", "browser control", "crafter/builder service"},
-		"T3": {"Everything in T2", "swarm coordination", "schematic builds", "highest plan quality"},
-	}
-	next := map[string]string{
-		"T0": "Install any model to unlock T1",
-		"T1": "Install a 7B+ model (e.g. qwen2.5:7b) to unlock T2",
-		"T2": "Install a 12B+ model (e.g. mistral-nemo) to unlock T3",
-		"T3": "Top tier - everything unlocked",
-	}
+
+	tiers := loadTiersTable()
+	tier := tierForModel(llm.Model, tiers)
+	unlocks := tierUnlocks(tier, tiers)
+	next := tierNext(tier, tiers)
+
 	writeJSON(w, 200, map[string]interface{}{
 		"tier": tier,
-		"unlocks":   unlocks[tier],
-		"nextTier":  next[tier],
+		"unlocks":   unlocks,
+		"nextTier":  next,
 		"checks": []map[string]interface{}{
 			{"label": "Ollama service", "ok": st.OllamaRunning, "fix": "Start it from the status row above"},
 			{"label": "Model installed", "ok": len(st.Models) > 0, "fix": "Install a curated model below"},
@@ -269,6 +261,88 @@ func aiCapabilityHandler(a *App, w http.ResponseWriter, r *http.Request) {
 			{"label": "AI enabled in game", "ok": llm.Enabled, "fix": "Toggle ENABLED on"},
 		},
 	})
+}
+
+// tierTable is the parsed tiers.json — the mod's exported tier table.
+type tierTable struct {
+	Tiers []struct {
+		ID      string   `json:"id"`
+		Name    string   `json:"name"`
+		Regexes []string `json:"regexes"`
+		Unlocks []string `json:"unlocks"`
+	} `json:"tiers"`
+}
+
+// embeddedTiers mirrors the mod's ModelQualityGate table for the
+// no-export-yet fallback. Must stay in sync — the ModTiersContractTest
+// (mod side) + gate_all.py pin the file shape.
+func embeddedTiers() *tierTable {
+	return &tierTable{Tiers: []struct {
+		ID      string   `json:"id"`
+		Name    string   `json:"name"`
+		Regexes []string `json:"regexes"`
+		Unlocks []string `json:"unlocks"`
+	}{
+		{"KNOWLEDGE", "Knowledge", []string{".*"}, []string{"component mechanics", "circuit library", "chat", "mentor"}},
+		{"VERIFIER", "Verifier", []string{".*(7b|8b|9b|10b).*", ".*:(7|8|9|10)b?.*"}, []string{"everything in Knowledge", "circuit inspection (INSPECT_CIRCUIT)"}},
+		{"DESIGNER", "Designer", []string{".*(12b|13b|14b).*", ".*nemo.*", ".*70b.*"}, []string{"everything in Verifier", "template-matched circuit design (BUILD_CIRCUIT)"}},
+	}}
+}
+
+// loadTiersTable reads the mod's tiers.json; falls back to the embedded
+// mirror when missing/corrupt.
+func loadTiersTable() *tierTable {
+	var t tierTable
+	if err := loadJSON(tiersConfigPath(), &t); err != nil || len(t.Tiers) == 0 {
+		return embeddedTiers()
+	}
+	return &t
+}
+
+// tierForModel maps a model tag to the highest tier whose regexes match.
+// Order: last tier in the table wins (the table is ascending).
+func tierForModel(model string, t *tierTable) string {
+	m := strings.ToLower(strings.TrimSpace(model))
+	tier := "KNOWLEDGE"
+	for _, tr := range t.Tiers {
+		for _, rx := range tr.Regexes {
+			re, err := regexp.Compile("(?i)" + rx)
+			if err != nil {
+				continue
+			}
+			if re.MatchString(m) {
+				tier = tr.ID
+				break
+			}
+		}
+	}
+	return tier
+}
+
+func tierUnlocks(tier string, t *tierTable) []string {
+	for _, tr := range t.Tiers {
+		if tr.ID == tier && len(tr.Unlocks) > 0 {
+			return tr.Unlocks
+		}
+	}
+	return []string{"Basic chat + mentor tips"}
+}
+
+func tierNext(tier string, t *tierTable) string {
+	idx := -1
+	for i, tr := range t.Tiers {
+		if tr.ID == tier {
+			idx = i
+			break
+		}
+	}
+	switch {
+	case idx >= 0 && idx < len(t.Tiers)-1:
+		next := t.Tiers[idx+1]
+		return "Install a model matching " + strings.Join(next.Regexes, " or ") + " to unlock " + next.ID
+	default:
+		return "Top tier - everything unlocked"
+	}
 }
 
 // plainOllamaError strips connection-refused noise into a human sentence.

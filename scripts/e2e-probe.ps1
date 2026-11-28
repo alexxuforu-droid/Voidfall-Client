@@ -1,6 +1,6 @@
 # VOIDFRAME Phase B: probe the launcher's API endpoints to isolate which
 # one hangs. Usage: powershell -ExecutionPolicy Bypass -File scripts\e2e-probe.ps1
-$root = "Z:\Roblox HACKER\Void client"
+$root = Split-Path -Parent $PSScriptRoot
 $lockPath = "$root\launcher-data\launcher.lock"
 Remove-Item $lockPath -Force -ErrorAction SilentlyContinue
 Get-Process VoidfallLauncher -ErrorAction SilentlyContinue | Stop-Process -Force

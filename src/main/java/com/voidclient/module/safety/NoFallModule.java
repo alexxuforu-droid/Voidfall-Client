@@ -22,13 +22,18 @@ public class NoFallModule extends Module {
 
     @Override
     protected void registerSettings() {
-        addSetting(ModuleSetting.toggle("enabled", "Enabled", "Toggle no fall", false));
+        // 7.0.0 P0.1: the internal "enabled" toggle is DELETED — the UI
+        // toggle is the one true toggle (the old duplicate defaulted true
+        // but showed as a second switch in the settings panel, lying about
+        // there being two ways to turn the module off).
         addSetting(ModuleSetting.dropdown("mode", "Mode", "No fall mode",
             new String[]{"Packet", "Motion", "Spoof", "Water", "Haybale", "Slime", "Boat"}, 0));
         addSetting(ModuleSetting.number("maxFallDistance", "Max Fall Distance", "Maximum fall distance to prevent (0 = unlimited)", 0, 256, 0));
         addSetting(ModuleSetting.toggle("onlyWhenFalling", "Only When Falling", "Only activate when actually falling", true));
         addSetting(ModuleSetting.toggle("resetFallDistance", "Reset Fall Distance", "Reset fall distance on ground", true));
         addSetting(ModuleSetting.number("packetDelay", "Packet Delay", "Ticks between spoof packets", 1, 10, 2));
+        // 5.1.0: power scaling — higher power = tighter packet cadence.
+        addSetting(ModuleSetting.toggle("powerScale", "Power Scaled Packets", "Higher power levels spoof faster (P5 = every tick)", true));
     }
 
     @Override
@@ -50,10 +55,12 @@ public class NoFallModule extends Module {
     }
 
     @Override
+    protected boolean tickEveryTick() { return true; } // 7.0.0 P0.6: fall damage waits for no throttle
+
+    @Override
     public void onTick() {
         var client = MinecraftClient.getInstance();
         if (client.player == null || client.world == null) return;
-        if (!getToggle("enabled")) return;
 
         ClientPlayerEntity player = client.player;
         double currentY = player.getY();
@@ -91,11 +98,10 @@ public class NoFallModule extends Module {
         if (onGround) {
             groundTicks++;
             if (getToggle("resetFallDistance") && groundTicks > 20) {
-                try {
-                    var field = net.minecraft.entity.LivingEntity.class.getDeclaredField("fallDistance");
-                    field.setAccessible(true);
-                    field.setFloat(player, 0f);
-                } catch (Exception ignored) {}
+                // 6.0.0: the FIXED fall-distance setter (the old direct
+                // reflection targeted LivingEntity — the field lives on
+                // Entity in 1.21.1 — and silently did nothing, ever).
+                com.voidclient.core.CombatPackets.setFallDistance(player, 0f);
             }
         } else {
             groundTicks = 0;
@@ -129,12 +135,16 @@ public class NoFallModule extends Module {
 
     private void preventFallSpoof(MinecraftClient client, ClientPlayerEntity player) {
         if (client.world == null) return;
-        
+
         double x = player.getX();
         double y = player.getY();
         double z = player.getZ();
 
-        for (int i = 0; i < 3; i++) {
+        // 5.1.0: spoof burst count scales with power (P1 = 3 pairs,
+        // P5 = 8 pairs — the server's fall tracker can't keep up).
+        int bursts = getToggle("powerScale")
+            ? Math.min(8, powerScale(3, 1)) : 3;
+        for (int i = 0; i < bursts; i++) {
             player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(x, y + 0.01, z, true));
             player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(x, y, z, true));
         }

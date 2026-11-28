@@ -36,8 +36,16 @@ public final class AreaSampler {
             List<String> dominant,           // top 5 material ids
             int bareRegions,                  // 3x3x3+ air pockets with nothing
             int lightSources,                 // torch/lantern/glowstone family
-            String summary                     // one-line player-readable summary
+            String summary,                    // one-line player-readable summary
+            java.util.List<int[]> bareCenters  // P1: world coords [x,y,z] of each bare pocket floor
     ) {}
+
+    /** Backward-compatible shape for existing fixtures/tests. */
+    public static Census of(int radius, int samples, Map<String, Integer> materials,
+                            List<String> dominant, int bareRegions, int lightSources, String summary) {
+        return new Census(radius, samples, materials, dominant, bareRegions, lightSources,
+            summary, java.util.List.of());
+    }
 
     /** Run the census around the player's position. Headless-safe (null). */
     public static Census inspect(int radius) {
@@ -69,10 +77,14 @@ public final class AreaSampler {
             // Bare-region probe: cheap scan of the mid-height band for 3x3x3
             // air pockets with nothing in them (floor included in band below).
             int bare = 0;
+            java.util.List<int[]> bareCenters = new ArrayList<>();
             for (int dx = -r; dx <= r - 2; dx += 3) {
                 for (int dz = -r; dz <= r - 2; dz += 3) {
                     if (isBare(mc, center.getX() + dx, center.getY(), center.getZ() + dz)) {
                         bare++;
+                        // P1: record the floor-center of this pocket so
+                        // DETAIL_BUILD places at real world coordinates.
+                        bareCenters.add(new int[]{center.getX() + dx + 1, center.getY(), center.getZ() + dz + 1});
                     }
                 }
             }
@@ -90,7 +102,7 @@ public final class AreaSampler {
                 + (bare > 0 ? ", " + bare + " bare region(s) to furnish" : "")
                 + ".";
 
-            return new Census(r, samples, materials, dominant, bare, lightSources, summary);
+            return new Census(r, samples, materials, dominant, bare, lightSources, summary, bareCenters);
         } catch (Throwable t) {
             return null;
         }

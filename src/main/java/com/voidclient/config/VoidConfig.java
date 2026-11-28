@@ -53,6 +53,8 @@ public class VoidConfig {
     public boolean swarmEnabled = false;
     public int swarmMaxVirtualBots = 8;
     public int swarmBotTickBudget = 1;
+    /** P3.5: SwarmComms' 25.6s realism delay — OFF by default (honest mode). */
+    public boolean swarmCommsDelay = false;
     public int swarmCommsDelayTicks = 512;
     public int swarmMemoryCapacity = 1000;
 
@@ -62,6 +64,8 @@ public class VoidConfig {
     // Safety
     public SafetyConfig safety = new SafetyConfig();
     public AutomationConfig automation = new AutomationConfig();
+    /** 5.1.0: CombatGuard — modules turn ON when attacked (never off). */
+    public CombatGuardConfig combatGuard = new CombatGuardConfig();
     
     // Per-module hotkeys: moduleName -> GLFW keycode (Phase 1.3)
     public Map<String, Integer> moduleHotkeys = new HashMap<>();
@@ -137,6 +141,22 @@ public class VoidConfig {
         public boolean autoSwapTools = true;
         /** Global default power level for modules (0-5). Individual modules can override. */
         public int defaultPowerLevel = 3;
+    }
+
+    /**
+     * 5.1.0 VOIDFORGE — CombatGuard settings. Full panic: being attacked
+     * ENABLES the combat set (never disables anything) and surges power +1
+     * for the fight, then restores the pre-fight state exactly.
+     */
+    public static class CombatGuardConfig {
+        /** Master switch — default ON: the old LOW_HEALTH stopAll is dead. */
+        public boolean enabled = true;
+        /** HP % at/below which the guard engages even without a visible attacker. */
+        public int triggerHealthPct = 50;
+        /** Temporarily raise combat-module power +1 during the fight. */
+        public boolean powerSurge = true;
+        /** Toast + chime on engage/stand-down. */
+        public boolean notify = true;
     }
 
     public static class VisualConfig {
@@ -270,7 +290,39 @@ public class VoidConfig {
         // Apply persisted power levels
         instance.applyPowerLevels();
 
+        // P2 (ONE BRAIN): bridge the launcher's llm.json (AI Studio writes
+        // it to config/voidfall/llm.json — endpoint/model/preamble/enabled).
+        // The launcher is the source of truth for these; the mod adopts
+        // them on every load so both surfaces agree.
+        instance.applyLauncherLlmBridge();
+
         return instance;
+    }
+
+    /**
+     * P2: adopt the launcher's AI Studio settings (config/voidfall/llm.json)
+     * when present. Fields the launcher owns: enabled, model, endpoint,
+     * userPreamble. GPU fields stay mod-side.
+     */
+    private void applyLauncherLlmBridge() {
+        try {
+            Path launcherLlm = FabricLoader.getInstance().getConfigDir()
+                .resolve("voidfall").resolve("llm.json");
+            if (!Files.exists(launcherLlm)) return;
+            JsonObject raw = GSON.fromJson(Files.readString(launcherLlm), JsonObject.class);
+            if (raw == null) return;
+            if (raw.has("enabled")) llmEnabled = raw.get("enabled").getAsBoolean();
+            if (raw.has("model") && !raw.get("model").isJsonNull()
+                && !raw.get("model").getAsString().isBlank()) llmModel = raw.get("model").getAsString();
+            if (raw.has("endpoint") && !raw.get("endpoint").isJsonNull()
+                && !raw.get("endpoint").getAsString().isBlank()) llmEndpoint = raw.get("endpoint").getAsString();
+            if (raw.has("userPreamble") && !raw.get("userPreamble").isJsonNull()) {
+                llmUserPreamble = raw.get("userPreamble").getAsString();
+            }
+            VoidClientMod.LOGGER.info("Adopted launcher AI settings (model=" + llmModel + ")");
+        } catch (Throwable ignored) {
+            // No file / headless — mod-side config stands.
+        }
     }
 
     /**

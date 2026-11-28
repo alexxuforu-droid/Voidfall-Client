@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Module registry integrity — 27 core modules (8 Combat, 5 Mining, 5 Movement, 2 Travel, 2 Utility, 1 Storage, 2 Safety, 2 Visual).
+ * Module registry integrity — 32 modules (9 Combat, 5 Mining, 5 Movement, 2 Travel, 2 Utility, 1 Storage, 4 Safety, 4 Visual).
  */
 public class ModuleRegistryIntegrityTest {
 
@@ -26,13 +26,14 @@ public class ModuleRegistryIntegrityTest {
 
     private List<String> registeredClassNames() throws Exception {
         String src = moduleManagerSource();
-        Pattern p = Pattern.compile("register\\(new\\s+([\\w\\.]+)\\(");
+        // P1: matches register(new XModule()) AND register(XModule.getInstance()),
+        // but NOT the private register(Module module) definition (the \w+
+        // capture must be immediately followed by () or .getInstance()).
+        Pattern p = Pattern.compile("register\\(\\s*(?:new\\s+)?(\\w+)(?:\\.getInstance)?\\(\\)\\)");
         Matcher m = p.matcher(src);
         List<String> out = new java.util.ArrayList<>();
         while (m.find()) {
-            String fqn = m.group(1);
-            String simple = fqn.contains(".") ? fqn.substring(fqn.lastIndexOf('.') + 1) : fqn;
-            out.add(simple);
+            out.add(m.group(1));
         }
         return out;
     }
@@ -41,7 +42,8 @@ public class ModuleRegistryIntegrityTest {
     void moduleCountIs28() throws Exception {
         List<String> regs = registeredClassNames();
         int count = regs.size();
-        assertEquals(28, count, "Expected exactly 28 modules, got " + count + " — " + regs);
+        // 6.0.0 SUPERNOVA: 31 + Auto Eat = 32.
+        assertEquals(32, count, "Expected exactly 32 modules, got " + count + " — " + regs);
     }
 
     @Test
@@ -49,17 +51,24 @@ public class ModuleRegistryIntegrityTest {
         Set<String> registered = new HashSet<>(registeredClassNames());
         Pattern classPattern = Pattern.compile("public class\\s+(\\w+Module)\\s+extends\\s+Module");
         List<String> missing = new java.util.ArrayList<>();
-        try (var paths = Files.walk(Path.of("src/main/java/com/voidclient/module"))) {
-            paths.filter(p -> p.toString().endsWith("Module.java")).forEach(path -> {
-                try {
-                    Matcher matcher = classPattern.matcher(Files.readString(path));
-                    while (matcher.find()) {
-                        if (!registered.contains(matcher.group(1))) missing.add(matcher.group(1));
+        // P1 TRUTH (1.2): ESP + StructureRecognition live in
+        // com/voidclient/visual (outside the module package) — walk both.
+        List<Path> roots = List.of(
+            Path.of("src/main/java/com/voidclient/module"),
+            Path.of("src/main/java/com/voidclient/visual"));
+        for (Path root : roots) {
+            try (var paths = Files.walk(root)) {
+                paths.filter(p -> p.toString().endsWith("Module.java")).forEach(path -> {
+                    try {
+                        Matcher matcher = classPattern.matcher(Files.readString(path));
+                        while (matcher.find()) {
+                            if (!registered.contains(matcher.group(1))) missing.add(matcher.group(1));
+                        }
+                    } catch (Exception e) {
+                        missing.add(path.getFileName().toString() + " (unreadable)");
                     }
-                } catch (Exception e) {
-                    missing.add(path.getFileName().toString() + " (unreadable)");
-                }
-            });
+                });
+            }
         }
         assertTrue(missing.isEmpty(), "Concrete module source files missing from ModuleManager: " + missing);
     }
@@ -180,7 +189,7 @@ public class ModuleRegistryIntegrityTest {
         assertTrue(mmSrc.contains("InstantMineModule"), "InstantMineModule should be registered");
         String src = Files.readString(Path.of("src/main/java/com/voidclient/module/mining/InstantMineModule.java"));
         assertTrue(src.contains("packet") || src.contains("Packet Mine"));
-        assertTrue(src.contains("requireTool") || src.contains("Require Tool"));
+        assertTrue(src.contains("maxBlocks") || src.contains("Max Blocks"));
     }
 
     @Test
@@ -188,8 +197,8 @@ public class ModuleRegistryIntegrityTest {
         String mmSrc = moduleManagerSource();
         assertTrue(mmSrc.contains("PacketMineModule"), "PacketMineModule should be registered");
         String src = Files.readString(Path.of("src/main/java/com/voidclient/module/mining/PacketMineModule.java"));
-        assertTrue(src.contains("spoofProgress") || src.contains("Spoof Progress"));
-        assertTrue(src.contains("noGhost") || src.contains("No Ghost"));
+        assertTrue(src.contains("raycastBlock") || src.contains("Crosshair"));
+        assertTrue(src.contains("noRepeat") || src.contains("No Repeat"));
     }
 
     @Test
@@ -226,7 +235,10 @@ public class ModuleRegistryIntegrityTest {
         assertTrue(mmSrc.contains("TimerModule"), "TimerModule should be registered");
         String src = Files.readString(Path.of("src/main/java/com/voidclient/module/movement/TimerModule.java"));
         assertTrue(src.contains("speed") || src.contains("Speed"));
-        assertTrue(src.contains("smooth") || src.contains("Smooth Transitions"));
+        // 6.0.0: Timer's honest settings — the manual slider + combat
+        // auto-sync (the dead smooth/affect* settings were removed).
+        assertTrue(src.contains("combatSync") || src.contains("Combat Auto-Sync"),
+            "Timer exposes the combat auto-sync setting");
     }
 
     @Test
@@ -319,5 +331,9 @@ public class ModuleRegistryIntegrityTest {
         String mmSrc = moduleManagerSource();
         assertTrue(mmSrc.contains("FullbrightV2Module"), "FullbrightV2Module missing");
         assertTrue(mmSrc.contains("FreecamModule"), "FreecamModule missing");
+        // P1 TRUTH (1.2): ESP + Structure Finder registered — the ESPRenderer
+        // un-deads the moment these are in the registry.
+        assertTrue(mmSrc.contains("ESPModule"), "ESPModule must be registered (P1: was 100% dead)");
+        assertTrue(mmSrc.contains("StructureRecognitionModule"), "StructureRecognitionModule must be registered (P1)");
     }
 }

@@ -37,6 +37,9 @@ func registerRoutes(a *App, mux *http.ServeMux) {
 	// state
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, a.snapshot()) })
 	mux.HandleFunc("GET /api/events", a.sseHandler)
+	// EVENT HORIZON P3.2: the mod-build recovery button. The UI has called
+	// this since Phase D; the route now exists.
+	mux.HandleFunc("POST /api/mod/build", func(w http.ResponseWriter, r *http.Request) { modBuildHandler(a, w, r) })
 	mux.HandleFunc("GET /api/logs", func(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		logs := append([]string(nil), a.logs...)

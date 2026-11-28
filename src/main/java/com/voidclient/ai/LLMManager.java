@@ -68,15 +68,12 @@ public class LLMManager {
         }
 
         String prompt = promptBuilder.buildPrompt(ctx);
+        // P2.2 (ONE BRAIN): the 7-verb stream now routes through the same
+        // AiCommandValidator as the 32-action orchestrator path — one
+        // safety layer, not two drifting ones.
         return bridge.query(prompt)
                 .thenApply(LLMParser::parse)
-                .thenApply(action -> {
-                    if (LLMSafety.validateAction(action)) {
-                        return action;
-                    } else {
-                        return null;
-                    }
-                })
+                .thenApply(AiCommandValidator::validate)
                 .exceptionally(e -> {
                     VoidClientMod.LOGGER.debug(TAG + "Decision request failed: " + e.getMessage());
                     return null;

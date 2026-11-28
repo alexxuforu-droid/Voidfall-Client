@@ -167,6 +167,35 @@ public final class LanguageManager {
         m.put("hud.stop_all", "STOP ALL");
         m.put("hud.brand", "VOIDFALL");
         m.put("hud.broken_state", "module(s) blocked by failed dependencies · click to dismiss");
+        // P5.3: the full-pass top surfaces — screen titles + high-traffic
+        // labels for the screens not yet routed (en-only by design).
+        m.put("aichat.title", "VOIDFALL AI");
+        m.put("aichat.placeholder", "Ask anything… '?' streams a reply. Enter sends.");
+        m.put("aichat.hint", "Enter: send · Shift+Enter: newline · Up/Down: history · ?: stream · /clear: wipe");
+        m.put("aichat.disabled", "AI is disabled. Enable it in Settings → Visuals → AI Assistant.");
+        m.put("aichat.ready", "Ready. Type a command (e.g. \"build a castle\", \"gather 32 wood\"). Enter to send.");
+        m.put("settings.title", "SETTINGS");
+        m.put("settings.search_placeholder", "Search settings...");
+        m.put("settings.tab.general", "General");
+        m.put("settings.tab.controls", "Controls");
+        m.put("settings.tab.safety", "Safety");
+        m.put("settings.tab.automation", "Automation");
+        m.put("settings.tab.visuals", "Visuals");
+        m.put("settings.tab.sound", "Sound");
+        m.put("modules.title", "MODULES");
+        m.put("modules.search_placeholder", "Search modules...");
+        m.put("status.title", "STATUS");
+        m.put("mainui.title", "VOIDFALL");
+        m.put("common.enabled", "Enabled");
+        m.put("common.disabled", "Disabled");
+        m.put("common.module", "Module");
+        m.put("common.category", "Category");
+        m.put("common.settings", "Settings");
+        m.put("common.presets", "Presets");
+        m.put("common.status", "Status");
+        m.put("common.modules", "Modules");
+        m.put("common.help", "Help");
+        m.put("common.close_caps", "CLOSE");
         return m;
     }
 }

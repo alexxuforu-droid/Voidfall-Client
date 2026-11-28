@@ -20,7 +20,7 @@ class OrnamentTest {
 
     private static AreaSampler.Census census(Map<String, Integer> materials, int bare) {
         return new AreaSampler.Census(6, 500, materials,
-            List.of(), bare, 0, "fixture");
+            List.of(), bare, 0, "fixture", List.of());
     }
 
     private static List<DetailEngine.MaterialStat> stats(Map<String, Integer> m) {

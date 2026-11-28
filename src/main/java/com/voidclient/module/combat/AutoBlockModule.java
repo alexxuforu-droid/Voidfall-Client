@@ -24,8 +24,9 @@ public class AutoBlockModule extends Module {
 
     @Override
     protected void registerSettings() {
-        addSetting(ModuleSetting.toggle("enabled", "Enabled", "Toggle auto block", false));
-        addSetting(ModuleSetting.number("health", "Health Threshold", "Block when health below %", 1, 100, 50));
+        // 7.0.0 P0.1: the internal "enabled" toggle is DELETED — the UI
+        // toggle is the one true toggle (duplicate switch removed).
+        addSetting(ModuleSetting.number("health", "Health Threshold", "Block when health below %", 1, 100, 40));
         addSetting(ModuleSetting.toggle("predict", "Predict", "Predict incoming attacks", true));
         addSetting(ModuleSetting.number("delay", "Delay", "Ticks before unblocking", 1, 20, 3));
         addSetting(ModuleSetting.toggle("onlySword", "Only With Sword", "Only block when holding sword", false));
@@ -48,15 +49,21 @@ public class AutoBlockModule extends Module {
     @Override
     public void onTick() {
         if (player == null || client.world == null) return;
-        if (!getToggle("enabled")) return;
 
         if (blockCooldown > 0) {
             blockCooldown--;
             return;
         }
 
+        // 5.1.0: the trigger threshold scales with power — P1 uses the
+        // setting (50%); each power level above 1 blocks 10% earlier, P5
+        // blocks at setting+40 (paranoid shield up almost always in fights).
+        double settingPct = getNumber("health");
+        double boostPct = (powerScaleF(1.0f, 0.5f) - 1.0f) * 10.0; // 0..40
+        double threshold = Math.min(100.0, settingPct + boostPct);
+
         double healthPct = player.getHealth() / player.getMaxHealth() * 100;
-        if (healthPct > getNumber("health")) {
+        if (healthPct > threshold) {
             if (wasBlocking) {
                 player.stopUsingItem();
                 wasBlocking = false;

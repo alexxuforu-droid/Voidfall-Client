@@ -33,17 +33,21 @@ public final class VoidRender {
 
     /** Deepest layer — screen background. Black means black (THE BLACK LOCK v2.1). */
     public static final int VOID        = 0xFF000000;
-    /** Brand background — near-black, zero blue hue. */
-    public static final int BG          = 0xFF050608;
-    public static final int SURFACE     = 0xFF0F1115;
-    public static final int SURFACE_2   = 0xFF171A20;
-    public static final int SURFACE_3   = 0xFF20242C;
+    /** Brand background — pure black family (P4.2 THE VOID: zero hue). */
+    public static final int BG          = 0xFF050505;
+    /** P4.2 (THE VOID): graphite ramp → pure neutral black family. */
+    public static final int SURFACE     = 0xFF0A0A0A;
+    public static final int SURFACE_2   = 0xFF141416;
+    public static final int SURFACE_3   = 0xFF1D1D21;
 
-    /** Signal accent: deliberately cooler and quieter than the old full-surface teal. */
-    public static final int ACCENT      = 0xFF63D8D2;
-    public static final int ACCENT_HI   = 0xFFEFFFFC;
-    public static final int ACCENT_DIM  = 0xFF2F8580;
-    public static final int ACCENT_GLOW = 0x5563D8D2;
+    /**
+     * P4.2 (THE VOID — locked decision 1): the ONE accent is white.
+     * Pure, no hue. Semantic ok/warn/err stay (they're status, not brand).
+     */
+    public static final int ACCENT      = 0xFFFFFFFF;
+    public static final int ACCENT_HI   = 0xFFFFFFFF;
+    public static final int ACCENT_DIM  = 0xFF9E9EA6;
+    public static final int ACCENT_GLOW = 0x55FFFFFF;
 
     public static final int OK          = 0xFF00E676;
     public static final int WARN        = 0xFFFFB300;
@@ -51,10 +55,10 @@ public final class VoidRender {
     public static final int INFO        = 0xFF9BA6C2; // demoted from sky-blue: info is neutral now
 
     public static final int TEXT        = 0xFFF7F8FA;
-    public static final int TEXT_2      = 0xFFADB3BC;
-    public static final int TEXT_3      = 0xFF6B717C;
+    public static final int TEXT_2      = 0xFFB9BDC4;
+    public static final int TEXT_3      = 0xFF7A7E86;
 
-    public static final int LINE        = 0xFF2C3038;
+    public static final int LINE        = 0xFF26262B;
 
     // SILK_LACQUER Wave 2 (CLEAN CUTS): the COLOR_* aliases are DELETED.
     // They were deprecated in OBSIDIAN_HAND Wave 2 (DRIFT) with the
@@ -85,7 +89,7 @@ public final class VoidRender {
         public static final int TEXT_MUTED     = VoidRender.TEXT_3;
         /** Disabled controls — dimmer than muted; never used for hints. */
         public static final int TEXT_DISABLED  = 0xFF494E57;
-        /** Inline links / "go" affordances — brand cyan. */
+        /** Inline links / "go" affordances — the white brand accent (P4.2). */
         public static final int TEXT_LINK      = VoidRender.ACCENT;
 
         // ---- Surfaces ----
@@ -102,7 +106,7 @@ public final class VoidRender {
         /** Default hairline separators + panel borders. */
         public static final int LINE_DEFAULT   = VoidRender.LINE;
         /** Strong line — section dividers, active panel borders. */
-        public static final int LINE_STRONG    = 0xFF3A404A;
+        public static final int LINE_STRONG    = 0xFF3A3A40;
         /** Focus line — the accent border used while an element is focused. */
         public static final int LINE_FOCUS     = VoidRender.ACCENT_DIM;
 

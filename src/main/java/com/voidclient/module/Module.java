@@ -186,14 +186,26 @@ public abstract class Module {
     public abstract void onEnable();
     public abstract void onDisable();
     public abstract void onTick();
-    
+
+    /**
+     * 7.0.0 P0.6 (S2 fix): safety-critical modules override this to true and
+     * get a FIXED 1-tick cadence — the base-class adaptive throttle counts
+     * module-ticks, not game-ticks, which corrupts every cooldown inside the
+     * module (a "4 tick" totem check at a 5-tick throttle actually runs every
+     * 20 game ticks). NoFall/AutoTotem/AutoHeal/AutoEat/CombatGuard-consumers
+     * must never be throttled: missing the lethal tick is the whole failure.
+     * The dependency check (20 game ticks) still applies; only the cadence
+     * throttle is bypassed.
+     */
+    protected boolean tickEveryTick() { return false; }
+
     // Called every game tick
     public void tick() {
         if (!enabled || paused) return;
-        
+
         player = client.player;
         if (player == null) return;
-        
+
         // Check dependencies every 20 ticks (1 second)
         if (tickCounter % 20 == 0 && !dependencies.isEmpty()) {
             if (!checkDependencies()) {
@@ -212,10 +224,12 @@ public abstract class Module {
             }
             autoDisabledByDeps = false;
         }
-        
+
         tickCounter++;
-        if (tickCounter < tickDelay) return;
-        tickCounter = 0;
+        if (!tickEveryTick()) {
+            if (tickCounter < tickDelay) return;
+            tickCounter = 0;
+        }
         
         // Adaptive timing wired from AIDecisionEngine (Sprint 2.10) — roadmap fix
         // Use engine's per-module optimal delay as base, then apply human-like variance
@@ -550,6 +564,59 @@ public abstract class Module {
      */
     public int getEffectivePowerLevel() {
         return com.voidclient.core.SafetyContext.capPowerLevel(powerLevel);
+    }
+
+    // ==================== 5.1.0 VOIDFORGE: POWER SCALING ====================
+
+    /**
+     * The power ladder — one shared curve so every module scales the same
+     * way. P0 = dormant (2x weaker than base), P1 = base, P3 = 2x, P5 = 5x.
+     * Modules call this with their base value and a floor.
+     */
+    public int powerScale(int base, int floor) {
+        int p = Math.max(0, Math.min(5, getEffectivePowerLevel()));
+        int scaled = switch (p) {
+            case 0 -> base / 2;
+            case 1 -> base;
+            case 2 -> (int) (base * 1.5);
+            case 3 -> base * 2;
+            case 4 -> base * 3;
+            default -> base * 5;
+        };
+        return Math.max(floor, scaled);
+    }
+
+    /** Float variant of the ladder (for ranges, reductions, multipliers). */
+    public float powerScaleF(float base, float floor) {
+        int p = Math.max(0, Math.min(5, getEffectivePowerLevel()));
+        float scaled = switch (p) {
+            case 0 -> base * 0.5f;
+            case 1 -> base;
+            case 2 -> base * 1.5f;
+            case 3 -> base * 2.0f;
+            case 4 -> base * 3.0f;
+            default -> base * 5.0f;
+        };
+        return Math.max(floor, scaled);
+    }
+
+    /**
+     * Interval variant of the ladder — for cooldowns/check-intervals where
+     * higher power means reacting FASTER, so the multiplier DIVIDES the
+     * configured interval: P0 = 2x slower, P1 = the setting as configured,
+     * P5 = 5x faster. Floor of 2 ticks so no power level can spin a module
+     * every tick off a tiny configured interval. One shared curve so the
+     * 7.0.0 inverted-ladder bug class (hand-rolled per-module divide
+     * tables) cannot return.
+     */
+    public int powerInterval(int base) {
+        float mult = powerScaleF(1.0f, 0.5f);
+        return Math.max(2, Math.round(base / mult));
+    }
+
+    /** True when this module is running at godlike power (P5). */
+    public boolean isGodlike() {
+        return getEffectivePowerLevel() >= 5;
     }
     
     // Status string

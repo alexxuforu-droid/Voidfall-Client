@@ -90,13 +90,18 @@ public class ESPModule extends Module {
     
     public static ESPModule getInstance() {
         if (instance == null) {
-            instance = new ESPModule();
+            new ESPModule();
         }
         return instance;
     }
     
     public ESPModule() {
         super("ESP", "Entity and container highlighting through walls", ModuleCategory.UTILITY);
+        // P1 TRUTH (1.2): the FIRST constructed instance claims the
+        // singleton — ModuleManager registers `new ESPModule()` at boot,
+        // so the registered module IS the instance ESPRenderer reads.
+        // No split state between the registry and the renderer.
+        instance = this;
     }
 
     @Override
@@ -124,12 +129,22 @@ public class ESPModule extends Module {
         VoidClientMod.LOGGER.info("ESP enabled");
         trackedTargets.clear();
         scanCooldown = 0;
+        // P1 TRUTH (1.2): RenderHooks/GameRendererMixin are driven by real
+        // module state — the flags were previously set by nothing, so the
+        // mixin's render hook never fired for ESP.
+        try {
+            com.voidclient.core.RenderHooks.getInstance().setEspEnabled(true);
+            com.voidclient.core.RenderHooks.getInstance().setMaxEspDistance(getNumber("maxDistance"));
+        } catch (Throwable ignored) {}
     }
 
     @Override
     public void onDisable() {
         VoidClientMod.LOGGER.info("ESP disabled");
         trackedTargets.clear();
+        try {
+            com.voidclient.core.RenderHooks.getInstance().setEspEnabled(false);
+        } catch (Throwable ignored) {}
     }
 
     @Override

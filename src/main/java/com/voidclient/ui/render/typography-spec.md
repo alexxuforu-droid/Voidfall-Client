@@ -18,8 +18,8 @@ work but are deprecated as of v4.2.0 — new code uses `ColorTokens`.
 | Token | Hex | Use for |
 |---|---|---|
 | `TEXT_PRIMARY` | `FFF7F8FA` | Headings, labels, active values |
-| `TEXT_SECONDARY` | `FFADB3BC` | Descriptions, meta rows, tooltips |
-| `TEXT_MUTED` | `FF6B717C` | Hints, placeholders, empty states |
+| `TEXT_SECONDARY` | `FFB9BDC4` | Descriptions, meta rows, tooltips |
+| `TEXT_MUTED` | `FF7A7E86` | Hints, placeholders, empty states |
 | `TEXT_DISABLED` | `FF494E57` | Disabled controls only — never hints |
 | `TEXT_LINK` | `= ACCENT_BRAND` | Inline "go" affordances |
 
@@ -32,10 +32,10 @@ gets clicked.
 | Token | Hex | Elevation |
 |---|---|---|
 | `VOID` | `FF000000` | Screen background (THE BLACK LOCK v2.1) |
-| `BG` | `FF050608` | Brand background behind panels |
-| `SURFACE_1` | `FF0F1115` | Panels |
-| `SURFACE_2` | `FF171A20` | Raised panels, inputs, hover fills |
-| `SURFACE_3` | `FF20242C` | Popovers, dropdowns |
+| `BG` | `FF050505` | Brand background behind panels |
+| `SURFACE_1` | `FF0A0A0A` | Panels |
+| `SURFACE_2` | `FF141416` | Raised panels, inputs, hover fills |
+| `SURFACE_3` | `FF1D1D21` | Popovers, dropdowns |
 | `OVERLAY` | `= VOID` | Modal scrim (always with alpha) |
 
 Alpha conventions: panel fills 220–245 (never 255 — the void shows
@@ -45,15 +45,15 @@ through), modal scrims `0xAA000000`, focus rings per-element eased.
 
 | Token | Hex | Use for |
 |---|---|---|
-| `LINE_DEFAULT` | `FF2C3038` | Hairlines, panel borders |
-| `LINE_STRONG` | `FF3A404A` | Section dividers, active borders |
+| `LINE_DEFAULT` | `FF26262B` | Hairlines, panel borders |
+| `LINE_STRONG` | `FF3A3A40` | Section dividers, active borders |
 | `LINE_FOCUS` | `= ACCENT_DIM` | Focused element borders |
 
 ### Accents
 
 | Token | Hex | Meaning |
 |---|---|---|
-| `ACCENT_BRAND` | `FF63D8D2` | The brand cyan. **Cyan is the only color.** |
+| `ACCENT_BRAND` | `FFFFFFFF` | **P4.2 (THE VOID): white is the only accent.** |
 | `ACCENT_OK` | `FF00E676` | Success |
 | `ACCENT_WARN` | `FFFFB300` | Warning |
 | `ACCENT_ERR` | `FFFF3B5C` | Error / destructive |

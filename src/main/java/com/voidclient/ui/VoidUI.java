@@ -207,12 +207,18 @@ public class VoidUI extends VoidScreen {
         if (VoidMotion.progress("menu:pre", 110L + VoidMotion.staggerDelay(6), 200L) > 0f) {
             VoidRender.sectionHeader(ctx, tr, cx, py - 16, "QUICK");
         }
-        int totalW = pw * 4 + pgap * 3;
-        int px0 = cx - totalW / 2;
-        presetBtn(ctx, tr, now, "pvp",   px0,                 py, G.CROSSHAIR, "PVP",       mouseX, mouseY, 6);
-        presetBtn(ctx, tr, now, "mine",  px0 + (pw+pgap),     py, G.MINE,      "MINING",    mouseX, mouseY, 7);
-        presetBtn(ctx, tr, now, "farm",  px0 + (pw+pgap)*2,   py, G.FARM,      "FARM AFK",  mouseX, mouseY, 8);
-        presetBtn(ctx, tr, now, "stop",  px0 + (pw+pgap)*3,   py, G.STOP,      "STOP ALL",  mouseX, mouseY, 9);
+        // 7.0.0 U1 FIX: ONE geometry source shared by render + hit-test
+        // (the old click handler computed a DIFFERENT py and px0 — every
+        // preset button's hitbox sat 72px lower and 59px narrower than
+        // the drawn button, and APEX had no click handler at all).
+        int totalW = presetRowWidth();
+        int px0 = presetRowX(cx);
+        presetBtn(ctx, tr, now, "pvp",   px0,                 py, G.CROSSHAIR, "PVP",       mouseX, mouseY, 1);
+        presetBtn(ctx, tr, now, "mine",  px0 + (pw+pgap),     py, G.MINE,      "MINING",    mouseX, mouseY, 2);
+        presetBtn(ctx, tr, now, "farm",  px0 + (pw+pgap)*2,   py, G.FARM,      "FARM AFK",  mouseX, mouseY, 3);
+        // 6.0.0 SUPERNOVA: the APEX quick button — everything on, power 5.
+        presetBtn(ctx, tr, now, "apex",  px0 + (pw+pgap)*3,   py, G.SETTINGS,  "APEX",      mouseX, mouseY, 4);
+        presetBtn(ctx, tr, now, "stop",  px0 + (pw+pgap)*4,   py, G.STOP,      "STOP ALL",  mouseX, mouseY, 5);
 
         // footer hint
         float hintA = 0.55f + 0.25f * VoidRender.pulse(0.7f);
@@ -408,7 +414,16 @@ public class VoidUI extends VoidScreen {
         hoverTick(id, hovered, now);
     }
 
-    private static final int[] TAB_ORDER = {0, 1, 2, 3};   // preset slot -> pressed id
+    private static final int[] TAB_ORDER = {0, 1, 2, 3, 4};   // preset slot -> pressed id (5 slots now)
+
+    // 7.0.0 U1: THE shared preset-row geometry. Render and hit-test both
+    // derive from these — drift is now structurally impossible.
+    private int presetRowWidth() { return pw * 5 + pgap * 4; }
+    private int presetRowX(int centerX) { return centerX - presetRowWidth() / 2; }
+    /** The preset row's Y — same expression the render uses. */
+    private int presetRowY() { return startY + th + gapY + 20; }
+    /** The X of preset slot i (0-4). */
+    private int presetSlotX(int centerX, int i) { return presetRowX(centerX) + (pw + pgap) * i; }
 
     private void presetBtn(DrawContext ctx, TextRenderer tr, long now, String id, int x, int y,
                            G glyph, String label, int mx, int my, int index) {
@@ -534,23 +549,33 @@ public class VoidUI extends VoidScreen {
         if (over(mx,my,startX+tw+gapX,y2,tw,th))        { sm.playClick(); pressedTile = 5; pressedAt = System.currentTimeMillis(); return true; }
         if (over(mx,my,startX+(tw+gapX)*2,y2,tw,th))    { sm.playClick(); pressedTile = 6; pressedAt = System.currentTimeMillis(); return true; }
 
-        int py = y2 + th + gapY + 20;
-        int px0 = this.width / 2 - (pw * 4 + pgap * 3) / 2;
-        if (over(mx,my,px0,py,pw,ph))                   { sm.playClick(); pressedPreset = 0; pressedAt = System.currentTimeMillis(); return true; }
-        if (over(mx,my,px0+(pw+pgap),py,pw,ph))         { sm.playClick(); pressedPreset = 1; pressedAt = System.currentTimeMillis(); return true; }
-        if (over(mx,my,px0+(pw+pgap)*2,py,pw,ph))       { sm.playClick(); pressedPreset = 2; pressedAt = System.currentTimeMillis(); return true; }
-        if (over(mx,my,px0+(pw+pgap)*3,py,pw,ph))       {
-            sm.playClick();
-            long now2 = System.currentTimeMillis();
-            if (stopArmAt < 0 || now2 - stopArmAt > 1000L) {
-                stopArmAt = now2;                        // P06/P07: arm first — shake + flash, no stop
-            } else {
-                stopArmAt = -1;
-                pressedPreset = 3;
-                moduleCatalog.stopAll();
-                NotificationManager.getInstance().success("ALL MODULES STOPPED");
+        // 7.0.0 U1 FIX: the hit-test now uses THE SAME geometry the
+        // render uses (shared presetRow* methods) — the old handler
+        // computed its own drifted py/px0 and the drawn buttons were
+        // unclickable. APEX gets its own handler + release path.
+        int cxx = this.width / 2;
+        int py = presetRowY();
+        for (int i = 0; i < 5; i++) {
+            int bxp = presetSlotX(cxx, i);
+            if (over(mx, my, bxp, py, pw, ph)) {
+                if (i == 4) {
+                    // STOP ALL: arm-then-confirm (P06/P07) — unchanged behavior.
+                    sm.playClick();
+                    long now2 = System.currentTimeMillis();
+                    if (stopArmAt < 0 || now2 - stopArmAt > 1000L) {
+                        stopArmAt = now2;
+                    } else {
+                        stopArmAt = -1;
+                        moduleCatalog.stopAll();
+                        NotificationManager.getInstance().success("ALL MODULES STOPPED");
+                    }
+                    return true;
+                }
+                sm.playClick();
+                pressedPreset = i;
+                pressedAt = System.currentTimeMillis();
+                return true;
             }
-            return true;
         }
 
         return super.mouseClicked(mouseX, mouseY, button);
@@ -573,6 +598,9 @@ public class VoidUI extends VoidScreen {
             if (slot == 0) preset("pvp");
             else if (slot == 1) preset("mine");
             else if (slot == 2) preset("farm");
+            // 7.0.0 U1: APEX finally has a release path (it had NO
+            // click handler at all — the drawn button was dead).
+            else if (slot == 3) preset("apex");
         }
         pressedTile = -1;
         return super.mouseReleased(mouseX, mouseY, button);
@@ -600,11 +628,33 @@ public class VoidUI extends VoidScreen {
 
     private void preset(String p) {
         switch (p) {
-            case "pvp" -> { moduleCatalog.enable("Auto Totem"); moduleCatalog.enable("Auto Eat");
-                moduleCatalog.enable("Auto Shield"); moduleCatalog.enable("Reach"); }
+            case "pvp" -> { moduleCatalog.enable("Auto Totem"); moduleCatalog.enable("Reach");
+                moduleCatalog.enable("Critical Hits"); moduleCatalog.enable("No Knockback");
+                moduleCatalog.enable("Velocity"); }
             case "mine" -> { moduleCatalog.enable("Auto Miner"); moduleCatalog.enable("Vein Miner");
-                moduleCatalog.enable("Auto Smelt"); moduleCatalog.enable("Deposit"); }
-            case "farm" -> { moduleCatalog.enable("Auto Fish"); moduleCatalog.enable("Auto Eat"); }
+                moduleCatalog.enable("Auto Tool"); }
+            case "farm" -> { moduleCatalog.enable("Inventory Sort"); }
+            // 6.0.0: the APEX quick button mirrors /voidfall apex — the
+            // full combat stack at power 5 (command runs the authoritative
+            // path; this is the UI shortcut).
+            case "apex" -> {
+                for (String name : new String[]{"Kill Aura", "Critical Hits", "Auto Totem",
+                        "Auto Heal", "Auto Eat", "No Knockback", "Velocity", "Auto Block",
+                        "Reach", "Auto Crystal", "No Fall"}) {
+                    var m = com.voidclient.module.ModuleManager.getInstance().getModule(name);
+                    if (m != null) {
+                        m.setPowerLevel(5);
+                        com.voidclient.config.VoidConfig.getInstance().setModulePowerLevel(name, 5);
+                        if (!m.isEnabled()) m.enable();
+                    }
+                }
+                var cfg = com.voidclient.config.VoidConfig.getInstance();
+                if (cfg.combatGuard != null) { cfg.combatGuard.enabled = true; cfg.combatGuard.powerSurge = true; }
+                var timer = com.voidclient.module.ModuleManager.getInstance().getModule("Timer");
+                if (timer != null && !timer.isEnabled()) timer.enable();
+                com.voidclient.notification.NotificationManager.getInstance().info(
+                    "\u00a7fAPEX \u00a77engaged — full combat stack at power 5");
+            }
         }
     }
 }

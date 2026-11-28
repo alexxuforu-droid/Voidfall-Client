@@ -3,7 +3,7 @@
 #   2. VoidfallSetup-<ver>.exe (Inno Setup per-user installer)
 # Portable zip is built by CI or on demand. ASCII only.
 $ErrorActionPreference = "Stop"
-$root = "Z:\Roblox HACKER\Void client"
+$root = Split-Path -Parent $PSScriptRoot
 $dist = "$root\dist"
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 

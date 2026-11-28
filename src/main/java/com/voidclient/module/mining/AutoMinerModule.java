@@ -23,7 +23,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class AutoMinerModule extends Module {
 
@@ -35,7 +34,9 @@ public class AutoMinerModule extends Module {
     private int mineCooldown = 0;
     private int blocksMined = 0;
 
-    private final Set<BlockPos> visited = ConcurrentHashMap.newKeySet();
+    // 7.0.0 P0.6b: the `visited` set is DELETED — it existed only to
+    // dedupe the cube scan, which the cached scanner makes unnecessary
+    // (the cache returns each position once per query).
     private final Queue<BlockPos> toMine = new ArrayDeque<>();
 
     private BlockPos targetPos;
@@ -47,7 +48,10 @@ public class AutoMinerModule extends Module {
 
     @Override
     protected void registerSettings() {
-        addSetting(ModuleSetting.toggle("enabled", "Enabled", "Toggle auto miner", false));
+        // 7.0.0 P0.1: the internal "enabled" toggle is DELETED — the UI
+        // toggle is the one true toggle (the old duplicate defaulted OFF:
+        // enabling Auto Miner in the UI did nothing until the second,
+        // hidden switch was also flipped in the settings panel).
         addSetting(ModuleSetting.number("scanRadius", "Scan Radius", "Radius to scan for ores", 4, 32, 16));
         addSetting(ModuleSetting.number("maxBlocksPerTick", "Max Blocks Per Tick", "Maximum blocks to process per tick", 1, 5, 1));
         addSetting(ModuleSetting.toggle("requireTool", "Require Correct Tool", "Only mine if holding correct tool", true));
@@ -65,7 +69,6 @@ public class AutoMinerModule extends Module {
     public void onEnable() {
         VoidClientMod.LOGGER.info("Auto Miner enabled");
         blocksMined = 0;
-        visited.clear();
         toMine.clear();
     }
 
@@ -74,7 +77,6 @@ public class AutoMinerModule extends Module {
         VoidClientMod.LOGGER.info("Auto Miner disabled. Mined: " + blocksMined);
         controller.stop();
         pathFinder.stopPathing();
-        visited.clear();
         toMine.clear();
         movingToTarget = false;
     }
@@ -82,7 +84,6 @@ public class AutoMinerModule extends Module {
     @Override
     public void onTick() {
         if (player == null) return;
-        if (!getToggle("enabled")) return;
         if (mineCooldown > 0) { mineCooldown--; return; }
 
         if (!toMine.isEmpty()) {
@@ -93,34 +94,50 @@ public class AutoMinerModule extends Module {
         scanForTargets();
     }
 
+    /**
+     * 7.0.0 P0.6b (S6 fix): the scan targets. The old loop walked every
+     * position in a (2r+1)×17×(2r+1) cube — ~72k getBlockState calls per
+     * pass at the default radius 16 — while a chunk-cached WorldScanner
+     * sat in the same jar. The cache needs concrete Block targets, so the
+     * value table becomes this explicit registry list; the per-candidate
+     * value/lava/tool filters below still apply exactly as before.
+     */
+    private static final Block[] SCAN_TARGETS = {
+        Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE,
+        Blocks.EMERALD_ORE, Blocks.DEEPSLATE_EMERALD_ORE,
+        Blocks.ANCIENT_DEBRIS,
+        Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE, Blocks.NETHER_GOLD_ORE,
+        Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE,
+        Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE,
+        Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE,
+        Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE,
+        Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE,
+        Blocks.NETHER_QUARTZ_ORE,
+        Blocks.NETHERITE_BLOCK,
+    };
+
     private void scanForTargets() {
         World world = player.getWorld();
         if (world == null) return;
 
-        visited.clear();
+        toMine.clear();
         List<BlockPos> candidates = new ArrayList<>();
 
         int radius = getNumber("scanRadius");
         BlockPos playerPos = player.getBlockPos();
 
-        for (int x = -radius; x <= radius; x++) {
-            for (int y = -8; y <= 8; y++) {
-                for (int z = -radius; z <= radius; z++) {
-                    BlockPos pos = playerPos.add(x, y, z);
-                    if (visited.contains(pos)) continue;
-                    visited.add(pos);
+        // Cached scan: chunk results are computed once per 5s TTL and shared
+        // with ESP/StructureFinder queries, not re-walked every pass.
+        for (BlockPos pos : scanner.findBlocksCached(playerPos, radius, SCAN_TARGETS)) {
+            BlockState state = world.getBlockState(pos);
+            Block block = state.getBlock();
+            if (block == Blocks.AIR) continue;
 
-                    BlockState state = world.getBlockState(pos);
-                    Block block = state.getBlock();
-                    if (block == Blocks.AIR) continue;
-
-                    int value = getBlockValue(block, state);
-                    if (value >= getNumber("minValue")) {
-                        if (getToggle("avoidLava") && wouldExposeLava(world, pos)) continue;
-                        if (getToggle("requireTool") && !hasCorrectTool(state)) continue;
-                        candidates.add(pos);
-                    }
-                }
+            int value = getBlockValue(block, state);
+            if (value >= getNumber("minValue")) {
+                if (getToggle("avoidLava") && wouldExposeLava(world, pos)) continue;
+                if (getToggle("requireTool") && !hasCorrectTool(state)) continue;
+                candidates.add(pos);
             }
         }
 
@@ -168,15 +185,18 @@ public class AutoMinerModule extends Module {
         BlockState state = world.getBlockState(pos);
         if (state.getBlock() == Blocks.AIR) return;
 
-        controller.lookAtBlock(pos);
-        controller.breakBlock(pos);
+        // 7.0.0 P0.6b: invalidate the scan cache for this chunk BEFORE the
+        // break so the ore can't be re-queued from a stale 5s TTL entry.
+        scanner.invalidateChunk(pos);
 
-        if (getToggle("enabled")) {
-            var mc = MinecraftClient.getInstance();
-            if (mc.interactionManager != null) {
-                mc.interactionManager.attackBlock(pos, Direction.DOWN);
-                player.swingHand(Hand.MAIN_HAND);
-            }
+        // 7.0.0 P0.1: the old path called controller.breakBlock() AND
+        // interactionManager.attackBlock() on the same tick — a double
+        // break request per block. One server-visible break:
+        controller.lookAtBlock(pos);
+        var mc = MinecraftClient.getInstance();
+        if (mc.interactionManager != null) {
+            mc.interactionManager.attackBlock(pos, Direction.DOWN);
+            player.swingHand(Hand.MAIN_HAND);
         }
     }
 

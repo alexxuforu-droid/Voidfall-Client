@@ -136,6 +136,8 @@ public final class ModuleCatalog implements ModuleFacade {
             }
             @Override public boolean dependenciesMet() { return module.areDependenciesMet(); }
             @Override public String dependencyMessage() { return module.getFailedDependencyDesc(); }
+            @Override public int powerLevel() { return module.getPowerLevel(); }
+            @Override public int effectivePower() { return module.getEffectivePowerLevel(); }
         };
     }
 

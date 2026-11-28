@@ -34,12 +34,14 @@ def main():
     args = ap.parse_args()
 
     results = []
-    # Layer 1 — unit / pack / contrast (no Minecraft needed)
-    results.append(("L1 qa_check (77/77)", run([sys.executable, "qa_check.py"])))
-    results.append(("L1 validate_pack (pack_format 34)", run([sys.executable, "validate_pack.py"])))
-    results.append(("L1 contrast_audit (L16 black-lock)", run([sys.executable, "contrast_audit.py"])))
+    # Layer 1 — unit / pack / contrast (no Minecraft needed).
+    # The python gates live in scripts/ (qa_check, validate_pack,
+    # contrast_audit); gate_all.py itself lives in qa/.
+    results.append(("L1 qa_check (77/77)", run([sys.executable, str(ROOT / "scripts" / "qa_check.py")])))
+    results.append(("L1 validate_pack (pack_format 34)", run([sys.executable, str(ROOT / "scripts" / "validate_pack.py")])))
+    results.append(("L1 contrast_audit (L16 black-lock)", run([sys.executable, str(ROOT / "scripts" / "contrast_audit.py")])))
     # Layer 3 partial — Spark budget gate (harness PASS without live log, hard FAIL on live over-budget)
-    results.append(("L3 parse_spark (HUD 1.5ms/BD 0.8ms)", run([sys.executable, "qa/parse_spark.py"])))
+    results.append(("L3 parse_spark (HUD 1.5ms/BD 0.8ms)", run([sys.executable, str(ROOT / "qa" / "parse_spark.py")])))
 
     if not args.no_build:
         # Layer 2 + Layer 3 build — use wrapper with OS-appropriate name

@@ -101,9 +101,13 @@ class HandsTest {
         assertEquals(ActionAutonomy.Level.FULL, ActionAutonomy.parse("full"));
         assertNull(ActionAutonomy.parse("banana"));
 
-        // Default = NONE: verbs refused, chaining refused.
-        assertFalse(ActionAutonomy.verbsEnabled(), "default autonomy is NONE");
-        assertFalse(ActionAutonomy.chainingEnabled());
+        // P3.7: default = MANUAL (the one autonomy ladder: NONE chat+mentor
+        // only / MANUAL confirm-per-action / FULL chain). Verbs allowed but
+        // gated; chaining still refused at MANUAL.
+        assertEquals(ActionAutonomy.Level.MANUAL, ActionAutonomy.get(),
+            "P3.7: default autonomy is MANUAL");
+        assertTrue(ActionAutonomy.verbsEnabled(), "MANUAL allows verbs (each is confirmed)");
+        assertFalse(ActionAutonomy.chainingEnabled(), "MANUAL still refuses PLAN chains");
     }
 
     @Test
@@ -132,8 +136,12 @@ class HandsTest {
     void promptDocumentsVerbsAndTheModuleLock() throws Exception {
         String p = Files.readString(Path.of(
             "src/main/java/com/voidclient/ai/LlmPromptBuilder.java"));
-        assertTrue(p.contains("\"action\\\":\\\"ATTACK\\\""),
-            "the verb table is in the prompt");
+        // P2.7: the verb table is the compressed numbered line (19.) which
+        // names every verb incl. the P2.1 SNEAK/SPRINT additions.
+        assertTrue(p.contains("19. ATTACK / 20. USE_ITEM / 21. INTERACT / 22. PLACE {tx,ty,tz} / 23. DROP {drop_all} / "),
+            "the verb table is in the prompt (P2.7 compressed)");
+        assertTrue(p.contains("27. SNEAK {sneak_on} / 28. SPRINT {sprint_on}"),
+            "P2.1: SNEAK/SPRINT verbs are documented");
         assertTrue(p.contains("HARD RULE: you have NO access to modules"),
             "the module lock is a hard prompt rule");
         assertTrue(p.contains("INSPECT_AREA"),

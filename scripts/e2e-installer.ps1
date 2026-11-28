@@ -1,7 +1,7 @@
 # E2E the installer: silent install -> shortcut + installed launcher works
 # -> silent uninstall -> everything removed. ASCII only.
 $ErrorActionPreference = "Continue"
-$root = "Z:\Roblox HACKER\Void client"
+$root = Split-Path -Parent $PSScriptRoot
 $setup = "$root\dist\VoidfallSetup-4.6.0.exe"
 $installDir = "$env:LOCALAPPDATA\Voidfall"
 

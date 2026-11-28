@@ -47,9 +47,26 @@ public class FlyModule extends Module {
     public void onTick() {
         ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player == null) return;
-        if (getToggle("antiKick") && !player.getAbilities().flying) {
-            // Subtle downward motion to avoid server disconnect for being airborne too long.
-            // This is a placeholder; vanilla clients typically use vanilla flight or anti-cheat bypass.
+        if (getToggle("antiKick") && player.getAbilities().flying) {
+            // P1 TRUTH (1.3): anti-kick was an empty placeholder. Servers
+            // kick players that report onGround=true for too long while
+            // airborne — the minimal honest mitigation is to periodically
+            // report a brief touch of ground, the same packet shape
+            // NoFallModule uses. Every ~80 ticks (~4s), send one
+            // OnGroundOnly(false) ground-state correction so the server's
+            // "flying too long" heuristic sees a landing attempt.
+            antiKickCounter++;
+            if (antiKickCounter >= 80) {
+                antiKickCounter = 0;
+                try {
+                    player.networkHandler.sendPacket(
+                        new net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.OnGroundOnly(false));
+                } catch (Exception ignored) {}
+            }
+        } else {
+            antiKickCounter = 0;
         }
     }
+
+    private int antiKickCounter = 0;
 }

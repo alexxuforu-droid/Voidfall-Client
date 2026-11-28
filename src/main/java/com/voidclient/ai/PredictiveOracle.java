@@ -108,6 +108,65 @@ public final class PredictiveOracle {
     }
 
     /**
+     * P3.6 (HANDS): the predictor-wired what-if. Same simulation shape as
+     * {@link #predict}, but the numbers come from the REAL predictor
+     * stack — TickPredictor (server TPS/delay), WeatherPredictor
+     * (forecast + fishing bonus), YieldPredictor (diamonds/hr + move
+     * recommendation), BlockPredictor (path hazards), PlayerPredictor
+     * (tracked players). The narrative cites the real figures.
+     */
+    public static Prediction predictEnriched(String query, Integer requestedDepth) {
+        Prediction base = predict(query, requestedDepth);
+        try {
+            var engine = AIDecisionEngine.getInstance();
+            StringBuilder extra = new StringBuilder();
+
+            // TickPredictor: predicted server health for the action window.
+            double tps1s = engine.getTickPredictor().getPredictedTPS1sAhead();
+            if (tps1s < 18.5 && tps1s > 0) {
+                extra.append(String.format(" Server TPS trending %.1f — actions will lag.", tps1s));
+            }
+
+            // WeatherPredictor: rain/thunder changes mining + combat risk.
+            String forecast = engine.getWeatherPredictor().getForecast();
+            if (forecast != null && !forecast.isBlank() && !"Clear".equalsIgnoreCase(forecast)) {
+                extra.append(" Weather: ").append(forecast.toLowerCase()).append('.');
+            }
+
+            // YieldPredictor: is this vein/area worth it?
+            double dph = engine.getYieldPredictor().getPredictedDiamondsPerHour();
+            String move = engine.getYieldPredictor().getMoveRecommendation();
+            String q = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
+            if (q.contains("mine") || q.contains("diamond")) {
+                extra.append(String.format(" Current spot yields ~%.0f diamonds/hr", dph));
+                if (move != null && !move.isBlank() && !"stay".equalsIgnoreCase(move)) {
+                    extra.append(" — ").append(move);
+                }
+                extra.append('.');
+            }
+
+            // BlockPredictor: hazards near the path we'd take.
+            int hazards = 0;
+            try {
+                var ctx = engine.getCurrentContext();
+                if (ctx != null && ctx.pathHazards != null) {
+                    hazards = ctx.pathHazards.size();
+                }
+            } catch (Throwable ignored) {}
+            if (hazards > 0) {
+                extra.append(" ").append(hazards).append(" hazard(s) predicted on nearby paths (lava/cave mouths).");
+            }
+
+            if (extra.isEmpty()) return base; // models quiet: the base stands
+            String enriched = base.narrative() + "\n§7" + extra.toString().strip();
+            return new Prediction(base.query(), base.depth(), base.hpAfter(), base.foodAfter(),
+                base.threatLevel(), enriched);
+        } catch (Throwable t) {
+            return base;
+        }
+    }
+
+    /**
      * Whether a requested depth exceeds the reliability cap — the
      * orchestrator refuses with NO_OP('too far to predict reliably')
      * per the plan's risk note.

@@ -82,7 +82,9 @@ public class SwarmCoordinator {
 
         taskDistributor.initialize(maxBots);
         swarmMemory.initialize(config != null ? config.swarmMemoryCapacity : 1000);
-        swarmComms.initialize(config != null ? config.swarmCommsDelayTicks : 512);
+        // P3.5: the 25.6s realism delay is opt-in (default OFF — honest mode).
+        swarmComms.initialize(config != null && config.swarmCommsDelay
+            ? config.swarmCommsDelayTicks : 0);
 
         running = true;
         VoidClientMod.LOGGER.info("[SwarmCoordinator] Initialized with " + maxBots + " max bots, " + botsPerTick + " bot/tick budget");
@@ -133,6 +135,83 @@ public class SwarmCoordinator {
         bots.put(id, bot);
         VoidClientMod.LOGGER.info("[SwarmCoordinator] Spawned bot #" + id + (initialGoal != null ? " with goal: " + initialGoal : ""));
         return id;
+    }
+
+    /**
+     * P3.5 (HANDS): spawn a NAMED background goal — the honest swarm. A
+     * "bot" is a named goal ("miner-1: 64 iron") sharing the one action
+     * executor, round-robin budgeted (existing 1 bot/tick cap). Returns
+     * the goal's id, or -1 when swarm is off/full.
+     */
+    public int spawnNamedGoal(String goalName, String goal) {
+        int id = spawnBot(goal);
+        if (id > 0) {
+            VirtualBot bot = bots.get(id);
+            if (bot != null) {
+                bot.putBlackboard("name", goalName);
+            }
+        }
+        return id;
+    }
+
+    /** P3.5: a bot's display name (blackboard "name" or default). */
+    public static String botName(VirtualBot bot) {
+        if (bot == null) return "?";
+        Object n = bot.getBlackboard("name");
+        return n != null ? n.toString() : "bot-" + bot.getId();
+    }
+
+    /**
+     * P3.5: the service-action executor shared with GoalPlanner — the
+     * single action spine. Mirrors GoalPlanner.executeServiceStep's real
+     * service calls (kept in sync deliberately; small duplication is
+     * honest here because both run on the client thread).
+     */
+    static boolean runServiceStep(GoalPlanner.GoalStep step,
+                                  com.voidclient.core.ModuleNameResolver.ServiceAction action) {
+        try {
+            switch (action) {
+                case EAT -> {
+                    var inv = com.voidclient.core.InventoryManager.getInstance();
+                    return inv.hasFood() && inv.swapToFood();
+                }
+                case SMELT -> {
+                    // Smelt needs the goal-step executor's input mapping —
+                    // delegate by re-running through the shared planner path.
+                    return GoalPlanner.getInstance().executeServiceStepForSwarm(step);
+                }
+                case DEPOSIT, SORT -> {
+                    var inv = com.voidclient.core.InventoryManager.getInstance();
+                    inv.sortInventory();
+                    if (inv.getFreeSlots() < 4) inv.dropJunkItems();
+                    return true;
+                }
+                case EQUIP_ARMOR -> { return ArmorService.equipBestArmor() > 0; }
+                case FISH -> { return FishService.getInstance().startFishing(); }
+                case COMBAT -> {
+                    var m = ModuleManagerHolder.killAura();
+                    if (m != null && !m.isEnabled()) {
+                        m.setPowerLevel(m.getEffectivePowerLevel());
+                        m.enable();
+                    }
+                    return m != null && m.isEnabled();
+                }
+            }
+        } catch (Exception e) {
+            return false;
+        }
+        return false;
+    }
+
+    /** Tiny indirection so the static helper avoids a circular singleton boot. */
+    private static final class ModuleManagerHolder {
+        static com.voidclient.module.Module killAura() {
+            try {
+                return com.voidclient.module.ModuleManager.getInstance().getModule("Kill Aura");
+            } catch (Throwable t) {
+                return null;
+            }
+        }
     }
 
     /** Despawn a virtual bot by ID */
@@ -230,21 +309,60 @@ public class SwarmCoordinator {
             busy = true;
             lastActionTime = System.currentTimeMillis();
 
-            // Simulate step execution (in real scenario, this would trigger module actions)
-            // For swarm simulation, we just log and advance
-            VoidClientMod.LOGGER.debug("[SwarmBot #" + id + "] Executing step: " + step.description);
+            // P3.5 (HANDS): HONEST execution — the step runs through the
+            // same ModuleNameResolver path the GoalPlanner uses (real
+            // module or real service action). No more "simulate completion"
+            // log-only theater: a step advances only when the action made
+            // real progress or its predicate is met.
+            boolean progressed = false;
+            try {
+                com.voidclient.core.ModuleNameResolver.Resolved resolved =
+                    com.voidclient.core.ModuleNameResolver.resolve(step.moduleName);
+                if (resolved.exists()) {
+                    if (resolved.isModule()) {
+                        // Real module: enable at cap level like the orchestrator.
+                        var m = resolved.module;
+                        if (!m.isEnabled()) {
+                            m.setPowerLevel(m.getEffectivePowerLevel());
+                            m.enable();
+                        }
+                        progressed = m.isEnabled();
+                    } else {
+                        // Service action: run the same switch the planner uses.
+                        progressed = SwarmCoordinator.runServiceStep(step, resolved.action);
+                    }
+                }
+            } catch (Exception e) {
+                VoidClientMod.LOGGER.debug("[SwarmBot #" + id + "] step threw: " + e.getMessage());
+            }
 
-            // Check if step would complete (simulated)
-            // In a real implementation, this would check module state, inventory, etc.
-            // For now, simulate completion after a delay
-            currentStepIndex++;
-            if (currentStepIndex >= currentPlan.steps.size()) {
-                currentPlan.status = GoalPlanner.GoalPlan.Status.COMPLETED;
-                VoidClientMod.LOGGER.info("[SwarmBot #" + id + "] Completed plan: " + currentPlan.name);
-                // Share completion knowledge to swarm memory
-                SwarmMemory memory = SwarmCoordinator.getInstance().getSwarmMemory();
-                if (memory != null) {
-                    memory.recordCompletion(id, currentGoal, System.currentTimeMillis());
+            // Advance only on real progress; the step predicate (GoalPlanner's
+            // isStepComplete via the plan checker) governs completion, and a
+            // failed action leaves the step to retry next round.
+            if (progressed) {
+                currentStepIndex++;
+                // P4.5: the swarm-checkin blip on every real step advance.
+                try {
+                    com.voidclient.ui.sound.SoundManager.getInstance().playSwarmCheckin();
+                } catch (Throwable ignored) {}
+                if (currentStepIndex >= currentPlan.steps.size()) {
+                    currentPlan.status = GoalPlanner.GoalPlan.Status.COMPLETED;
+                    VoidClientMod.LOGGER.info("[SwarmBot #" + id + "] Completed plan: " + currentPlan.name);
+                    // Share completion knowledge to swarm memory
+                    SwarmMemory memory = SwarmCoordinator.getInstance().getSwarmMemory();
+                    if (memory != null) {
+                        memory.recordCompletion(id, currentGoal, System.currentTimeMillis());
+                    }
+                }
+            } else {
+                // No progress: count attempts; after 3, skip (honest report).
+                Integer attempts = (Integer) blackboard.getOrDefault("attempts:" + currentStepIndex, 0);
+                attempts++;
+                blackboard.put("attempts:" + currentStepIndex, attempts);
+                if (attempts >= 3) {
+                    VoidClientMod.LOGGER.warn("[SwarmBot #" + id + "] step made no progress x3, skipping: "
+                        + step.description);
+                    currentStepIndex++;
                 }
             }
             busy = false;

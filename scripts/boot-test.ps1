@@ -1,12 +1,13 @@
 # VOIDFRAME Phase B: launch the game via the CLASSPATH environment
 # variable. Every argument-passing method failed on the spaces in the
-# repo path ("Z:\Roblox HACKER\Void client"):
+# repo path (the original checkout lived under a path with spaces):
 #   - batch %CP% expansion     -> "duplicate ASM" (mangled CP)
-#   - ProcessStartInfo join    -> "HACKER\Void" main class
-#   - java @argfile            -> "could not open Z:\Roblox" (space split)
+#   - ProcessStartInfo join    -> "<dir>\Void" main class
+#   - java @argfile            -> "could not open <dir>" (space split)
 # The CLASSPATH env var is read natively by java with NO shell parsing.
-$root = "Z:\Roblox HACKER\Void client"
-$java = "C:\Program Files\Eclipse Adoptium\jdk-21.0.9.10-hotspot\bin\java.exe"
+$root = Split-Path -Parent $PSScriptRoot
+$java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME "bin\java.exe" } else { (Get-Command java -ErrorAction SilentlyContinue).Source }
+if (-not $java) { throw "java not found - set JAVA_HOME or put java on PATH" }
 $verdictPath = "$root\launcher-data\boot-verdict.txt"
 function Note($m) { Write-Output $m; Add-Content -Path $verdictPath -Value $m -Encoding UTF8 }
 Set-Content -Path $verdictPath -Value "=== boot test v3 (CLASSPATH env) $(Get-Date -Format 'HH:mm:ss') ===" -Encoding UTF8

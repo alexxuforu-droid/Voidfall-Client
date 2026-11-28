@@ -42,7 +42,7 @@ public class InventorySortModule extends Module {
 
     @Override
     protected void registerSettings() {
-        addSetting(ModuleSetting.toggle("enabled", "Enabled", "Toggle inventory sort", false));
+        // 7.0.0 P0.1: dead internal "enabled" toggle deleted (never read).
         addSetting(ModuleSetting.dropdown("mode", "Mode", "Sorting algorithm",
             new String[]{"Type", "Name", "Stack Size", "Value", "Custom"}, 0));
         addSetting(ModuleSetting.toggle("sortInventory", "Sort Inventory", "Sort player inventory", true));
@@ -74,7 +74,6 @@ public class InventorySortModule extends Module {
     @Override
     public void onTick() {
         if (player == null) return;
-        if (!getToggle("enabled")) return;
         if (sortCooldown > 0) { sortCooldown--; return; }
 
         var mc = MinecraftClient.getInstance();

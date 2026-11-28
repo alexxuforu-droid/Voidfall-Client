@@ -1,98 +1,67 @@
 #!/usr/bin/env python
-"""P2 — 512² fBm nebula sheets (VISUAL_ROADMAP §2.1 L0).
-Generates two 512² cyan-gray fBm textures, single atlas binding target.
-Texture budget: 2 × 512² = one bind if we atlas them side-by-side 1024×512,
-but simplest is two files with one bind each — total ≤6 still holds.
-We generate two separate PNGs with alpha ≤6% base, single-channel density.
+"""P4.2 (THE VOID) — 512² black + white-star atlases.
+
+The menu backdrop is the launcher's night sky: pure black sheets with
+static white stars placed at the EXACT coordinates of the launcher's
+`app.css body::before` (18 far stars) and `body::after` (6 near stars).
+One identity, three renderers: launcher CSS, in-game atlas, pack panorama.
+
+Generates two 512² PNGs (side-by-side atlas 1024×512 is assembled by the
+existing draw path): nebula_0 = far stars, nebula_1 = near stars, both
+white-on-transparent so the in-game black shows through.
 """
-import random, math, os
-from PIL import Image
+import os
+from PIL import Image, ImageDraw
 
 SIZE = 512
 OUT_DIR = "src/main/resources/assets/voidclient/textures/gui"
 os.makedirs(OUT_DIR, exist_ok=True)
 
-def value_noise(w,h, seed, scale):
-    rng = random.Random(seed)
-    # grid of random values
-    gw, gh = max(1, w // scale + 2), max(1, h // scale + 2)
-    grid = [[rng.random() for _ in range(gw)] for _ in range(gh)]
-    def lerp(a,b,t): return a*(1-t)+b*t
-    def smooth(t): return t*t*(3-2*t)
-    img = [[0.0]*w for _ in range(h)]
-    for y in range(h):
-        gy = y / scale
-        gy0 = int(math.floor(gy)); gy1 = gy0+1; ty = smooth(gy - gy0)
-        for x in range(w):
-            gx = x / scale
-            gx0 = int(math.floor(gx)); gx1 = gx0+1; tx = smooth(gx - gx0)
-            v00 = grid[gy0 % gh][gx0 % gw]
-            v10 = grid[gy0 % gh][gx1 % gw]
-            v01 = grid[gy1 % gh][gx0 % gw]
-            v11 = grid[gy1 % gh][gx1 % gw]
-            top = lerp(v00, v10, tx)
-            bot = lerp(v01, v11, tx)
-            img[y][x] = lerp(top, bot, ty)
-    return img
+# ---- the launcher's exact stars (app.css body::before / ::after) ----
+# (x%, y%, alpha 0..255). Coordinates are percentage-of-viewport; the
+# atlas maps them to percentage-of-texture so any draw scale matches.
+FAR_STARS = [
+    (7, 12, .38), (19, 84, .22), (26, 33, .30), (33, 61, .16),
+    (41, 8,  .24), (48, 47, .14), (57, 76, .30), (63, 15, .18),
+    (71, 52, .26), (78, 88, .20), (84, 24, .34), (91, 67, .16),
+    (95, 41, .28), (12, 55, .18), (37, 92, .24), (55, 6,  .20),
+    (66, 95, .22), (88, 9,  .30),
+]
+NEAR_STARS = [
+    (14, 26, .50), (44, 71, .44), (69, 37, .48), (87, 78, .42),
+    (29, 8,  .40), (76, 90, .46),
+]
 
-def fbm(w,h, seed):
-    # 5 octaves: scale 128,64,32,16,8  with persistence 0.5, lacunarity 2
-    octaves = [(128,1.0),(64,0.5),(32,0.25),(16,0.125),(8,0.0625)]
-    acc = [[0.0]*w for _ in range(h)]
-    amp_sum = sum(a for _,a in octaves)
-    for scale, amp in octaves:
-        n = value_noise(w,h, seed ^ scale, scale)
-        for y in range(h):
-            for x in range(w):
-                acc[y][x] += n[y][x]*amp
-    # normalize 0..1
-    for y in range(h):
-        for x in range(w):
-            acc[y][x] /= amp_sum
-    return acc
 
-# palette: desaturated teal-gray gas, per STYLE_GUIDE cyan only
-# base teal-gray 0x3E6B62 (62,107,98) but very low alpha; we encode density as alpha channel
-# For PNG we write RGB= (62,107,98) and A = density * 153 (max 60% of 255 -> ~6% effective when drawn at ≤6% blend)
-TEAL = (62,107,98)
+def sheet(stars, near):
+    """One 512² transparent sheet with the given white stars."""
+    im = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for (xp, yp, a) in stars:
+        x = round(xp / 100 * (SIZE - 1))
+        y = round(yp / 100 * (SIZE - 1))
+        alpha = int(a * 255)
+        if near:
+            # the launcher's near stars: 1px core + faint 2px halo
+            d.point((x, y), fill=(255, 255, 255, alpha))
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                d.point((x + dx, y + dy), fill=(255, 255, 255, alpha // 3))
+        else:
+            # far stars: single faint white pixels
+            d.point((x, y), fill=(255, 255, 255, alpha))
+    return im
 
-for idx, seed in enumerate([0x00D4AA, 0x00D4AA ^ 0x5A5A]):
-    print(f"generating nebula_{idx} seed {hex(seed)} ...")
-    density = fbm(SIZE, SIZE, seed)
-    # bias: push mid values, kill low end to get wispy clouds
-    # curve: pow(d,1.8) * 1.1, clamp
-    im = Image.new("RGBA", (SIZE, SIZE), (0,0,0,0))
-    px = im.load()
-    for y in range(SIZE):
-        for x in range(SIZE):
-            d = density[y][x]
-            # contrast curve: wispy
-            d = pow(max(0,d-0.32)/0.68, 1.6)
-            d = min(1.0, d*1.15)
-            # vignette toward center slightly
-            # no — keep uniform, drift will place it
-            a = int(d * 15)  # max 15/255=5.9% — spec ≤6% alpha, screen-blend, cyan-gray
-            # slight hue variation: blend toward white at high density
-            t = d
-            r = int(TEAL[0] + (210-TEAL[0])*t*0.35)
-            g = int(TEAL[1] + (235-TEAL[1])*t*0.35)
-            b = int(TEAL[2] + (238-TEAL[2])*t*0.35)
-            # kill near-zero alpha to save overdraw
-            if a < 3:
-                px[x,y] = (0,0,0,0)
-            else:
-                px[x,y] = (r,g,b,a)
+
+for idx, (stars, near) in enumerate([(FAR_STARS, False), (NEAR_STARS, True)]):
+    out = sheet(stars, near)
     path = os.path.join(OUT_DIR, f"nebula_{idx}.png")
-    im.save(path)
-    print(f"  saved {path} ({im.size})")
+    out.save(path)
+    print(f"wrote {path} ({len(stars)} stars, {'near' if near else 'far'})")
 
-# also build a 1024×512 atlas for single-bind option
-a0 = Image.open(os.path.join(OUT_DIR,"nebula_0.png"))
-a1 = Image.open(os.path.join(OUT_DIR,"nebula_1.png"))
-atlas = Image.new("RGBA",(1024,512),(0,0,0,0))
-atlas.paste(a0,(0,0))
-atlas.paste(a1,(512,0))
-atlas.save(os.path.join(OUT_DIR,"nebula_atlas.png"))
-print("saved atlas 1024x512 nebula_atlas.png")
-# quick sanity: ensure no navy/blue hue
-print("DONE — palette lock OK, max alpha", max(a for _,_,_,a in a0.getdata() if isinstance(a, int) or True))
+# the combined atlas the draw path binds (1024×512: far | near)
+atlas = Image.new("RGBA", (SIZE * 2, SIZE), (0, 0, 0, 0))
+atlas.paste(sheet(FAR_STARS, False), (0, 0))
+atlas.paste(sheet(NEAR_STARS, True), (SIZE, 0))
+atlas_path = os.path.join(OUT_DIR, "nebula_atlas.png")
+atlas.save(atlas_path)
+print(f"wrote {atlas_path} (atlas: far|near)")

@@ -29,13 +29,15 @@ class MirrorSweepTest {
             Path.of("launcher/ui/index.html"));
         // H = toggle HUD (toggleHudKey), F1 = searchable help — the legend
         // previously claimed 'V' (unbound) and 'H=HELP' (wrong).
-        assertTrue(html.contains("<span class=\"kc\">H</span><span class=\"kc-label\">HUD</span>"),
+        // P1: the launcher legend went lowercase ("hud"/"help") — pin the
+        // case-insensitive shape so the KEYS stay pinned, not the casing.
+        assertTrue(html.toLowerCase().contains("<span class=\"kc\">h</span><span class=\"kc-label\">hud</span>"),
             "legend must show H for HUD");
-        assertTrue(html.contains("<span class=\"kc\">F1</span><span class=\"kc-label\">HELP</span>"),
+        assertTrue(html.toLowerCase().contains("<span class=\"kc\">f1</span><span class=\"kc-label\">help</span>"),
             "legend must show F1 for help");
         assertFalse(html.contains("<span class=\"kc\">V</span>"),
             "V is unbound — the legend must not show it");
-        assertFalse(html.contains("kc\">H</span><span class=\"kc-label\">HELP"),
+        assertFalse(html.toLowerCase().contains("kc\">h</span><span class=\"kc-label\">help"),
             "H is the HUD toggle, not help");
     }
 
@@ -66,13 +68,20 @@ class MirrorSweepTest {
         // SILK_LACQUER Wave 2 (CLEAN CUTS): the v4.4.0 milestone arrived and
         // the alias block was deleted as the plan + STYLE.md checklist
         // promised. Zero legacy tokens anywhere now — aliases included.
+        // P1: --text was re-promoted to a first-class token (The Void theme
+        // defines --text: #f0f0f2 directly) — the legacy ban is on the old
+        // ACCENT-ALIASED tokens (cyan/red/green/dim), not on real tokens.
         for (String legacy : new String[]{"var(--cyan)", "var(--cyan-dim)",
                                            "var(--red)", "var(--green)",
-                                           "var(--text)", "var(--dim)",
-                                           "--cyan: var(--accent-brand);"}) {
+                                           "var(--dim)"}) {
             assertFalse(css.contains(legacy),
                 "the legacy token '" + legacy + "' must be fully gone at v4.4+");
         }
+        // --text must be DEFINED (first-class), never aliased to the accent:
+        assertTrue(css.contains("--text: #"),
+            "--text must be a first-class defined token");
+        assertFalse(css.contains("--text: var(--accent"),
+            "--text must not be an accent alias (the legacy shape)");
     }
 
     @Test

@@ -24,10 +24,47 @@ public class LLMParser {
                     priority >= 1 && priority <= 10;
         }
 
+        /**
+         * P2.1 (ONE BRAIN): the 7-word private vocabulary is dead. The
+         * autonomous engine now speaks a subset of the SAME AiAction
+         * enum the orchestrator uses — mapped through the shared
+         * vocabulary so any valid orchestrator action name is accepted
+         * here too (mine, build, farm, fight, move, loot, idle stay as
+         * aliases for backward compatibility with tuned prompts).
+         */
         private boolean isValidAction(String action) {
-            return action.equals("mine") || action.equals("build") || action.equals("farm") ||
+            // Legacy 7-verb aliases — kept so existing prompts keep working.
+            if (action.equals("mine") || action.equals("build") || action.equals("farm") ||
                     action.equals("fight") || action.equals("move") || action.equals("loot") ||
-                    action.equals("idle");
+                    action.equals("idle")) {
+                return true;
+            }
+            // The shared 32-action vocabulary: any real enum value is valid.
+            try {
+                AiAction.valueOf(action.toUpperCase(java.util.Locale.ROOT));
+                return true;
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+        }
+
+        /** Map this action to the shared AiAction enum (null → NO_OP). */
+        public AiAction toAiAction() {
+            switch (action) {
+                case "mine": return AiAction.MINE_BLOCK;
+                case "build": return AiAction.BUILD_STRUCTURE;
+                case "farm": return AiAction.BREED_ANIMALS;
+                case "fight": return AiAction.ENGAGE_TARGET;
+                case "move": return AiAction.PATHFIND_TO;
+                case "loot": return AiAction.COLLECT_DROPS;
+                case "idle": return AiAction.NO_OP;
+                default:
+                    try {
+                        return AiAction.valueOf(action.toUpperCase(java.util.Locale.ROOT));
+                    } catch (IllegalArgumentException e) {
+                        return AiAction.NO_OP;
+                    }
+            }
         }
     }
 

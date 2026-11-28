@@ -195,8 +195,11 @@ public class SafetySystem {
             }
             case WITHER -> VoidClientMod.LOGGER.warn("Wither effect detected!");
             case LOW_HEALTH -> {
-                VoidClientMod.LOGGER.warn("LOW HEALTH! Stopping automation...");
-                VoidClientMod.getInstance().getModuleManager().stopAll();
+                // 5.1.0 VOIDFORGE: the stopAll() path is DEAD — it fired
+                // exactly when the player needed modules most (see the
+                // audit). CombatGuard handles low HP by ENGAGING the combat
+                // set; this handler only reports.
+                VoidClientMod.LOGGER.warn("LOW HEALTH — CombatGuard owns this now (nothing is disabled).");
             }
             default -> {}
         }

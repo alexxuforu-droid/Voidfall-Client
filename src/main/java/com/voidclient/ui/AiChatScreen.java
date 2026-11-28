@@ -51,7 +51,7 @@ public class AiChatScreen extends Screen {
     private static final int MAX_COMMAND_HISTORY = 50;
 
     public AiChatScreen() {
-        super(Text.of("Voidfall AI"));
+        super(Text.of(com.voidclient.i18n.LanguageManager.t("aichat.title")));
     }
 
     @Override
@@ -68,9 +68,10 @@ public class AiChatScreen extends Screen {
         if (history.isEmpty()) {
             AiOrchestrator orch = AiOrchestrator.getInstance();
             if (orch.isEnabled()) {
-                addHistory("\u00a7b[Voidfall] \u00a7fReady. Type a command (e.g. \"build a castle\", \"gather 32 wood\"). Enter to send.");
+                // P5.3: routed through LanguageManager.
+                addHistory("\u00a7b[Voidfall] \u00a7f" + com.voidclient.i18n.LanguageManager.t("aichat.ready"));
             } else {
-                addHistory("\u00a7c[Voidfall] \u00a7fAI is disabled. Enable it in Settings \u2192 Visuals \u2192 AI Assistant.");
+                addHistory("\u00a7c[Voidfall] \u00a7f" + com.voidclient.i18n.LanguageManager.t("aichat.disabled"));
             }
         }
     }
@@ -81,6 +82,48 @@ public class AiChatScreen extends Screen {
         while (history.size() > 200) history.removeFirst();
         scrollOffset = 0f;  // auto-scroll to bottom
         saveHistoryToDisk();
+    }
+
+    // ==================== P2.6: streaming typewriter ====================
+
+    /** The in-flight streamed reply (null when idle). */
+    private volatile String streamingReply = null;
+    /** Guard so only one stream runs at a time. */
+    private volatile boolean streamingBusy = false;
+
+    /**
+     * P2.6: stream a raw ask (not the orchestrator's action pipeline — this
+     * is the conversational path). Chunks append live to a streaming line
+     * rendered above the input; on completion the line is committed to
+     * history. Non-stream fallback commits in one piece.
+     */
+    private void streamAsk(String message) {
+        if (streamingBusy) return;
+        streamingBusy = true;
+        streamingReply = "";
+        var bridge = com.voidclient.ai.LLMBridge.getInstance();
+        String prompt = "You are Voidfall, the AI co-pilot in a Minecraft client. "
+            + "Answer briefly. If the player asks for an action, reply with one JSON object "
+            + "using the documented action schema instead of prose.\n\nPlayer: " + message;
+        bridge.queryStreaming(prompt, chunk -> {
+            // Called on the bridge worker thread — copy under the volatile write.
+            streamingReply = (streamingReply == null ? "" : streamingReply) + chunk;
+        }).whenComplete((full, err) -> {
+            String text = err != null ? null : full;
+            streamingBusy = false;
+            String finalText = (text == null || text.isBlank())
+                ? (streamingReply == null ? "" : streamingReply) : text;
+            streamingReply = null;
+            if (!finalText.isBlank()) {
+                MinecraftClient.getInstance().execute(() ->
+                    addHistory("\u00a7b[Voidfall] \u00a7f" + finalText.strip()));
+            }
+        });
+    }
+
+    /** P2.6: expose whether a stream is in flight (render shows the caret). */
+    public boolean isStreaming() {
+        return streamingReply != null || streamingBusy;
     }
 
     /** Clear the entire chat history (used by /clear command). */
@@ -229,7 +272,13 @@ public class AiChatScreen extends Screen {
         }
         commandHistoryIndex = -1;
         savedDraft = null;
-        AiOrchestrator.getInstance().onChatMessage(msg);
+        // P2.6: "?" prefix streams a conversational answer (typewriter);
+        // everything else goes to the orchestrator's action pipeline.
+        if (msg.startsWith("?") && AiOrchestrator.getInstance().isEnabled()) {
+            streamAsk(msg.substring(1).trim());
+        } else {
+            AiOrchestrator.getInstance().onChatMessage(msg);
+        }
         inputBuffer = "";
         cursorPos = 0;
     }
@@ -311,8 +360,8 @@ public class AiChatScreen extends Screen {
         String title = "\u00a7lVOIDFALL AI  \u00a77|  " + status + "  \u00a77|  \u00a7b" + stateLabel;
         context.drawTextWithShadow(tr, title, x + PADDING, y + 8, VoidRender.TEXT);
 
-        // Hint
-        context.drawTextWithShadow(tr, "\u00a77Enter: send  \u2022  Shift+Enter: newline  \u2022  Up/Down: history  \u2022  /clear: wipe",
+        // Hint (P5.3: routed through LanguageManager)
+        context.drawTextWithShadow(tr, com.voidclient.i18n.LanguageManager.t("aichat.hint"),
             x + PADDING, y + 20, VoidRender.TEXT_3);
 
         // History area
@@ -321,6 +370,17 @@ public class AiChatScreen extends Screen {
         // Soft inner panel for history
         VoidRender.softFill(context, x + PADDING, histY, PANEL_W - PADDING * 2, histH, 6,
             VoidRender.withAlpha(VoidRender.BG, 200));
+
+        // P2.6: the in-flight streaming reply renders as the last line with
+        // a typing caret — the typewriter effect. Committed to history on done.
+        String streaming = streamingReply;
+        if (streaming != null || streamingBusy) {
+            String partial = streaming == null ? "\u00a77…" : streaming;
+            if ((System.currentTimeMillis() / 400) % 2 == 0) partial += "▌";
+            int streamY = histY + histH - 14;
+            context.drawTextWithShadow(tr, "\u00a7b[Voidfall] \u00a7f" + partial,
+                x + PADDING + 4, streamY, VoidRender.TEXT);
+        }
 
         // Render history lines (bottom-aligned, scrollable)
         String[] lines = history.toArray(new String[0]);

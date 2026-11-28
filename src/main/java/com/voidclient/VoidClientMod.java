@@ -15,6 +15,7 @@ import com.voidclient.ai.SwarmCoordinator;
 import com.voidclient.ai.SwarmTaskDistributor;
 import com.voidclient.ai.SwarmMemory;
 import com.voidclient.ai.SwarmComms;
+import com.voidclient.ai.ModelQualityGate;
 import com.voidclient.command.VoidCommand;
 import com.voidclient.config.VoidConfig;
 import com.voidclient.module.ModuleManager;
@@ -153,6 +154,9 @@ public class VoidClientMod implements ClientModInitializer {
         try { HudOverlay.getInstance().loadPositions(); } catch (Exception e) { LOGGER.error("HudOverlay loadPositions failed", e); }
         // Phase 3: AI Systems — each guarded, start() last
         try { AIDecisionEngine.getInstance().start(); } catch (Exception e) { LOGGER.error("AIDecisionEngine failed", e); }
+        // P2.3 (ONE BRAIN): export the tier table — the single source the
+        // launcher reads (embedded fallback), so both surfaces agree.
+        try { ModelQualityGate.exportTiersJson(); } catch (Exception e) { LOGGER.error("tiers.json export failed", e); }
         try { LLMManager.getInstance().initialize(); } catch (Exception e) { LOGGER.error("LLMManager failed", e); }
         try { GoalPlanner.getInstance(); } catch (Exception e) { LOGGER.error("GoalPlanner failed", e); }
         try { ResourceTracker.getInstance(); } catch (Exception e) { LOGGER.error("ResourceTracker failed", e); }
@@ -175,7 +179,6 @@ public class VoidClientMod implements ClientModInitializer {
         try { PacketOptimizer.getInstance(); } catch (Exception e) { LOGGER.error("PacketOptimizer failed", e); }
         try { registerKeybinds(); } catch (Exception e) { LOGGER.error("Keybinds failed", e); }
         try { registerEvents(); } catch (Exception e) { LOGGER.error("Events failed", e); }
-        try { registerChatDispatch(); } catch (Exception e) { LOGGER.error("Chat dispatch failed", e); }
         try { registerCommands(); } catch (Exception e) { LOGGER.error("Commands failed", e); }
         try { ConnectionWatch.register(); } catch (Exception e) { LOGGER.error("ConnectionWatch failed", e); }
         try { registerShutdownHook(); } catch (Exception e) { LOGGER.error("ShutdownHook failed", e); }
@@ -287,6 +290,19 @@ public class VoidClientMod implements ClientModInitializer {
                 com.voidclient.feature.cartographer.Cartographer.tick(client);
             } catch (Exception ignored) {}
 
+            // P6.1: the auto-QA harness — armed via the launcher's
+            // qa.autoTestOnLaunch marker, runs selftest + moduletest once
+            // on world join and writes the consolidated qa-report.json.
+            try {
+                var qa = com.voidclient.quality.QaHarness.getInstance();
+                qa.onWorldJoin();
+                qa.tick();
+            } catch (Exception ignored) {}
+
+            // 6.0.0: the Combat Proving Ground's scenario driver
+            // (player-invoked only; hard-gated singleplayer+creative+op).
+            try { com.voidclient.quality.CombatProvingGround.getInstance().tick(); } catch (Exception ignored) {}
+
             // BLACK_MILK Feature 10 (HERMIT): the virtual session's
             // simulated survival drain (restored on exit).
             try {
@@ -319,6 +335,9 @@ public class VoidClientMod implements ClientModInitializer {
             
             // Tick all core systems in correct order (each system ticks ONCE)
             safetySystem.tick();
+            // 5.1.0 VOIDFORGE: CombatGuard — modules turn ON when attacked
+            // (the LOW_HEALTH stopAll path is dead).
+            try { com.voidclient.core.CombatGuard.getInstance().tick(); } catch (Exception ignored) {}
             PlayerController.getInstance().tick();
             PathFinder.getInstance().tick();
             moduleManager.tick();
@@ -377,15 +396,9 @@ public class VoidClientMod implements ClientModInitializer {
         });
     }
 
-    /**
-     * PH9 Social — central chat dispatcher.
-     * Parses incoming game chat into (sender, message) and feeds every enabled
-     * MULTIPLAYER module's onChatReceived. Zero cost when none enabled.
-     */
-    private void registerChatDispatch() {
-        // Multiplayer chat modules removed — no chat dispatch needed
-    }
-    
+    // P1 TRUTH (1.2): registerChatDispatch() deleted — vacuous since the
+    // multiplayer chat modules were cut.
+
     private void registerCommands() {
         VoidCommand.register();
         LOGGER.info("Void Client commands registered");

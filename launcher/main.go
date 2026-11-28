@@ -174,8 +174,44 @@ func (a *App) progress(stage string, done, total uint64) {
 
 func dataDir() string       { return p(root, dataDirName) }
 func settingsPath() string  { return p(dataDir(), "settings.json") }
-func accountsPath() string  { return p(dataDir(), "accounts.json") }
+
+// accountsPath is inside launcher-data (per-machine state, never repo
+// content). The pre-7.0.0 layout kept accounts.json at the repo root; the
+// first run after the move migrates it if found.
+func accountsPath() string {
+	return p(dataDir(), "accounts.json")
+}
+
+// migrateAccountsFromRoot moves a legacy root/accounts.json (when the repo
+// root IS the working root) into launcher-data so existing users keep their
+// accounts. Best-effort; a read failure just means fresh state.
+func migrateAccountsFromRoot() {
+	legacy := p(root, "accounts.json")
+	if legacy == accountsPath() {
+		return
+	}
+	if _, err := os.Stat(legacy); err != nil {
+		return
+	}
+	if _, err := os.Stat(accountsPath()); err == nil {
+		return // new location already populated
+	}
+	_ = os.MkdirAll(dataDir(), 0o755)
+	if err := os.Rename(legacy, accountsPath()); err != nil {
+		// cross-device or locked: fall back to copy+remove
+		if b, rerr := os.ReadFile(legacy); rerr == nil {
+			if werr := os.WriteFile(accountsPath(), b, 0o644); werr == nil {
+				_ = os.Remove(legacy)
+			}
+		}
+	}
+}
+
 func llmConfigPath() string { return p(root, "instances", "default", "config", "voidfall", "llm.json") }
+
+// P2.3 (ONE BRAIN): the mod's exported tier table — the single source of
+// truth for capability badges. Same dir the mod writes tiers.json into.
+func tiersConfigPath() string { return p(root, "instances", "default", "config", "voidclient", "tiers.json") }
 
 func loadJSON(path string, v interface{}) error {
 	b, err := os.ReadFile(path)
@@ -549,18 +585,88 @@ func openWindow(u string) {
 	_ = cmd.Start()
 }
 
-// ============================== main ==============================
+// ============================== root resolution ==============================
+//
+// EVENT HORIZON P3.1 (L1 fix): root used to be "wherever the exe lives",
+// which split-brains every installed copy (dist/ has no build/libs, so the
+// launcher reports "no mod jar" while the repo one floor up has six).
+// Resolution order:
+//  1. --root FLAG or VOIDFALL_ROOT env (explicit wins)
+//  2. the exe's directory, if it IS the repo (markers present)
+//  3. an upward probe from the exe dir for the repo markers
+//  4. the working directory (fallback — dev shells, go run)
+//
+// Markers: build/libs (the artifact the launcher stages), settings.gradle
+// + gradlew (the build this repo is), and src/ (source tree). Two of three
+// means "this is a checkout"; all paths walk up to the volume root max.
+
+// rootMarkers are files/dirs that identify a repo checkout.
+func rootMarkersPresent(dir string) int {
+	n := 0
+	for _, m := range []string{p(dir, "build", "libs"), p(dir, "settings.gradle"), p(dir, "gradlew.bat"), p(dir, "gradlew"), p(dir, "src")} {
+		if _, err := os.Stat(m); err == nil {
+			n++
+		}
+	}
+	return n
+}
+
+func isRepoRoot(dir string) bool { return rootMarkersPresent(dir) >= 2 }
+
+// resolveRoot finds the working root from a starting directory.
+func resolveRoot(start string) string {
+	if start != "" {
+		if isRepoRoot(start) {
+			return start
+		}
+		dir := start
+		for {
+			parent := filepath.Dir(dir)
+			if parent == dir { // volume root
+				break
+			}
+			dir = parent
+			if isRepoRoot(dir) {
+				return dir
+			}
+		}
+	}
+	return ""
+}
 
 func init() {
-	exePath, err := os.Executable()
-	if err == nil {
-		root = filepath.Dir(exePath)
+	// 1. explicit override: --root <dir> or VOIDFALL_ROOT
+	for i, arg := range os.Args {
+		if arg == "--root" && i+1 < len(os.Args) {
+			root = os.Args[i+1]
+		}
 	}
-	if wd, err := os.Getwd(); root == "" && err == nil {
-		root = wd
+	if root == "" {
+		root = os.Getenv("VOIDFALL_ROOT")
+	}
+	if root != "" {
+		if abs, err := filepath.Abs(root); err == nil {
+			root = abs
+		}
+	} else {
+		// 2/3. exe dir, then upward probe
+		if exePath, err := os.Executable(); err == nil {
+			root = resolveRoot(filepath.Dir(exePath))
+		}
+		// 4. cwd fallback (covers `go run .` where the exe is in temp)
+		if root == "" {
+			if wd, err := os.Getwd(); err == nil {
+				root = resolveRoot(wd)
+				if root == "" {
+					root = wd
+				}
+			}
+		}
 	}
 	_ = os.Chdir(root)
 }
+
+// ============================== main ==============================
 
 func main() {
 	// Watchdog mode: a self-invoked copy that kills the game when the main
@@ -583,6 +689,7 @@ func main() {
 	if logFile != nil {
 		defer logFile.Close()
 	}
+	migrateAccountsFromRoot()
 
 	app := &App{hub: newHub()}
 	app.settings = Settings{RamMB: 4096}

@@ -3,7 +3,7 @@
   "id": "voidclient",
   "version": "${version}",
   "name": "Voidfall",
-  "description": "The AI co-pilot client: 28 modules, a local-LLM orchestrator with 19 actions, blueprint building with replay, a deuteranopia-safe palette, and a zero-network telemetry policy.",
+  "description": "The AI co-pilot client: 32 modules, a local-LLM orchestrator with 34 actions, blueprint building with replay, the selection wand, an honest swarm, CombatGuard (modules turn ON when attacked), power levels that scale real strength, the APEX combat protocol, Auto Heal + Auto Eat, the Combat Proving Ground, a deuteranopia-safe palette, and a zero-network telemetry policy.",
   "authors": [
     "Void Team"
   ],

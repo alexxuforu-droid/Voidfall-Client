@@ -60,8 +60,19 @@ public class ElytraModule extends Module {
 
         // Check if wearing elytra
         if (p.getEquippedStack(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) {
-            if (inventory.hasItem(Items.ELYTRA)) {
-                inventory.swapToItem(Items.ELYTRA);
+            // 7.0.0 FIX: the old path called swapToItem — which put the
+            // elytra in the HOTBAR, never the chest slot, so this check
+            // stayed true forever and re-swapped EVERY tick (an infinite
+            // hotbar-shuffle loop). Equip into the actual chest slot via
+            // server-authoritative click semantics.
+            int elytraSlot = com.voidclient.core.InvOps.findItem(p, Items.ELYTRA);
+            if (elytraSlot >= 0) {
+                if (!com.voidclient.core.InvOps.equipToArmor(p, elytraSlot, EquipmentSlot.CHEST)) {
+                    // Fallback (singleplayer / closed screen handler): direct equip.
+                    p.equipStack(EquipmentSlot.CHEST,
+                        p.getInventory().getStack(elytraSlot).copy());
+                    p.getInventory().setStack(elytraSlot, net.minecraft.item.ItemStack.EMPTY);
+                }
             }
             return;
         }
@@ -70,9 +81,13 @@ public class ElytraModule extends Module {
 
         // Start flying
         if (!p.isFallFlying()) {
-            // Jump to activate elytra
+            // Jump to activate elytra (and RELEASE it next tick so a
+            // failed takeoff can't leak a held key — the old code never
+            // released until flight started).
             if (p.isOnGround()) {
                 client.options.jumpKey.setPressed(true);
+            } else if (client.options.jumpKey.isPressed()) {
+                client.options.jumpKey.setPressed(false);
             }
             return;
         }
@@ -84,8 +99,13 @@ public class ElytraModule extends Module {
         // Use rockets to maintain altitude when falling
         if (rocketCooldown <= 0 && inventory.hasItem(Items.FIREWORK_ROCKET)) {
             if (p.getVelocity().y < -0.1 || p.getPitch() > 0) {
-                // Falling - use rocket
                 if (inventory.swapToItem(Items.FIREWORK_ROCKET)) {
+                    // 7.0.0: swapToItem is client-visible locally; the
+                    // interactItem packet carries the USE — the server
+                    // validates the held item from its own state, so also
+                    // route the selection through the visible path.
+                    com.voidclient.core.InvOps.selectHotbarSlot(p,
+                        p.getInventory().selectedSlot);
                     client.interactionManager.interactItem(p, Hand.MAIN_HAND);
                     rocketCooldown = getNumber("rocketInterval");
                     fireworkCount++;

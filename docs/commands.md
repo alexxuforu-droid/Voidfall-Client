@@ -7,14 +7,14 @@ diverges from the registrations, so it can never silently rot.
 
 <!-- DOCS:MANIFEST-START (machine-checked by DocDriftGuardTest — keep in sync
      with VoidCommand's registered literals when regenerating) -->
-`add` `ai` `ask` `autobridge` `autonomy` `bestiary` `blink` `blueprint`
-`browser` `cancel` `capability` `chain` `clear` `close` `coffee` `compass` `config`
-`credits` `delete` `detail` `disable` `doctor` `dream` `enable` `enter` `export` `help`
+`add` `ai` `apex` `ask` `autobridge` `autonomy` `bestiary` `blink` `blueprint`
+`browser` `cancel` `capability` `chain` `clear` `combattest` `close` `coffee` `compass` `config`
+`copy` `credits` `delete` `detail` `disable` `doctor` `dream` `enable` `enter` `export` `help`
 `hermit` `hotkey` `hud` `hug` `import` `killaura` `knowledge` `konami`
 `last` `list` `map` `mentor` `models` `moduletest` `modules` `navigate`
-`net` `next` `off` `on` `open` `pause` `preset` `quality` `recovery`
+`net` `next` `off` `on` `open` `pause` `power` `preset` `quality` `recovery`
 `remove` `replay` `restore` `resume` `schematic` `search` `selftest`
-`send` `show` `start` `status` `stop` `telemetry` `toggle` `tour`
+`send` `show` `start` `status` `stop` `swarm` `telemetry` `toggle` `tour`
 `trigger` `unbind` `use` `wand` `wayfarer` `waypoint`
 <!-- DOCS:MANIFEST-END -->
 
@@ -43,6 +43,10 @@ servers; **[SP]** = singleplayer/LAN only (refuses on public servers).
 | `/voidfall start <module>` (alias `enable`) | Enable a module — **[confirm]** for the destructive set |
 | `/voidfall stop <module>` (alias `disable`) | Disable a module |
 | `/voidfall toggle <module>` | Toggle a module |
+| `/voidfall power <module> <0-5>` | Set a module's power level (all = every module) |
+| `/voidfall apex` | The full APEX combat stack at power 5 — **[confirm]** |
+| `/voidfall combattest` | The APEX test rig — **singleplayer + creative + op ONLY** |
+| `/voidfall power` | Dump every module's power bar |
 | `/voidfall stop` | Stop ALL modules — **[confirm]** |
 | `/voidfall pause` / `resume` | Pause / resume all modules |
 | `/voidfall list\|modules [query]` | List modules, optionally filtered |
@@ -92,6 +96,17 @@ servers; **[SP]** = singleplayer/LAN only (refuses on public servers).
 | `/voidfall schematic export <name>` | Print a VF-… share code |
 | `/voidfall schematic import <code>` | Register a shared schematic |
 | `/voidfall replay [last\|list]` | Build replay scrubber |
+| `/voidfall wand` | Spawn the selection wand (a named wooden hoe) — **[confirm]** |
+| `/voidfall wand status` / `clear` | Show / clear the current corner selection |
+| `/voidfall wand copy <name>` | Copy the selected region into a buildable schematic |
+
+## Swarm (P3.5 — named background goals)
+
+| Command | Effect |
+|---|---|
+| `/voidfall swarm add <name> <goal>` | Add a named background goal (enables swarm on first add) |
+| `/voidfall swarm list` | List goals with step progress |
+| `/voidfall swarm remove <name>` | Remove a goal |
 
 ## BLACK MILK features
 
@@ -123,5 +138,4 @@ servers; **[SP]** = singleplayer/LAN only (refuses on public servers).
 
 | Command | Effect |
 |---|---|
-| `/voidfall wand` | Spawn the Voidfall Wand — **[confirm]** |
 | `/voidfall waypoint <name>` | Drop a waypoint |

@@ -53,6 +53,11 @@ public enum AiAction {
     SELECT_SLOT,
     LOOK,
     JUMP,
+    // P2.1 (ONE BRAIN): SNEAK/SPRINT — PlayerActionExecutor's dead
+    // setSneaking/setSprinting methods become live verbs; the CHANGELOG
+    // 4.6.0 claim finally becomes true.
+    SNEAK,
+    SPRINT,
     INSPECT_AREA,
     // Meta
     PLAN,

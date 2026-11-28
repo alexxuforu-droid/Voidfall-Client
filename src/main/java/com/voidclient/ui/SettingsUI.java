@@ -29,12 +29,22 @@ public class SettingsUI extends VoidScreen {
     // GLASS_MARROW Vein 5 (PALM): color-mode cycle hit boxes.
     private int[] colorModePrevClick = null;
     private int[] colorModeNextClick = null;
+    /** 5.1.0: Combat Guard trigger-health slider hit rect (render writes, click reads). */
+    private int[] cgTriggerClick = null;
+
+    // ================= 7.0.0: SETTINGS SCROLLING (the U2 fix) =================
+    /** Scroll offset per tab (the Visuals/Safety tabs overflow the panel). */
+    private final float[] tabScroll = new float[6];
+    /** Smoothed scroll for the active tab. */
+    private float scrollCur = 0f, scrollTarget = 0f;
+    /** Content height of the active tab (measured during render). */
+    private int lastContentHeight = 0;
+    /** True during the render's content pass — click handlers subtract scrollCur. */
+    private boolean scrollActive = false;
     // P3 rollout: VoidWidgets v3 state
     private final String[] themeOptions = {"Deep Void", "High Signal", "Low Glow"};
     private int themeSelected = 0;
     private boolean themeOpen = false;
-    private float guiScaleValue = 0.5f;
-    private boolean guiScaleActive = false;
     
     public SettingsUI() {
         super(Text.of("Settings"));
@@ -76,7 +86,10 @@ public class SettingsUI extends VoidScreen {
             context.drawTextWithShadow(this.textRenderer, "§7✕", searchX+searchW-14, searchY+6, 0xFFFFFFFF);
         }
 
-        String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals"};
+        // P1 TRUTH (1.3): render drew 5 tabs while clicks recognized 6 —
+        // the Audibility tab (index 5) was unreachable by mouse label
+        // (keyboard nav already wrapped % 6). One array, both sides.
+        String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Sound"};
         int tabWidth = 80;
         int tabSpacing = 5;
         int tabsTotalWidth = tabs.length * tabWidth + (tabs.length - 1) * tabSpacing;
@@ -92,13 +105,41 @@ public class SettingsUI extends VoidScreen {
         int contentY = 85;
         int contentWidth = this.width - 60;
         int contentX = 30;
-        
-        VoidRender.softPanel(context, contentX, contentY, contentWidth, this.height - 140, 10,
+        int panelH = this.height - 140;
+
+        VoidRender.softPanel(context, contentX, contentY, contentWidth, panelH, 10,
             VoidRender.SURFACE, VoidRender.LINE);
-        drawSearchHighlights(context, contentX + 15, selectedTab);
-        
-        int y = contentY + 15;
+
+        // 7.0.0: scroll physics — ease toward target, clamp to content.
+        scrollCur += (scrollTarget - scrollCur) * 0.25f;
+        int maxScroll = Math.max(0, lastContentHeight - panelH + 30);
+        scrollTarget = Math.max(0, Math.min(scrollTarget, maxScroll));
+        scrollCur = Math.max(0, Math.min(scrollCur, maxScroll));
+        boolean needsScroll = maxScroll > 0;
+
+        // Scrollbar (only when the tab overflows — 7.0.0).
+        if (needsScroll) {
+            int barX = contentX + contentWidth - 6;
+            int trackH = panelH - 20;
+            int thumbH = Math.max(24, (int) (trackH * (float) panelH / Math.max(1, lastContentHeight)));
+            int thumbY = contentY + 10 + (int) ((trackH - thumbH) * (scrollCur / Math.max(1, maxScroll)));
+            context.fill(barX, contentY + 10, barX + 3, contentY + 10 + trackH,
+                VoidRender.withAlpha(VoidRender.SURFACE_3, 160));
+            context.fill(barX, thumbY, barX + 3, thumbY + thumbH,
+                VoidRender.withAlpha(VoidRender.ACCENT_DIM, 200));
+        }
+
+        // 7.0.0: clip the content to the panel and draw it scrolled.
+        context.enableScissor(contentX + 4, contentY + 4,
+            contentX + contentWidth - (needsScroll ? 12 : 4), contentY + panelH - 4);
+        scrollActive = true;
+        int scrollOff = (int) scrollCur;
+
+        int y = contentY + 15 - scrollOff;
         int cx = contentX + 15;
+        int contentStartY = y;
+
+        // Measure this frame's content height (clamped positive).
         
         switch (selectedTab) {
             case 0 -> {
@@ -108,23 +149,21 @@ public class SettingsUI extends VoidScreen {
                 // P3 rollout: Dropdown v3 (gravity fall, cascade 25ms, accent left-bar)
                 int ddHover = VoidWidgets.dropdown("settings:theme", context, this.textRenderer, cx, y + 15, 200, 22, themeOptions, themeSelected, themeOpen, savedMouseX, savedMouseY);
                 y += 50;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§fGUI Scale"), cx, y, VoidRender.TEXT);
-                // P3 rollout: Slider v3 (ticks + spring knob + value bubble)
-                VoidWidgets.slider("settings:scale", context, this.textRenderer, cx, y + 15, 200, guiScaleValue, 0f, 1f, 0.1f, String.format("%.0f%%", guiScaleValue * 100), guiScaleActive);
-                y += 50;
+                // 7.0.0: the FAKE GUI Scale slider + dead color swatches are
+                // DELETED (they wrote a local field nothing persisted or
+                // applied — trust in the design system collapses on fake
+                // knobs). Real controls only.
                 context.drawTextWithShadow(this.textRenderer, Text.of("§fShow Notifications"), cx, y, VoidRender.TEXT);
                 VoidRender.toggle("settings:notifications", context, cx + 250, y + 5, config.showNotifications);
                 y += 30;
                 context.drawTextWithShadow(this.textRenderer, Text.of("§fShow HUD"), cx, y, VoidRender.TEXT);
                 VoidRender.toggle("settings:hud", context, cx + 250, y + 5, config.showHud);
-                y += 40;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§lTheme Colors"), cx, y, VoidRender.TEXT);
-                y += 20;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§fPrimary Color"), cx, y, VoidRender.TEXT);
-                VoidRender.softFill(context, cx + 250, y, 20, 20, 4, VoidRender.VOID);
                 y += 30;
-                context.drawTextWithShadow(this.textRenderer, Text.of("§fAccent Color"), cx, y, VoidRender.TEXT);
-                VoidRender.softFill(context, cx + 250, y, 20, 20, 4, VoidRender.ACCENT);
+                // The accent is white by THE VOID identity — the old swatches
+                // displayed colors the theme system doesn't use. One line,
+                // honest:
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fAccent"), cx, y + 5, VoidRender.TEXT);
+                context.drawTextWithShadow(this.textRenderer, Text.of("§7white — The Void (locked identity)"), cx + 250, y + 5, VoidRender.TEXT_3);
             }
             case 1 -> {
                 context.drawTextWithShadow(this.textRenderer, Text.of("§lKeybinds"), cx, y, VoidRender.TEXT);
@@ -161,6 +200,32 @@ public class SettingsUI extends VoidScreen {
                     VoidRender.toggle("settings:safety:" + i, context, cx + 250, y, values[i]);
                     y += 30;
                 }
+                // ==================== 5.1.0 VOIDFORGE: COMBAT GUARD ====================
+                y += 10;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§lCombat Guard"), cx, y, VoidRender.ACCENT);
+                y += 20;
+                context.drawTextWithShadow(this.textRenderer,
+                    Text.of("§7Modules turn ON when attacked (never off)"), cx, y, VoidRender.TEXT_3);
+                y += 18;
+                com.voidclient.config.VoidConfig.CombatGuardConfig cg = config.combatGuard;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fCombat Guard"), cx, y + 5, VoidRender.TEXT);
+                VoidRender.toggle("settings:cg-enabled", context, cx + 250, y, cg.enabled);
+                y += 30;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fPower Surge (+1 power in fights)"), cx, y + 5, VoidRender.TEXT);
+                VoidRender.toggle("settings:cg-surge", context, cx + 250, y, cg.powerSurge);
+                y += 30;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fEngage Toast + Chime"), cx, y + 5, VoidRender.TEXT);
+                VoidRender.toggle("settings:cg-notify", context, cx + 250, y, cg.notify);
+                y += 30;
+                context.drawTextWithShadow(this.textRenderer, Text.of("§fTrigger Health"), cx, y + 5, VoidRender.TEXT);
+                VoidWidgets.slider("settings:cg-trigger", context, this.textRenderer, cx + 130, y + 5, 130,
+                    (cg.triggerHealthPct - 10) / 80f, 0f, 1f, 0.05f,
+                    cg.triggerHealthPct + "%", sliderDragTab == 8);
+                cgTriggerClick = new int[]{cx + 130, y, 130, 20};
+                y += 25;
+                String guardState = com.voidclient.core.CombatGuard.getInstance().isInFight()
+                    ? "§aENGAGED (combat set on, power surged)" : "§7standing by";
+                context.drawTextWithShadow(this.textRenderer, Text.of("Status: " + guardState), cx, y + 5, VoidRender.TEXT_2);
             }
             case 3 -> {
                 context.drawTextWithShadow(this.textRenderer, Text.of("§lAutomation Settings"), cx, y, VoidRender.TEXT);
@@ -326,6 +391,11 @@ public class SettingsUI extends VoidScreen {
             }
         }
 
+        // 7.0.0: measure content height + close the scissor (U2 scroll).
+        lastContentHeight = Math.max(0, y - contentStartY + 20);
+        scrollActive = false;
+        context.disableScissor();
+
         renderBackButton(context, 10, this.height - 40);
         renderResetButton(context, this.width - 100, this.height - 40);
     }
@@ -405,18 +475,11 @@ public class SettingsUI extends VoidScreen {
                     // click outside while open = close
                     themeOpen = false;
                 }
-                // slider drag (spring knob)
-                if (mouseX >= contentX0 && mouseX <= contentX0 + 200 && mouseY >= sliderY && mouseY <= sliderY + 20) {
-                    sliderDragging = true;
-                    guiScaleActive = true;
-                    sliderDragTab = 0;
-                    double pct = (mouseX - contentX0) / 200.0;
-                    guiScaleValue = (float) Math.max(0, Math.min(1, pct));
-                    return true;
-                }
+                // 7.0.0: the GUI Scale slider drag is DELETED with the
+                // control itself (it wrote a local field nothing read).
             }
             int centerX = this.width / 2;
-String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Sound"};
+            String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Sound"};
             int tabWidth = 80;
             int tabSpacing = 5;
             int tabsTotalWidth = tabs.length * tabWidth + (tabs.length - 1) * tabSpacing;
@@ -428,6 +491,9 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                 if (mouseX >= tx && mouseX <= tx + tabWidth && mouseY >= 50 && mouseY <= 72) {
                     SoundManager.getInstance().playClick();
                     selectedTab = i;
+                    // 7.0.0: each tab owns its scroll position.
+                    scrollTarget = tabScroll[i];
+                    scrollCur = tabScroll[i];
                     return true;
                 }
             }
@@ -471,9 +537,37 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                         return true;
                     }
                 }
+                // ==================== 5.1.0: Combat Guard toggles ====================
+                // Layout mirrors the render: 6 safety rows (i*30) + 10 gap +
+                // 20 section header + 18 intro = the CG section base.
+                int cgBase = contentY + 6 * 30 + 10 + 20 + 18;
+                var cg = config.combatGuard;
+                for (int i = 0; i < 3; i++) {
+                    int tX = contentX + 250;
+                    int tY = cgBase + i * 30;
+                    if (mouseX >= tX && mouseX <= tX + 40 && mouseY >= tY && mouseY <= tY + 20) {
+                        SoundManager.getInstance().playToggle();
+                        switch (i) {
+                            case 0 -> cg.enabled = !cg.enabled;
+                            case 1 -> cg.powerSurge = !cg.powerSurge;
+                            case 2 -> cg.notify = !cg.notify;
+                        }
+                        config.saveDebounced();
+                        return true;
+                    }
+                }
+                // Trigger-health slider: click to set (segmented).
+                if (cgTriggerClick != null
+                    && mouseX >= cgTriggerClick[0] && mouseX <= cgTriggerClick[0] + cgTriggerClick[2]
+                    && mouseY >= cgTriggerClick[1] && mouseY <= cgTriggerClick[1] + cgTriggerClick[3]) {
+                    float ratio = (float) (mouseX - cgTriggerClick[0]) / cgTriggerClick[2];
+                    int newPct = (int) Math.round(10 + ratio * 80);
+                    cg.triggerHealthPct = Math.max(10, Math.min(90, newPct));
+                    SoundManager.getInstance().playClick();
+                    config.saveDebounced();
+                    return true;
+                }
             }
-            
-            // Toggle clicks for Automation tab
             if (selectedTab == 3) {
                 boolean[] toggles = {config.automation.antiDetection, config.automation.humanLikeTiming, config.automation.autoSwapTools};
                 for (int i = 0; i < toggles.length; i++) {
@@ -740,10 +834,16 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
                 double pct = (mx - fsX) / 120.0;
                 config.visuals.fontScale = 0.8f + 0.7f * (float) Math.max(0, Math.min(1, pct));
                 config.saveDebounced();
-            } else {
-                double pct = (mx - contentX0) / 200.0;
-                guiScaleValue = (float) Math.max(0, Math.min(1, pct));
+            } else if (sliderDragTab == 8) {
+                // 5.1.0: Combat Guard trigger-health drag (10..90%).
+                if (cgTriggerClick != null) {
+                    double pct = (mx - cgTriggerClick[0]) / (double) cgTriggerClick[2];
+                    config.combatGuard.triggerHealthPct =
+                        Math.max(10, Math.min(90, (int) Math.round(10 + pct * 80)));
+                    config.saveDebounced();
+                }
             }
+            // 7.0.0: the guiScale drag branch is DELETED with the control.
             return true;
         }
         return super.mouseDragged(mx, my, button, dx, dy);
@@ -753,7 +853,8 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
     public boolean mouseReleased(double mx, double my, int button) {
         if (button == 0 && sliderDragging) {
             sliderDragging = false;
-            guiScaleActive = false;
+            // 7.0.0: guiScaleActive removed (the fake GUI Scale slider
+            // it served is gone with the rest of the dead controls).
             sliderDragTab = -1;
             return true;
         }
@@ -932,5 +1033,25 @@ String[] tabs = {"General", "Controls", "Safety", "Automation", "Visuals", "Soun
     @Override
     public boolean shouldPause() {
         return false;
+    }
+
+    /**
+     * 7.0.0 (U2): settings scrolling. The Visuals tab is ~500px of
+     * content in a panel that can be 340px — half the rows were
+     * unreachable. Mouse wheel scrolls the active tab (clamped);
+     * per-tab positions persist while you hop between tabs.
+     */
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        int panelH = this.height - 140;
+        int maxScroll = Math.max(0, lastContentHeight - panelH + 30);
+        if (maxScroll <= 0) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        // Only scroll when the cursor is over the content panel.
+        if (mouseX >= 30 && mouseX <= this.width - 30 && mouseY >= 85 && mouseY <= 85 + panelH) {
+            scrollTarget = Math.max(0, Math.min(scrollTarget + (float) verticalAmount * 30f, maxScroll));
+            tabScroll[selectedTab] = scrollTarget;
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 }

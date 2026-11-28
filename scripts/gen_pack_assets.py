@@ -40,16 +40,17 @@ ARM       = (0x9A,0x9A,0xA2,255)   # TEXT_2 steel (neutral — no blue hue)
 ARM_DARK  = (0x3A,0x3A,0x40,255)
 WHITE     = (242,242,242)          # TEXT — pure neutral white-gray
 
-# v4 visual override: keep the generator's semantic names stable while moving
-# the shipped pack from all-teal panels to graphite surfaces and ivory highlights.
-BG        = (0x05,0x06,0x08,255)
-SURFACE   = (0x0F,0x11,0x15,255)
-SURFACE_2 = (0x17,0x1A,0x20,255)
-LINE      = (0x2C,0x30,0x38,255)
-ACCENT    = (0x63,0xD8,0xD2,255)
-ACCENT_HI = (0xEF,0xFF,0xFC,255)
-ACCENT_DIM= (0x2F,0x85,0x80,255)
-TEXT_3    = (0x6B,0x71,0x7C,255)
+# v5 (THE VOID — P4.3): the locked identity — white is the only accent on
+# pure black. Semantic HUD colors (hearts red / food amber / armor steel)
+# stay: gameplay clarity beats monochrome (same rule as launcher status).
+BG        = (0x05,0x05,0x05,255)
+SURFACE   = (0x0A,0x0A,0x0A,255)
+SURFACE_2 = (0x14,0x14,0x16,255)
+LINE      = (0x26,0x26,0x2B,255)
+ACCENT    = (0xFF,0xFF,0xFF,255)
+ACCENT_HI = (0xFF,0xFF,0xFF,255)
+ACCENT_DIM= (0x9E,0x9E,0xA6,255)
+TEXT_3    = (0x7A,0x7E,0x86,255)
 WHITE     = (247,248,250)
 
 PACK = "voidfall-theme-pack"
@@ -113,7 +114,7 @@ PACK_VERSION = f"{MAJ}.{MIN}.{PAT}"
 # ============================================================
 with open(os.path.join(PACK,"pack.mcmeta"),"w",encoding="utf-8",newline="\n") as f:
     json.dump({"pack":{"pack_format":34,
-    "description":f"\u00a7fVOIDFALL v{PACK_VERSION} \u00a78// \u00a7fivory starfall interface"}}, f, indent=2)
+    "description":f"\u00a7fVOIDFALL v{PACK_VERSION} \u00a78// \u00a7fthe void"}}, f, indent=2)
 
 with open(os.path.join(PACK,"voidfall.version"),"w",encoding="utf-8",newline="\n") as f:
     f.write(PACK_VERSION + "\n")
@@ -129,29 +130,20 @@ def new(w,h):
     im = Image.new("RGBA",(w,h),(0,0,0,0)); return im, ImageDraw.Draw(im)
 
 # ============================================================
-# pack.png — glowing diamond (from menu-hero reference)
+# pack.png — P4.3 v5: the white diamond on black (The Void identity)
+# (replaces both v2 cyan crystal and the v4 ivory+cyan-core pass)
 # ============================================================
 S=128; im,d = new(S,S)
 chamfer_draw(d,4,4,S-8,S-8,14,fill=BG,outline=LINE,width=2)
 cx=S//2
-# bloom layers (soft glow like the reference)
-for r,a in [(52,40),(44,70),(38,110)]:
-    d.polygon([(cx,cx-r),(cx+r,cx),(cx,cx+r),(cx-r,cx)],fill=(*ACCENT[:3],a))
-# crystal body
-d.polygon([(cx,cx-26),(cx+26,cx),(cx,cx+26),(cx-26,cx)],fill=ACCENT)
-d.polygon([(cx,cx-26),(cx+26,cx),(cx,cx)],fill=(*ACCENT_HI[:3],200))  # top facet
-d.line([(cx,cx-26),(cx,cx+26)],fill=(240,255,252,255))
-im.save(os.path.join(PACK,"pack.png"))
-
-# v4 icon pass: make the mark read as ivory-white at thumbnail size, with a
-# smaller cyan core so the pack does not look like a solid teal placeholder.
-S=128; im,d = new(S,S)
-chamfer_draw(d,4,4,S-8,S-8,14,fill=BG,outline=LINE,width=2)
-cx=S//2
+# soft white bloom — the star the launcher's margins wear
+for r,a in [(46,36),(38,64),(30,100)]:
+    d.polygon([(cx,cx-r),(cx+r,cx),(cx,cx+r),(cx-r,cx)],fill=(255,255,255,a))
+# the diamond: pure white, one dark seam separating the facets
 d.polygon([(cx,cx-36),(cx+36,cx),(cx,cx+36),(cx-36,cx)],fill=WHITE)
-d.polygon([(cx,cx-36),(cx+36,cx),(cx,cx)],fill=ACCENT_HI)
-d.polygon([(cx,cx-16),(cx+16,cx),(cx,cx+16),(cx-16,cx)],fill=ACCENT)
-d.line([(cx,cx-36),(cx,cx+36)],fill=WHITE)
+d.polygon([(cx,cx-36),(cx+36,cx),(cx,cx)],fill=(255,255,255,255))
+d.line([(cx,cx-36),(cx,cx+36)],fill=(255,255,255,255))
+d.line([(cx-36,cx),(cx+36,cx)],fill=(0x1D,0x1D,0x21,255))
 im.save(os.path.join(PACK,"pack.png"))
 
 # ============================================================
@@ -400,31 +392,7 @@ for (mx,my,m) in [(3,15,120),(6,12,200),(10,7,255),(12,5,255)]:
     blend(mx,my, ACCENT_HI, m)
 im.save(out(os.path.join("item","blaze_rod.png")))
 
-# ============================================================
-# PACK V3 — fonts override (Chakra Petch UI + vanilla fallback)
-# ============================================================
-MOD_TTF = os.path.join("src","main","resources","assets","voidclient","font","ttf")
-FONT_DIR = os.path.join(PACK,"assets","minecraft","font")
-ensure(os.path.join(FONT_DIR,"ttf"))
-shutil.copy2(os.path.join(MOD_TTF,"chakra_petch.ttf"),
-             os.path.join(FONT_DIR,"ttf","voidfall_ui.ttf"))
-shutil.copy2(os.path.join(MOD_TTF,"russo_one.ttf"),
-             os.path.join(FONT_DIR,"ttf","voidfall_display.ttf"))
-FONT_JSON = {"providers":[
-    {"type":"ttf","file":"minecraft:ttf/voidfall_ui.ttf",
-     "size":9.0,"oversample":2.0,"shift":[0,1]},
-    {"type":"bitmap","file":"minecraft:font/default.png","ascent":7,"height":8}
-]}
-for fname in ("default.json","uniform.json"):
-    with open(os.path.join(FONT_DIR,fname),"w",encoding="utf-8",newline="\n") as f:
-        json.dump(FONT_JSON,f,indent=2)
-TITLE_JSON = {"providers":[
-    {"type":"ttf","file":"minecraft:ttf/voidfall_display.ttf",
-     "size":11.0,"oversample":2.0,"shift":[0,1]}
-]}
-with open(os.path.join(FONT_DIR,"title.json"),"w",encoding="utf-8",newline="\n") as f:
-    json.dump(TITLE_JSON,f,indent=2)
-
+# PACK fonts - 5.1.0 REMOVED: the global ttf override died with the P5.3 font-JSON deletion (vanilla fonts stay).
 # ============================================================
 # PACK V3 — cyan glint (kills in-world purple)
 # ============================================================
@@ -435,10 +403,10 @@ d.rectangle([0,0,63,63],fill=(0,0,0,255))
 rng = random.Random(0x00D4AA)
 for i in range(-64,128,6):                      # diagonal streak field
     a = 70 + (i*37) % 100
-    d.line([(i,0),(i+64,64)],fill=(0,212,170,a),width=1 if i%3 else 2)
+    d.line([(i,0),(i+64,64)],fill=(255,255,255,a),width=1 if i%3 else 2)
 for _ in range(48):                              # sparkle noise
     x,y = rng.randrange(64),rng.randrange(64)
-    d.point((x,y),fill=(140,255,235,rng.randint(90,200)))
+    d.point((x,y),fill=(255,255,255,rng.randint(90,200)))
 im.save(os.path.join(GLINT,"enchanted_glint_item.png"))
 im.save(os.path.join(GLINT,"enchanted_glint_armor.png"))
 
@@ -525,25 +493,76 @@ for inset,col in [(2,(*ACCENT_DIM[:3],255)),(5,(*ACCENT_DIM[:3],255))]:
 im.save(out(os.path.join("block","ancient_debris_top.png")))
 
 # ============================================================
-# GUI CONTAINERS — inventory (176x166) + generic_54 chest (176x222)
-# Most visible GUI in the game — must match HUD's chamfer + cyan language.
+# GUI CONTAINERS — 5.1.0: NOT drawn by hand anymore.
+# The hand-drawn layouts put slots in wrong places (5.0.0 bug); the
+# real fix is scripts/repack_vanilla_gui.py, which recolors the ACTUAL
+# vanilla textures pixel-for-pixel. Run that after this forge; it owns
+# gui/container/*.png. Nothing is written here.
 # ============================================================
-for name, W, H in [("container/inventory", 176, 166), ("container/generic_54", 176, 222)]:
-    im,d = new(W, H)
-    # outer panel: chamfered bg with line border + inner top highlight
-    chamfer_draw(d, 0, 0, W, H, 6, fill=BG, outline=LINE, width=1)
-    chamfer_draw(d, 1, 1, W-2, H-2, 5, fill=SURFACE)
-    d.line([(7, 1), (W-8, 1)], fill=(*WHITE, 12))
-    # slot grid — 9x3 inventory + hotbar + armor/offhand are vanilla layout;
-    # we just tint the slot backgrounds via a subtle checker overlay
-    for sx in range(7, 7 + 9*18, 18):
-        for sy in range(17, 17 + 3*18, 18):
-            d.rectangle([sx, sy, sx+17, sy+17], fill=(12, 12, 16, 40))
-            d.rectangle([sx, sy, sx+17, sy], fill=(*LINE[:3], 60))
-            d.rectangle([sx, sy, sx+1, sy+17], fill=(*LINE[:3], 60))
-    # title bar accent rule
-    d.line([(6, 6), (W-7, 6)], fill=(*ACCENT[:3], 90))
-    im.save(out(os.path.join("gui", name + ".png")))
+
+# ============================================================
+# PACK V5 COVERAGE (P4.4) — full chrome: every vanilla screen still
+# looking default gets at minimum black-panel + white-rule.
+# ============================================================
+
+# ---- chat: 5.1.0 REMOVED — the hand-drawn chat.png/chat_input_field.png
+#      fought vanilla's real chat renderer (wrong path, wrong size). The
+#      chat panel is themed via the container/menu recolor pass instead. ----
+
+# ---- toasts: advancement frame (gui/advancements/toast.png 160x32 + task frame) ----
+ensure(os.path.join(MC_TEX,"gui","advancements"))
+im,d = new(160,32)
+chamfer_draw(d, 0, 0, 160, 32, 4, fill=(0,0,0,230), outline=(*LINE[:3],255), width=1)
+d.rectangle([3,3,156,29], fill=SURFACE)
+# white corner brackets — the launcher's focus affordance
+for (px,py,dx,dy) in [(2,2,1,1),(157,2,-1,1),(2,29,1,-1),(157,29,-1,-1)]:
+    d.line([(px,py),(px+dx*5,py)], fill=WHITE)
+    d.line([(px,py),(px,py+dy*5)], fill=WHITE)
+im.save(out(os.path.join("gui","advancements","toast.png")))
+im.save(out(os.path.join("gui","advancements","task_frame.png")))
+
+# ---- boss bar (gui/bossbar.png 182x5 sprite atlas: notched + unnotched) ----
+im,d = new(182,10)
+d.rectangle([0,0,181,9], fill=(*LINE[:3],255))
+d.rectangle([1,1,180,8], fill=(0,0,0,220))
+for x in range(2,180): d.point((x,2), fill=(*WHITE,26))
+im.save(out(os.path.join("gui","bossbar.png")))
+# bossbar overlay (the fill, white)
+im,d = new(182,10)
+d.rectangle([0,0,181,9], fill=(0,0,0,0))
+d.rectangle([1,1,180,8], fill=WHITE)
+d.rectangle([1,1,180,2], fill=(255,255,255,255))
+im.save(out(os.path.join("gui","bossbar_fill.png")))
+
+# ---- mob effect backgrounds (gui/container/inventory effects + sprites) ----
+im,d = new(24,24)
+chamfer_draw(d, 0, 0, 24, 24, 3, fill=(0,0,0,200), outline=(*LINE[:3],255), width=1)
+d.rectangle([2,2,21,21], fill=SURFACE)
+im.save(out(os.path.join("gui","container","effect_background.png")))
+
+# ---- recipe book + button borders (gui/sprites/recipe_book) ----
+RB = os.path.join("gui","sprites")
+im,d = new(24,24)  # recipe book button body
+chamfer_draw(d, 0, 0, 24, 24, 4, fill=SURFACE, outline=LINE, width=1)
+im.save(out(os.path.join(RB,"recipe_book_button.png")))
+# hover/pressed
+im,d = new(24,24)
+chamfer_draw(d, 0, 0, 24, 24, 4, fill=SURFACE_2, outline=WHITE, width=1)
+im.save(out(os.path.join(RB,"recipe_book_button_highlighted.png")))
+# filter/enchant borders
+im,d = new(200,20)
+chamfer_draw(d, 0, 0, 200, 20, 5, fill=SURFACE, outline=LINE, width=1)
+im.save(out(os.path.join(RB,"recipe_book_tab.png")))
+
+# ---- horse + all other container GUIs: 5.1.0 recolor pass owns them
+#      (repack_vanilla_gui.py — hand-drawn layouts removed, slots were
+#      landing in wrong places). Nothing drawn here. ----
+
+# ---- title logo backdrop rule (gui/title/logo.png gets a white
+#      bracketing rule at minimum — the vanilla logo stays vanilla shape) ----
+# The title screen's black backdrop + white accents come from the panorama +
+# widget set; the logo itself is untouched (no fake brand swap).
+
 
 # ============================================================
 # ZIP — forward slashes, deterministic (THE fix)

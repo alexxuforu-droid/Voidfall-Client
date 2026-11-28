@@ -190,8 +190,10 @@ public class IntegrationManager {
         var loader = FabricLoader.getInstance();
         if (loader.isModLoaded("create")) {
             log("Modpack", "detected", "create");
-            Module autoSmelt = ModuleManager.getInstance().getModule("Auto Smelt");
-            if (autoSmelt != null && autoSmelt.isEnabled()) autoSmelt.disable();
+            // P1 TRUTH: was getModule("Auto Smelt") — phantom, always null.
+            // Create's auto-smelting overlaps our smelt-craft service; the
+            // honest note is a log line, not a dead module disable.
+            log("Modpack", "note", "create_autosmelt_overlaps_crafter_service");
         }
         if (loader.isModLoaded("ae2")) log("Modpack", "detected", "ae2");
         if (loader.isModLoaded("botania")) log("Modpack", "detected", "botania");

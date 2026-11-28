@@ -436,11 +436,28 @@ public class HudOverlay {
             ctx.drawTextWithShadow(tr, m.name(), x + 19, ry + 3,
                 VoidRender.withAlpha(VoidRender.TEXT, a));
 
+            // 7.0.0 (U3): the 5-pip POWER bar — the marquee mechanic,
+            // finally visible during play. Filled pips to the effective
+            // level; surging levels glow.
+            int pips = m.effectivePower();
+            int pipX = x + W - 7 - (5 * 3 + 4);
+            for (int p = 0; p < 5; p++) {
+                boolean filled = p < pips;
+                boolean hot = filled && pips >= 4;
+                ctx.fill(pipX + p * 3, ry + 5, pipX + p * 3 + 2, ry + 11,
+                    filled
+                        ? VoidRender.withAlpha(hot ? VoidRender.ACCENT_HI : VoidRender.ACCENT, a)
+                        : VoidRender.withAlpha(VoidRender.SURFACE_3, a));
+            }
+
             String st = m.status().toUpperCase();
             if (!st.equals("RUNNING") && !st.equals("DISABLED") && !st.equals("PAUSED")) {
                 String tag = "[" + st.toLowerCase() + "]";
-                ctx.drawTextWithShadow(tr, tag, x + W - tr.getWidth(tag) - 7, ry + 3,
-                    VoidRender.withAlpha(VoidRender.TEXT_3, a));
+                int tagX = x + W - tr.getWidth(tag) - 7 - 22;
+                if (tagX > x + 19) {
+                    ctx.drawTextWithShadow(tr, tag, tagX, ry + 3,
+                        VoidRender.withAlpha(VoidRender.TEXT_3, a));
+                }
             }
             ry += rowH;
         }
@@ -448,6 +465,10 @@ public class HudOverlay {
         // Footer: hazard strip + soft stop button
         int fy = y + H - footerH;
         VoidRender.hairlineH(ctx, x + 6, fy, W - 12, VoidRender.LINE);
+
+        // 7.0.0 (U3): the CombatGuard ENGAGED chip — pulsing beside the
+        // hazard strip when a fight is live.
+        boolean guardEngaged = com.voidclient.core.CombatGuard.getInstance().isInFight();
 
         SafetySystem.HazardLevel hz = VoidClientMod.getInstance().getSafetySystem().getCurrentHazardLevel();
         int sc = switch (hz) {
@@ -467,6 +488,16 @@ public class HudOverlay {
         String label = threat ? hz.name() : "SECURE";
         ctx.drawTextWithShadow(tr, label, x + 18, fy + 6,
             VoidRender.mix(sc, VoidRender.TEXT, 0.20f));
+
+        // 7.0.0 (U3): the ENGAGED chip — right of the hazard label when
+        // CombatGuard is in a fight (pulsing accent; the guard is the
+        // thing keeping you alive right now, it deserves the state).
+        if (guardEngaged) {
+            float pulse = 0.6f + 0.4f * VoidRender.pulse(3f);
+            int chipX = x + 18 + tr.getWidth(label) + 8;
+            ctx.drawTextWithShadow(tr, "\u25c6 ENGAGED", chipX, fy + 6,
+                VoidRender.withAlpha(VoidRender.ACCENT_HI, (int) (255 * pulse)));
+        }
 
         // Soft stop button — right side of footer
         renderStopButton(ctx, tr, x + W - 70, fy + 4);

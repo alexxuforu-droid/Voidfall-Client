@@ -52,7 +52,13 @@ public class LLMPrompt {
         }
 
         sb.append("Recommend next action as JSON: ");
-        sb.append("{\"action\":\"mine|build|farm|fight|move|loot|idle\",\"target\":\"block/entity/type\",\"reason\":\"brief reason\"}");
+        // P2.1 (ONE BRAIN): the same 32-action vocabulary the orchestrator
+        // uses (compact form — the legacy 7 verbs stay valid aliases).
+        sb.append("{\"action\":\"<one of: MINE_BLOCK, GATHER_RESOURCE, CRAFT, BUILD_STRUCTURE, ")
+                .append("PLACE_BLOCK, PATHFIND_TO, FOLLOW_PLAYER, ENGAGE_TARGET, GUARD_AREA, ")
+                .append("FISH, BREED_ANIMALS, EAT, SLEEP, EQUIP_ARMOR, MINE_TREE, COLLECT_DROPS, ")
+                .append("ASK_CLARIFY, NO_OP — legacy aliases mine/build/farm/fight/move/loot/idle also accepted>\",")
+                .append("\"target\":\"block/entity/type\",\"reason\":\"brief reason\"}");
 
         String prompt = sb.toString();
         if (estimateTokens(prompt) > MAX_PROMPT_TOKENS) {

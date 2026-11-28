@@ -110,7 +110,11 @@ class VoidfallQualityTests2 {
             assertNotNull(constructor);
             String src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/com/voidclient/module/mining/InstantMineModule.java"));
             assertTrue(src.contains("packet"));
-            assertTrue(src.contains("requireTool"));
+            // 7.0.0 P1.6: InstantMine was rebuilt crosshair-first — the
+            // "requireTool" toggle became BreakMath's vanilla insta-break
+            // check plus the Multi pierce cap.
+            assertTrue(src.contains("maxBlocks"));
+            assertTrue(src.contains("BreakMath"));
         } catch (Exception e) {
             fail("InstantMineModule class not found: " + e.getMessage());
         }
@@ -122,8 +126,10 @@ class VoidfallQualityTests2 {
             var constructor = clazz.getDeclaredConstructor();
             assertNotNull(constructor);
             String src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/com/voidclient/module/mining/PacketMineModule.java"));
-            assertTrue(src.contains("spoofProgress"));
-            assertTrue(src.contains("noGhost"));
+            // 7.0.0 P1.6: the placebo spoofProgress loop is gone; PacketMine
+            // is the paced crosshair breaker (raycast target, No Repeat).
+            assertTrue(src.contains("raycastBlock"));
+            assertTrue(src.contains("noRepeat"));
         } catch (Exception e) {
             fail("PacketMineModule class not found: " + e.getMessage());
         }

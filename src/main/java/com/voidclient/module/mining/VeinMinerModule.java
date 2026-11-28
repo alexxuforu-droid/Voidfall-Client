@@ -34,7 +34,7 @@ public class VeinMinerModule extends Module {
 
     @Override
     protected void registerSettings() {
-        addSetting(ModuleSetting.toggle("enabled", "Enabled", "Toggle vein miner", false));
+        // 7.0.0 P0.1: dead internal "enabled" toggle deleted (never read).
         addSetting(ModuleSetting.number("range", "Range", "Max distance to start vein", 4, 16, 8));
         addSetting(ModuleSetting.toggle("packet", "Packet Mode", "Use packet breaking for instant vein", true));
         addSetting(ModuleSetting.toggle("sameBlock", "Same Block Only", "Only mine same block type", true));
@@ -63,7 +63,6 @@ public class VeinMinerModule extends Module {
     @Override
     public void onTick() {
         if (player == null) return;
-        if (!getToggle("enabled")) return;
         if (veinCooldown > 0) { veinCooldown--; return; }
 
         World world = player.getWorld();
@@ -74,16 +73,20 @@ public class VeinMinerModule extends Module {
         }
 
         if (!toMine.isEmpty()) {
-            int maxPerTick = getNumber("maxVein");
+            // 7.0.0 FIX: the per-tick burst was `maxVein` (up to 64 break
+            // packets in ONE tick — instant anticheat flag). maxVein now
+            // means the VEIN SIZE CAP; the per-tick pace is 1-2 (power-
+            // scaled), the honest speed.
+            int pace = Math.max(1, Math.min(2, getEffectivePowerLevel() / 2));
             int mined = 0;
 
-            while (!toMine.isEmpty() && mined < maxPerTick) {
+            while (!toMine.isEmpty() && mined < pace) {
                 BlockPos pos = toMine.pollFirst();
                 if (pos == null) continue;
 
                 if (mineBlock(pos)) {
                     mined++;
-                    veinCooldown = getNumber("delay");
+                    veinCooldown = Math.max(1, getNumber("delay"));
                 }
             }
         }
@@ -112,9 +115,13 @@ public class VeinMinerModule extends Module {
 
     private boolean isTriggerBlock(BlockState state) {
         if (getToggle("oreOnly")) {
-            String name = state.getBlock().toString().toLowerCase();
-            return name.contains("ore") || name.contains("deepslate") || 
-                   name.contains("ancient_debris") || name.contains("netherite");
+            // 7.0.0 FIX: "deepslate" alone counted the cave FLOOR as a
+            // trigger — at deepslate Y-levels the module flood-filled
+            // 64-block chunks of plain stone. Trigger on real ore-family
+            // names only (ore blocks + ancient debris + netherite family).
+            String name = net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).getPath();
+            return name.endsWith("_ore") || name.contains("ancient_debris")
+                || name.startsWith("netherite_");
         }
         return true;
     }
@@ -122,29 +129,57 @@ public class VeinMinerModule extends Module {
     private void floodFill(BlockPos start, Block targetBlock) {
         Deque<BlockPos> queue = new ArrayDeque<>();
         queue.add(start);
+        // 7.0.0 FIX: the seed block was added to visited BEFORE the loop,
+        // and the loop's first action was `if (visited.contains(pos))
+        // continue;` — the trigger block was NEVER mined. Seed is now
+        // enqueued and MINED FIRST.
         visited.add(start);
+        toMine.add(start);
 
         while (!queue.isEmpty() && visited.size() < getNumber("maxVein")) {
             BlockPos pos = queue.pollFirst();
-            
-            if (visited.contains(pos)) continue;
-            visited.add(pos);
 
             BlockState state = player.getWorld().getBlockState(pos);
-            if (state.getBlock() != targetBlock) continue;
+            if (!sameVeinBlock(state, targetBlock)) continue;
 
-            toMine.add(pos);
-
+            // Neighbors: same-vein matching (ore <-> deepslate_ore cross-
+            // variant so a vein crossing the deepslate boundary still
+            // chains — 7.0.0 sameBlock setting wired as the strictness).
             for (Direction dir : Direction.values()) {
                 BlockPos neighbor = pos.offset(dir);
-                if (!visited.contains(neighbor)) {
-                    BlockState nState = player.getWorld().getBlockState(neighbor);
-                    if (nState.getBlock() == targetBlock) {
-                        queue.add(neighbor);
-                    }
+                if (visited.contains(neighbor)) continue;
+                BlockState nState = player.getWorld().getBlockState(neighbor);
+                if (sameVeinBlock(nState, targetBlock)) {
+                    visited.add(neighbor);
+                    toMine.add(neighbor);
+                    queue.add(neighbor);
                 }
             }
         }
+    }
+
+    /**
+     * 7.0.0: same-vein matching. The old flood fill required the EXACT
+     * same block, so a diamond_ore vein crossing into deepslate_diamond_ore
+     * broke at the boundary. sameBlock=strict keeps exact matching;
+     * loose (default) matches the ore family (base name minus stone/
+     * deepslate prefix/suffix).
+     */
+    private boolean sameVeinBlock(BlockState state, Block target) {
+        if (state == null || state.getBlock() == Blocks.AIR) return false;
+        if (getToggle("sameBlock")) {
+            return state.getBlock() == target;
+        }
+        if (state.getBlock() == target) return true;
+        // Cross-variant family match: strip deepslate from both names.
+        return veinFamily(state.getBlock()).equals(veinFamily(target));
+    }
+
+    /** The ore family name: diamond_ore/deepslate_diamond_ore -> "diamond_ore". */
+    private static String veinFamily(Block b) {
+        String n = net.minecraft.registry.Registries.BLOCK.getId(b).getPath();
+        if (n.startsWith("deepslate_")) n = n.substring("deepslate_".length());
+        return n;
     }
 
     private boolean mineBlock(BlockPos pos) {

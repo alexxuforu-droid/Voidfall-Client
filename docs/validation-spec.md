@@ -36,7 +36,7 @@ launcher persists under `voidfall/`. One file, one purpose:
 | Path | Owner | Format |
 |---|---|---|
 | `voidclient/config.json` | mod | VoidConfig schema |
-| `voidclient/module_settings.json` | mod | per-module settings (merged into config in a future vein) |
+| `voidclient/config.json` (moduleSettings sub-object) | mod | per-module settings — P7: the legacy `module_settings.json` row was stale; settings merged into config.json at v5 (GLASS_MARROW Vein 4 TIDE) |
 | `voidclient/preferences.json` | mod | SoundPreferences (ECHO) |
 | `voidclient/.onboarded` | mod | marker file (FORK) |
 | `voidclient/statistics.json` | mod | session stats |

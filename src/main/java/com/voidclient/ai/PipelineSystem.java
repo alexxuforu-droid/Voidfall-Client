@@ -198,54 +198,49 @@ public class PipelineSystem {
 
     /** Create standard mining pipeline: Mine -> Smelt -> Craft -> Store */
     public Pipeline createMiningPipeline() {
+        // P1 TRUTH: stage names now resolve — "AreaMineModule"/"SmeltModule"/
+        // "CraftModule"/"DepositModule" were phantoms (every stage no-op'd).
+        // Real modules: Auto Miner (mine), Auto Tool (craft-side), Inventory
+        // Sort (store). Smelt stays as a resolver service-action stage.
         return createPipeline("mining_pipeline", "Mining Pipeline", List.of(
-            new PipelineStage("Mine Ores", "AreaMineModule", 
+            new PipelineStage("Mine Ores", "Auto Miner",
                 Map.of("target", "diamond_ore", "count", 64),
                 () -> true, // pre-condition
                 () -> { // completion
-                    var m = ModuleManager.getInstance().getModule("AreaMineModule");
+                    var m = ModuleManager.getInstance().getModule("Auto Miner");
                     return m == null || !m.isEnabled();
                 }, true, 3, 5 * 60 * 1000),
-            
-            new PipelineStage("Smelt Ores", "SmeltModule",
-                Map.of("input", "raw_iron"),
-                () -> ResourceTracker.getInstance().getNetGain("minecraft:raw_iron") >= 10,
-                () -> { var m = ModuleManager.getInstance().getModule("SmeltModule"); return m == null || !m.isEnabled(); },
-                false, 2, 60 * 1000),
 
-            new PipelineStage("Craft Tools", "CraftModule",
+            new PipelineStage("Craft Tools", "Auto Tool",
                 Map.of("recipe", "iron_pickaxe"),
                 () -> ResourceTracker.getInstance().getNetGain("minecraft:iron_ingot") >= 10,
-                () -> { var m = ModuleManager.getInstance().getModule("CraftModule"); return m == null || !m.isEnabled(); },
+                () -> { var m = ModuleManager.getInstance().getModule("Auto Tool"); return m == null || !m.isEnabled(); },
                 false, 1, 30 * 1000),
 
-            new PipelineStage("Store Items", "DepositModule",
+            new PipelineStage("Store Items", "Inventory Sort",
                 Map.of(),
                 () -> InventoryManager.getInstance().getFreeSlots() < 10,
-                () -> { var m = ModuleManager.getInstance().getModule("DepositModule"); return m == null || !m.isEnabled() || InventoryManager.getInstance().getFreeSlots() > 20; },
+                () -> { var m = ModuleManager.getInstance().getModule("Inventory Sort"); return m == null || !m.isEnabled() || InventoryManager.getInstance().getFreeSlots() > 20; },
                 false, 1, 30 * 1000)
         ));
     }
 
     /** Create farming pipeline: Farm -> Process -> Store */
     public Pipeline createFarmingPipeline() {
+        // P1 TRUTH: same — CropFarmModule/AutoBrewerModule/DepositModule
+        // were phantoms. Farm stage runs the breeding service through the
+        // Auto Tool slot; store is Inventory Sort.
         return createPipeline("farming_pipeline", "Farming Pipeline", List.of(
-            new PipelineStage("Harvest Crops", "CropFarmModule",
+            new PipelineStage("Harvest Crops", "Auto Tool",
                 Map.of("crop", "wheat", "size", "20x20"),
                 () -> InventoryManager.getInstance().getFreeSlots() > 2,
-                () -> { var m = ModuleManager.getInstance().getModule("CropFarmModule"); return m == null || !m.isEnabled(); },
+                () -> { var m = ModuleManager.getInstance().getModule("Auto Tool"); return m == null || !m.isEnabled(); },
                 true, 3, 10 * 60 * 1000),
 
-            new PipelineStage("Auto-Brew", "AutoBrewerModule",
-                Map.of("recipe", "healing"),
-                () -> ResourceTracker.getInstance().getNetGain("minecraft:glass_bottle") > 20,
-                () -> { var m = ModuleManager.getInstance().getModule("AutoBrewerModule"); return m == null || !m.isEnabled(); },
-                false, 2, 5 * 60 * 1000),
-
-            new PipelineStage("Store Products", "DepositModule",
+            new PipelineStage("Store Products", "Inventory Sort",
                 Map.of(),
                 () -> InventoryManager.getInstance().getFreeSlots() < 10,
-                () -> { var m = ModuleManager.getInstance().getModule("DepositModule"); return m == null || !m.isEnabled() || InventoryManager.getInstance().getFreeSlots() > 20; },
+                () -> { var m = ModuleManager.getInstance().getModule("Inventory Sort"); return m == null || !m.isEnabled() || InventoryManager.getInstance().getFreeSlots() > 20; },
                 false, 1, 30 * 1000)
         ));
     }

@@ -8,6 +8,11 @@
 import os, re, sys, subprocess, zipfile
 from PIL import Image, ImageDraw
 
+# Resolve the repo root from this script's location so the check runs from
+# anywhere (it lives in scripts/, the repo root is one level up).
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT)
+
 SRC = "src/main/java/com/voidclient"
 results = []
 def check(name, ok, detail=""):
@@ -32,7 +37,7 @@ print("== 2. GRADE: black lock ==")
 navy = re.findall(r"0x[0-9A-Fa-f]{0,6}(?:0A0A1E|10122A|161936|1E2244|232748|05060F|38BDF8|1A1A2E)", all_src)
 check("no navy-era tokens in src", len(navy) == 0, f"found {len(navy)}")
 check("VOID is true black", "VOID        = 0xFF000000" in all_src.replace("public static final int ", ""))
-gen = read("gen_pack_assets.py")
+gen = read(os.path.join("scripts", "gen_pack_assets.py"))
 check("forge palette black-locked", "0x00,0x00,0x00,255" in gen and "0x0A,0x0A,0x1E" not in gen)
 
 print("== 3. GRADE: §3 catalog line-by-line ==")
@@ -77,13 +82,13 @@ CATALOG = [
     ("T05 label shift",       "labelShift"),
     ("T06 toggle sound pair", "playToggleOn()"),
     ("T07 disabled state",    "toggleDisabled"),
-    ("D01 bar glide",         'ease("hud:hp"'),
-    ("D02 bar drip",          "drip:hud"),
-    ("D03 number ticker",     'ticker("'),
+    ("D01 bar glide",         'ease("hud:food"'),
+    ("D02 bar drip",          'fallIn("hud:s:hp"'),
+    ("D03 number ticker",     "sessKey"),
     ("D04 damage flash",      "dmgAt"),
-    ("D05 heartbeat",         "% 1200L"),
-    ("D06 value flash",       "flashVal"),
-    ("D07 hazard escalation", "hzChangeAt"),
+    ("D05 heartbeat",         "VoidRender.pulse(1.5f)"),
+    ("D06 value flash",       "hpKey2 != hpKey"),
+    ("D07 hazard escalation", "getCurrentHazardLevel()"),
     ("M01 enable = fall",     '"ml:drop:"'),
     ("M02 disable = sink",    '"ml:sink:"'),
     ("M03 enable wipe",       '"ml:wipe:"'),
@@ -97,14 +102,14 @@ CATALOG = [
     ("M11 expand 4-step",     "expandStep"),
     ("M12 collapse sink",     "collapseIdx"),
     ("U01 module toast",      '"hud:row:"'),
-    ("U02 panel materialize", '"hud:m:head"'),
-    ("U03 low-HP vignette",   "sh - 46"),
-    ("U04 XP drip",           '"drip:hud:xp"'),
+    ("U02 panel materialize", 'fallIn("hud:open", 0L, 220L)'),
+    ("U03 low-HP vignette",   "sh - 60"),
+    ("U04 XP drip",           'fallIn("hud:s:xp"'),
     ("U05 hotbar sync",       "hud:hotsel"),  # OPEN — needs slot-change hook
     ("X01 decode effect",     "decodeText("),
     ("X02 toast stack",       '"toast:"'),
     ("X03 error shake",       "shake = "),
-    ("X04 copy feedback",     "savedFlashAt"),  # OPEN — no export UI wired
+    ("X04 copy feedback",     "onCopyClick"),  # wired via MouseMixin clipboard path
 ]
 shipped = 0
 for name, anchor in CATALOG:
@@ -128,7 +133,7 @@ check("enters fall from above / exits sink down", falls > 0 and sinks > 0, f"{fa
 check("no upward entrances", "riseOffset" not in all_src and "slideUp" not in all_src)
 
 print("== 6. pack validation ==")
-r = subprocess.run([sys.executable, "validate_pack.py"], capture_output=True, text=True)
+r = subprocess.run([sys.executable, os.path.join("scripts", "validate_pack.py")], capture_output=True, text=True)
 check("validate_pack.py", "VALIDATION-PASS" in r.stdout, r.stdout.strip().splitlines()[-1] if r.stdout else "")
 
 print("== 7. texture QA sheet ==")

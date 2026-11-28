@@ -98,7 +98,18 @@ public class AutoCrystalModule extends Module {
                     if (getToggle("rotate")) {
                         rotateTo(crystal.getPos().add(0, 1, 0));
                     }
-                    PlayerController.getInstance().attackEntity(crystal);
+                    // 6.0.0 APEX: P4+ bypasses PlayerController's hidden
+                    // 10-16 tick human-jitter (it rate-limited every break
+                    // the module never knew about); direct interaction call.
+                    boolean godspeed = getEffectivePowerLevel() >= 4
+                        && !com.voidclient.core.SafetyContext.isAntiDetectionActive();
+                    if (godspeed) {
+                        try {
+                            client.interactionManager.attackEntity(player, crystal);
+                        } catch (Exception ignored) {}
+                    } else {
+                        PlayerController.getInstance().attackEntity(crystal);
+                    }
                     breakCooldown = 2;
                     breakDelay = 0;
                     return;
@@ -127,7 +138,12 @@ public class AutoCrystalModule extends Module {
 
                 double selfDmg = calculateDamage(Vec3d.ofCenter(best).add(0, 1, 0), player.getPos());
                 double targetDmg = calculateDamage(Vec3d.ofCenter(best).add(0, 1, 0), predictedPos);
-                boolean facePlace = getToggle("facePlace") && target.getHealth() < 8;
+                // 6.0.0: antiTotem WIRED (registered-but-dead since it was
+                // written) — a target holding a totem gets faceplaced
+                // regardless of damage, to pop the totem and open the kill.
+                boolean targetTotems = getToggle("antiTotem") && holdsTotem(target);
+                boolean facePlace = (getToggle("facePlace") && target.getHealth() < 8)
+                    || targetTotems;
 
                 double maxSelfDmg = player.getMaxHealth() * getNumber("maxSelfDamagePct") / 100.0;
                 boolean safe = selfDmg <= maxSelfDmg && (!getToggle("antiSuicide") || targetDmg > selfDmg * 1.5);
@@ -285,14 +301,113 @@ public class AutoCrystalModule extends Module {
         }
     }
 
+    /**
+     * 6.0.0 APEX: the vanilla-faithful damage model.
+     *
+     * <p>The old calc modeled max 12 damage (real crystals hit ~42.5),
+     * ignored armor entirely (its own comment claimed an "armor
+     * reduction approximation" that returned raw), and had no blast
+     * prot, resistance, or occlusion. The placement math was garbage
+     * in → garbage out.</p>
+     *
+     * <p>This model mirrors vanilla crystal PvP math closely enough to
+     * place by (pure static — headless unit-testable in
+     * {@code CrystalMathTest}): power-6 explosion scaled 2x by distance
+     * falloff, armor points, resistance, and an occlusion factor
+     * supplied by the caller (1.0 = open air).</p>
+     *
+     * @param crystalPos the explosion center
+     * @param targetPos  the entity position to damage
+     * @param armorPoints target armor points (0-20+)
+     * @param resistance resistance ampl+1 (0 = none)
+     * @param blastProtLevels total blast protection levels (0-20)
+     * @param occlusion 0..1 exposure (1 = fully exposed)
+     */
+    static double calculateDamagePrecise(Vec3d crystalPos, Vec3d targetPos,
+                                         double armorPoints, double resistance,
+                                         double blastProtLevels, double occlusion) {
+        double dist = crystalPos.distanceTo(targetPos);
+        // Vanilla explosion: radius 12, falloff (1 - dist/size)^2 with size=12
+        // scaled by 6 power... the community-standard closed form:
+        double impact = (1.0 - dist / 12.0);
+        if (impact <= 0) return 0;
+        double raw = 42.5 * impact * impact * occlusion;
+        if (raw <= 0) return 0;
+
+        // Armor: vanilla formula dmg * (1 - min(20, max(armor/5, armor - dmg/(2+toughness/4)))/25)
+        // Simplified armor-points form (toughness folded in):
+        double armorReduction = Math.min(20.0, Math.max(armorPoints / 5.0,
+            armorPoints - raw / (4.0 + armorPoints))) / 25.0;
+        double afterArmor = raw * (1.0 - armorReduction);
+
+        // Blast protection: 2% per level, capped 80% (epf 25 floor).
+        double epf = Math.min(20.0, blastProtLevels * 2.0);
+        afterArmor *= (1.0 - Math.min(0.8, epf * 0.04));
+
+        // Resistance: 20% per level, floor at 20% remaining (ampl 4 = immune-ish).
+        double resFactor = Math.max(0.2, 1.0 - resistance * 0.2);
+        afterArmor *= resFactor;
+
+        return Math.max(0, afterArmor);
+    }
+
+    /** Live-world wrapper: reads the target's real armor + effects. */
+    private double calculateDamage(Vec3d crystal, Vec3d target, LivingEntity targetEntity) {
+        double armor = 0, resistance = 0, blast = 0, occlusion = 1.0;
+        try {
+            armor = targetEntity.getArmor();
+            // Resistance via status-effect instance scan (version-proof:
+            // no registry-entry conversion needed).
+            try {
+                for (var inst : targetEntity.getStatusEffects()) {
+                    String id = inst.getEffectType().getIdAsString() != null
+                        ? inst.getEffectType().getIdAsString() : "";
+                    if (id.endsWith("resistance")) {
+                        resistance = inst.getAmplifier() + 1;
+                    }
+                }
+            } catch (Throwable ignored) {}
+            // Blast protection from armor components (1.21.1 API:
+            // getEnchantments() + getLevel).
+            for (var slot : new net.minecraft.entity.EquipmentSlot[]{
+                    net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.CHEST,
+                    net.minecraft.entity.EquipmentSlot.LEGS, net.minecraft.entity.EquipmentSlot.FEET}) {
+                var stack = targetEntity.getEquippedStack(slot);
+                if (stack == null || stack.isEmpty()) continue;
+                var ench = stack.get(net.minecraft.component.DataComponentTypes.ENCHANTMENTS);
+                if (ench == null) continue;
+                for (var e : ench.getEnchantments()) {
+                    if (e.getIdAsString().endsWith("blast_protection")) {
+                        blast += ench.getLevel(e);
+                    }
+                }
+            }
+            // Occlusion: sample raycast from crystal to the target's center.
+            var ctx = new net.minecraft.world.RaycastContext(crystal, target,
+                net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
+                net.minecraft.world.RaycastContext.FluidHandling.NONE, player);
+            var hit = client.world.raycast(ctx);
+            if (hit != null && hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK) {
+                occlusion = 0.35; // a block between = heavy reduction
+            }
+        } catch (Throwable ignored) {}
+        return calculateDamagePrecise(crystal, target, armor, resistance, blast, occlusion);
+    }
+
+    /** Legacy 2-arg shape (self-damage uses the player's real stats). */
     private double calculateDamage(Vec3d crystal, Vec3d target) {
-        double dist = crystal.distanceTo(target);
-        if (dist > 12) return 0;
-        double exposure = 1 - dist / 12;
-        // More accurate damage calculation
-        double raw = 12 * exposure * exposure;
-        // Armor reduction approximation
-        return raw;
+        return calculateDamage(crystal, target, player);
+    }
+
+    /** 6.0.0: does the target hold a Totem of Undying (antiTotem wiring)? */
+    private boolean holdsTotem(LivingEntity target) {
+        try {
+            var off = target.getOffHandStack();
+            return off != null && !off.isEmpty()
+                && off.getItem() == Items.TOTEM_OF_UNDYING;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private boolean hasBlock(net.minecraft.block.Block b) {

@@ -13,6 +13,8 @@ import com.voidclient.module.utility.*;
 import com.voidclient.module.storage.*;
 import com.voidclient.module.safety.*;
 import com.voidclient.module.visual.*;
+import com.voidclient.visual.ESPModule;
+import com.voidclient.visual.StructureRecognitionModule;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -84,13 +86,27 @@ public class ModuleManager {
         // Storage (1)
         register(new InventorySortModule());
 
-        // Safety (2)
+        // Safety (4)
         register(new NoFallModule());
         register(new AutoTotemModule());
+        // 5.1.0 VOIDFORGE: Auto Heal — drinks potions / eats gapples when
+        // hurt; the survival half of CombatGuard.
+        register(new AutoHealModule());
+        // 6.0.0 SUPERNOVA: Auto Eat — the real hunger module (the name
+        // existed only as an AI service alias before).
+        register(new AutoEatModule());
 
-        // Visual (2)
+        // Visual (4)
         register(new FullbrightV2Module());
         register(new FreecamModule());
+        // P1 TRUTH (1.2): ESP + Structure Finder are fully implemented
+        // (328 + 290 LOC) but were never registered — the 909-line
+        // ESPRenderer was 100% dead because getModule("ESP") returned
+        // null. Register the ESP singleton (ESPRenderer reads
+        // ESPModule.getInstance(), so registering a second instance
+        // would split state) and a plain StructureRecognitionModule.
+        register(ESPModule.getInstance());
+        register(new StructureRecognitionModule());
 
         VoidClientMod.LOGGER.info("Registered " + modules.size() + " modules");
     }

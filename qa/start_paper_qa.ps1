@@ -4,7 +4,7 @@ $jar = Join-Path $fixture 'paper-1.21.1-133.jar'
 $eula = Join-Path $fixture 'eula.txt'
 
 if (!(Test-Path -LiteralPath $jar)) {
-    throw "Paper fixture missing: $jar"
+    & (Join-Path $PSScriptRoot 'download_paper.ps1')
 }
 if (!(Test-Path -LiteralPath $eula) -or !(Select-String -LiteralPath $eula -Pattern '^eula=true\s*$' -Quiet)) {
     throw "EULA not accepted. Review the EULA, then create $eula with eula=true."

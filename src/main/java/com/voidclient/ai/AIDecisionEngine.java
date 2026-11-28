@@ -179,8 +179,10 @@ public class AIDecisionEngine {
                 }
             }
         }
-        // Clear busy flags after tick
-        for (ModuleContext c : moduleContexts.values()) c.isBusy = false;
+        // P1 TRUTH (1.3): busy flags are no longer cleared wholesale —
+        // ModuleContext.update() now derives per-module busy state
+        // (action window + paused), so cooperative awareness delays only
+        // the module that is genuinely mid-action.
     }
 
     /** Phase 4A: Request LLM decision asynchronously */
@@ -208,13 +210,15 @@ public class AIDecisionEngine {
     }
 
     private String mapActionToModule(String action) {
+        // P1 TRUTH: through the resolver — "build"/"farm"/"loot" map to
+        // service-actions now, and every returned name resolves.
         return switch (action) {
-            case "mine" -> "AutoMiner";
-            case "build" -> "Builder";
-            case "farm" -> "AutoFarm";
-            case "fight" -> "KillAura";
+            case "mine" -> "Auto Miner";
+            case "build" -> "Auto Bridge";
+            case "farm" -> "Auto Tool";
+            case "fight" -> "Kill Aura";
             case "move" -> "Goto";
-            case "loot" -> "AutoLoot";
+            case "loot" -> "Inventory Sort";
             default -> null;
         };
     }
@@ -222,30 +226,39 @@ public class AIDecisionEngine {
     private Runnable createActionFromLLM(LLMParser.AIAction action) {
         return () -> {
             try {
-                switch (action.action) {
-                    case "mine" -> {
-                        var mod = ModuleManager.getInstance().getModule("AutoMiner");
-                        if (mod != null && !mod.isEnabled()) mod.enable();
-                    }
-                    case "build" -> {
-                        var mod = ModuleManager.getInstance().getModule("Builder");
-                        if (mod != null && !mod.isEnabled()) mod.enable();
-                    }
-                    case "farm" -> {
-                        var mod = ModuleManager.getInstance().getModule("AutoFarm");
-                        if (mod != null && !mod.isEnabled()) mod.enable();
-                    }
-                    case "fight" -> {
-                        var mod = ModuleManager.getInstance().getModule("KillAura");
-                        if (mod != null && !mod.isEnabled()) mod.enable();
-                    }
-                    case "move" -> {
-                        var mod = ModuleManager.getInstance().getModule("Goto");
-                        if (mod != null && !mod.isEnabled()) mod.enable();
-                    }
-                    case "loot" -> {
-                        var mod = ModuleManager.getInstance().getModule("AutoLoot");
-                        if (mod != null && !mod.isEnabled()) mod.enable();
+                String moduleName = mapActionToModule(action.action);
+                if (moduleName == null) return;
+                // Resolve once: real module or service-action, never a phantom.
+                com.voidclient.core.ModuleNameResolver.Resolved resolved =
+                    com.voidclient.core.ModuleNameResolver.resolve(moduleName);
+                if (!resolved.exists()) return;
+                if (resolved.isModule()) {
+                    var mod = resolved.module;
+                    if (!mod.isEnabled()) mod.enable();
+                } else {
+                    switch (resolved.action) {
+                        case EAT -> {
+                            var inv = com.voidclient.core.InventoryManager.getInstance();
+                            if (inv.hasFood() && inv.swapToFood()) {
+                                net.minecraft.client.MinecraftClient.getInstance().options.useKey.setPressed(true);
+                                // P1 TRUTH: scheduled release — a pressed key
+                                // with no release eats forever.
+                                com.voidclient.core.TaskScheduler.getInstance().schedule(() ->
+                                    net.minecraft.client.MinecraftClient.getInstance().options.useKey.setPressed(false), 40);
+                            }
+                        }
+                        case DEPOSIT, SORT -> {
+                            var inv = com.voidclient.core.InventoryManager.getInstance();
+                            inv.sortInventory();
+                            if (inv.getFreeSlots() < 4) inv.dropJunkItems();
+                        }
+                        case EQUIP_ARMOR -> ArmorService.equipBestArmor();
+                        case FISH -> FishService.getInstance().startFishing();
+                        case SMELT -> { /* craft-side; CrafterService handles on CRAFT */ }
+                        case COMBAT -> {
+                            var m = ModuleManager.getInstance().getModule("Kill Aura");
+                            if (m != null && !m.isEnabled()) m.enable();
+                        }
                     }
                 }
             } catch (Exception e) {
@@ -437,12 +450,18 @@ public class AIDecisionEngine {
 
         public void update() {
             lastContext = AIDecisionEngine.getInstance().getCurrentContext();
-            // Check if module is mid-action (e.g., PlayerController is swinging)
+            // P1 TRUTH (1.3): per-module busy state — a module is busy if
+            // IT is mid-action, not whatever the player's hand is doing.
+            // A module that is enabled and paused (mid-recovery) or one
+            // whose tick counter is actively advancing counts as busy;
+            // hand-swinging is only relevant for the module that swings
+            // (combat/interaction), approximated by a short action-window
+            // after this module's own lastActionTime.
             try {
-                var mc = net.minecraft.client.MinecraftClient.getInstance();
-                if (mc.player != null) {
-                    isBusy = mc.player.handSwinging || mc.player.isUsingItem();
-                }
+                long now = System.currentTimeMillis();
+                boolean actionWindow = now - lastActionTime < 1500 && successfulActions > 0;
+                boolean paused = module.isEnabled() && module.isPaused();
+                isBusy = paused || actionWindow;
             } catch (Exception ignored) {}
         }
 
@@ -661,15 +680,22 @@ public class AIDecisionEngine {
             lastPlayerX = player.getX();
             lastPlayerZ = player.getZ();
 
-            // C16: Container proximity
+            // C16: Container proximity — P1 TRUTH (1.3): actually count
+            // chests/barrels/shulkers within 16 blocks via the cached
+            // chunk scan (same path WorldUnderstanding's structure
+            // detection uses; 5s TTL cache keeps it cheap).
             try {
-                var scanner = WorldScanner.getInstance();
-                // Count chests/barrels within 16 blocks — use block scan
-                int containers = 0;
-                // Simplified: check if any chest block nearby via world scan
-                // We use getBlockState checks for performance
-            } catch (Exception ignored) {}
-            ctx.containerCount = 0; // placeholder, populated by WorldUnderstanding if available
+                var containers = WorldScanner.getInstance().findBlocksCached(
+                    player.getBlockPos(), 16,
+                    net.minecraft.block.Blocks.CHEST,
+                    net.minecraft.block.Blocks.TRAPPED_CHEST,
+                    net.minecraft.block.Blocks.BARREL,
+                    net.minecraft.block.Blocks.SHULKER_BOX,
+                    net.minecraft.block.Blocks.ENDER_CHEST);
+                ctx.containerCount = containers.size();
+            } catch (Exception ignored) {
+                ctx.containerCount = 0;
+            }
 
             ctx.timestamp = now;
 

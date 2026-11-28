@@ -1,6 +1,31 @@
 {
-  "version": "4.0.0",
+  "version": "5.1.0",
   "history": [
+    {
+      "version": "5.1.0",
+      "date": "2026-09-04",
+      "note": "VOIDFORGE: vanilla-exact container GUIs (recolored), white glint"
+    },
+    {
+      "version": "5.1.0",
+      "date": "2026-09-04",
+      "note": "VOIDFORGE"
+    },
+    {
+      "version": "5.1.0",
+      "date": "2026-09-04",
+      "note": "VOIDFORGE: vanilla-exact container GUIs (recolored), CombatGuard-era identity"
+    },
+    {
+      "version": "5.1.0",
+      "date": "2026-09-04",
+      "note": "VOIDFORGE: vanilla-exact container GUIs (recolored), CombatGuard-era identity"
+    },
+    {
+      "version": "5.0.0",
+      "date": "2026-09-03",
+      "note": "THE VOID identity: white accent on pure black (ONE_VOID_PLAN P4.3)"
+    },
     {
       "version": "4.0.0",
       "date": "2026-08-27",

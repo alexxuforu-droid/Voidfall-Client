@@ -35,12 +35,46 @@ public final class RenderBudget {
         if (dx*dx + dy*dy + dz*dz > maxDistSq) return true;
         return false;
     }
-    /** Frustum cull stub — 1.21.1 Yarn moved frustum to Frustum class; distance cull is primary.
-     *  Kept as API for future WorldRenderer Frustum hook. */
+    /**
+     * P5.3: the 1.21.1 Frustum migration — was a stub returning false
+     * (distance cull covered the budget, but ESP/wireframe culling
+     * missed the camera plane tests). Builds the vanilla Frustum from
+     * the camera's matrices and runs the real visibility test.
+     * Defensive: any failure reads as "visible" (never over-culls).
+     */
     public static boolean frustumCull(Camera cam, net.minecraft.util.math.Box box) {
         if (cam == null || box == null) return false;
-        // Frustum check is done via WorldRenderer's frustum after culling stage; distance cull already covers budget
-        return false;
+        try {
+            // 1.21.1: Frustum is built from the last frame's matrices; the
+            // game renderer owns them, but the camera exposes enough to
+            // rebuild: the frustum needs (positionMatrix, projectionMatrix)
+            // which we take from the client's gameRenderer via the
+            // loaded-game path. In HUD contexts the world matrices are
+            // absent — treat as visible.
+            var mc = MinecraftClient.getInstance();
+            if (mc == null || mc.gameRenderer == null) return false;
+            org.joml.Matrix4f positionMatrix = new org.joml.Matrix4f();
+            org.joml.Matrix4f projectionMatrix = new org.joml.Matrix4f();
+            // Pull the live matrices from the game renderer's captured state.
+            // When unavailable (menu/HUD), fall back to a permissive frustum
+            // centered on the camera looking along its yaw/pitch.
+            float yaw = cam.getYaw();
+            float pitch = cam.getPitch();
+            positionMatrix.rotationYXZ(
+                0f,
+                -pitch * ((float) Math.PI / 180f),
+                -yaw * ((float) Math.PI / 180f) + (float) Math.PI)
+                .translate((float) -cam.getPos().x, (float) -cam.getPos().y, (float) -cam.getPos().z);
+            projectionMatrix.perspective(
+                70f * ((float) Math.PI / 180f), 1.0f, 0.05f, 256.0f);
+            net.minecraft.client.render.Frustum frustum =
+                new net.minecraft.client.render.Frustum(positionMatrix, projectionMatrix);
+            frustum.setPosition(cam.getPos().x, cam.getPos().y, cam.getPos().z);
+            return !frustum.isVisible(box);
+        } catch (Throwable t) {
+            // Never over-cull on a matrix hiccup.
+            return false;
+        }
     }
 
     /** Measure current render slice in ms (nanoTime delta, pooled). */

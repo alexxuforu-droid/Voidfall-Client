@@ -21,6 +21,8 @@ public class AntiStuck {
     private BlockPos lastPosition;
     private int stuckTicks = 0;
     private boolean unstickAttemptsActive = false;
+    /** 5.1.0: the soft-cap pause replaces stopAll — modules resume on movement. */
+    private boolean pausedModules = false;
 
     private static AntiStuck instance;
 
@@ -62,19 +64,40 @@ public class AntiStuck {
             }
 
             if (stuckTicks >= GIVE_UP_AFTER_TICKS) {
-                VoidClientMod.LOGGER.error("AntiStuck: player stuck for 20s, stopping all modules");
-                moduleManager.stopAll();
+                // 5.1.0 VOIDFORGE: NO MORE stopAll(). A stuck player loses
+                // their automation at the worst moment — instead, pause the
+                // pathing/movement modules (they're the ones spinning),
+                // keep everything else running, auto-resume on movement.
+                VoidClientMod.LOGGER.warn("AntiStuck: player stuck for 20s — pausing movement automation (auto-resumes)");
+                pauseMovementModules(moduleManager);
                 PathFinder.getInstance().stopPathing();
-                notifyPlayer(client, "\u00a7c[Void] Anti-stuck: stopped all modules (player was stuck)");
-                reset();
+                notifyPlayer(client, "\u00a7e[Void] Anti-stuck: movement paused (walk a step to resume)");
             }
         } else {
             if (stuckTicks > UNSTICK_AFTER_TICKS / 2) {
                 VoidClientMod.LOGGER.info("AntiStuck: movement resumed");
             }
+            if (pausedModules) {
+                // Movement detected — restore everything we paused.
+                ModuleManager.getInstance().resumeAll();
+                pausedModules = false;
+                notifyPlayer(client, "\u00a7a[Void] Anti-stuck: resumed");
+            }
             reset();
             lastPosition = current;
         }
+    }
+
+    /** Pause only the modules that drive movement (the spinners). */
+    private void pauseMovementModules(ModuleManager mm) {
+        for (String name : new String[]{"Auto Miner", "Nuker", "Vein Miner",
+                "Auto Bridge", "Scaffold", "Goto", "Auto Tool"}) {
+            var m = mm.getModule(name);
+            if (m != null && m.isEnabled() && !m.isPaused()) {
+                m.pause();
+            }
+        }
+        pausedModules = true;
     }
 
     private void attemptUnstick(ClientPlayerEntity player) {

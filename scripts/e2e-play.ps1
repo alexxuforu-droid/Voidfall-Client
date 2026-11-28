@@ -4,8 +4,10 @@
 param([switch]$Launch)
 
 $ErrorActionPreference = "Continue"
-$root = "Z:\Roblox HACKER\Void client"
+$root = Split-Path -Parent $PSScriptRoot
 $lockPath = "$root\launcher-data\launcher.lock"
+$javaExe = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME "bin\java.exe" } else { (Get-Command java -ErrorAction SilentlyContinue).Source }
+if (-not $javaExe) { Write-Output "FATAL: java not found - set JAVA_HOME or put java on PATH"; exit 1 }
 
 Remove-Item $lockPath -Force -ErrorAction SilentlyContinue
 $p = Start-Process "$root\VoidfallLauncher.exe" -WorkingDirectory $root -PassThru
@@ -19,7 +21,7 @@ $base = "http://127.0.0.1:$port"
 
 # 1) configure settings (java path)
 $settings = @{
-    java         = "C:/Program Files/Eclipse Adoptium/jdk-21.0.9.10-hotspot/bin/java.exe"
+    java         = $javaExe
     ramMB        = 4096
     extraJvmArgs = ""
 } | ConvertTo-Json

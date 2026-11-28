@@ -27,7 +27,18 @@ public final class LlmPromptBuilder {
         sb.append("# Player context\n");
         sb.append(buildPlayerContext()).append("\n\n");
 
-        sb.append("# Available modules (the complete registry, all 28)\n");
+        // P2.7: WorldUnderstanding's W1-W12 scan summary — ores, caves,
+        // biome intel. The 969-LOC scanner was barely used before; this is
+        // the compressed read of what it knows. Defensive: absent headless.
+        try {
+            String wu = buildWorldSummary();
+            if (!wu.isBlank()) {
+                sb.append("# World knowledge (auto-scan)\n");
+                sb.append(wu).append("\n\n");
+            }
+        } catch (Throwable ignored) {}
+
+        sb.append("# Available modules (the complete registry)\n");
         // OBSIDIAN_HAND Wave 6 (ATLAS): the prompt previously listed ~18
         // module names from memory, several of which don't exist (Speed,
         // Sprint, TriggerBot, AutoArmor, AutoFish). This block is
@@ -36,7 +47,9 @@ public final class LlmPromptBuilder {
             var modMgr = com.voidclient.module.ModuleManager.getInstance();
             java.util.List<String> names = modMgr.getModuleNames();
             sb.append(String.join(", ", names)).append("\n");
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
+            // P2: Throwable (not Exception) — headless MC registry bootstrap
+            // throws NoClassDefFoundError, which must not kill the builder.
             sb.append("(module list unavailable)\n");
         }
         sb.append("Notable capabilities: VeinMiner (chops connected logs/ores), AutoTool (auto-equip best tool), Scaffold (walk-and-place blocks under feet), Freecam (camera detach), KillAura + Nuker (power 0-5).\n\n");
@@ -48,7 +61,9 @@ public final class LlmPromptBuilder {
         sb.append("# Craftable items (via CRAFT)\n");
         try {
             sb.append(String.join(", ", CrafterService.getInstance().getRecipeNames()));
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
+            // P2: registry bootstrap errors (NoClassDefFoundError) are
+            // caught — the recipe list is optional headless.
             sb.append("(recipe list unavailable)");
         }
         sb.append("\n\n");
@@ -103,49 +118,99 @@ public final class LlmPromptBuilder {
         sb.append("- ENGAGE_TARGET is ONLY for mobs the player explicitly names as hostile. For ambiguous targets (players, pets, villagers) return NO_OP with a reason instead.\n");
         sb.append("- MINE_BLOCK near a player waypoint named \"base\" (within 32 blocks) is refused by the orchestrator. If the player wants to mine there, tell them to move or rename the waypoint first.\n\n");
 
-        sb.append("# Actions (vocabulary)\n");
-        sb.append("- {\"action\":\"PLAN\",\"steps\":[<sub-action-json>, ...]}\n");
-        sb.append("- {\"action\":\"BUILD_STRUCTURE\",\"structure\":\"<name>\"}\n");
-        sb.append("- {\"action\":\"PLACE_BLOCK\",\"px\":<x>,\"py\":<y>,\"pz\":<z>,\"pblock\":\"<block_id>\"}\n");
-        sb.append("- {\"action\":\"GATHER_RESOURCE\",\"resource\":\"<name>\",\"amount\":<n>}\n");
-        sb.append("- {\"action\":\"MINE_BLOCK\",\"mblock\":\"<block_id>\",\"amount\":<n>,\"mx\":<x>,\"my\":<y>,\"mz\":<z>}\n");
-        sb.append("- {\"action\":\"MINE_TREE\",\"mtreeRadius\":<n>,\"mtreeCount\":<n>}\n");
-        sb.append("- {\"action\":\"COLLECT_DROPS\"}\n");
-        sb.append("- {\"action\":\"CRAFT\",\"craftItem\":\"<item_id>\",\"craftCount\":<n>}\n");
-        sb.append("- {\"action\":\"EAT\"}\n");
-        sb.append("- {\"action\":\"SLEEP\"}\n");
-        sb.append("- {\"action\":\"EQUIP_ARMOR\"}\n");
-        sb.append("- {\"action\":\"PATHFIND_TO\",\"target\":\"<x> <y> <z>\"}\n");
-        sb.append("- {\"action\":\"FOLLOW_PLAYER\",\"target\":\"<player_name>\"}\n");
-        sb.append("- {\"action\":\"ENGAGE_TARGET\",\"target\":\"<name_or_type>\"}\n");
-        sb.append("- {\"action\":\"GUARD_AREA\",\"radius\":<n>}\n");
-        sb.append("- {\"action\":\"FISH\"}\n");
-        sb.append("- {\"action\":\"BREED_ANIMALS\"}\n");
-        sb.append("- {\"action\":\"PREDICT\",\"predict_query\":\"<what-if>\",\"radius\":<depth 1-5>}\n");
-        // ARTISAN 1 (HANDS): the generic player verbs — compose them like a
-        // player presses buttons. Gated by the player's autonomy setting.
-        sb.append("- Generic player verbs (only when the player enabled them via /voidfall ai autonomy): "
-            + "{\"action\":\"ATTACK\"}, {\"action\":\"USE_ITEM\"}, {\"action\":\"INTERACT\"}, "
-            + "{\"action\":\"PLACE\",\"tx\":<x>,\"ty\":<y>,\"tz\":<z>}, {\"action\":\"DROP\",\"drop_all\":<bool>}, "
-            + "{\"action\":\"SELECT_SLOT\",\"slot\":<0-8>}, {\"action\":\"LOOK\",\"tx\":<x>,\"ty\":<y>,\"tz\":<z>}, "
-            + "{\"action\":\"JUMP\"}\n");
-        sb.append("- {\"action\":\"INSPECT_AREA\",\"inspect_radius\":<1-10>} — read-only area census; ALWAYS allowed. Use before PLACE/ornament suggestions.\n");
-        sb.append("- {\"action\":\"DETAIL_BUILD\"} — inspect + propose detail improvements (RIM/TRIM/FLOOR/LIGHT/SYMMETRY). The player's detail slider decides: TELL narrates, SUGGEST confirms, AUTO places lanterns. Structural rules always describe.\n");
-        // ARTISAN F4 (CIRCUIT): redstone intelligence, tier-gated by model quality.
-        sb.append("- {\"action\":\"INSPECT_CIRCUIT\",\"inspect_radius\":<1-10>} — read + diagnose existing redstone (requires a 7b+ class model).\n");
-        sb.append("- {\"action\":\"BUILD_CIRCUIT\",\"circuit_goal\":\"<goal>\",\"template_id\":\"<optional id>\"} — template-matched circuit plans, never freeform (requires a 12b+ class model). Ask /voidfall ai capability if unsure.\n");
+        sb.append("# Actions (vocabulary — numbered, one line each)\n");
+        // P2.7: compressed to one-liners (measured token drop frees context
+        // room for the memory window + world summary below).
+        sb.append("1. PLAN {steps:[<sub-action-json>,...]} — multi-step chains\n");
+        sb.append("2. BUILD_STRUCTURE {structure:\"<name>\"}\n");
+        sb.append("3. PLACE_BLOCK {px,py,pz,pblock}\n");
+        sb.append("4. GATHER_RESOURCE {resource:\"<name>\",amount}\n");
+        sb.append("5. MINE_BLOCK {mblock:\"<block_id>\",amount,mx,my,mz}\n");
+        sb.append("6. MINE_TREE {mtreeRadius,mtreeCount}\n");
+        sb.append("7. COLLECT_DROPS {}\n");
+        sb.append("8. CRAFT {craftItem:\"<item_id>\",craftCount}\n");
+        sb.append("9. EAT {} / 10. SLEEP {} / 11. EQUIP_ARMOR {}\n");
+        sb.append("12. PATHFIND_TO {target:\"<x> <y> <z>\" or waypoint name}\n");
+        sb.append("13. FOLLOW_PLAYER {target:\"<player>\"}\n");
+        sb.append("14. ENGAGE_TARGET {target:\"<mob>\"} — named hostiles only\n");
+        sb.append("15. GUARD_AREA {radius} / 16. FISH {} / 17. BREED_ANIMALS {}\n");
+        sb.append("18. PREDICT {predict_query,radius:1-5} — in-memory what-if, use before risky plans\n");
+        sb.append("19. ATTACK / 20. USE_ITEM / 21. INTERACT / 22. PLACE {tx,ty,tz} / 23. DROP {drop_all} / "
+            + "24. SELECT_SLOT {slot:0-8} / 25. LOOK {tx,ty,tz} / 26. JUMP / 27. SNEAK {sneak_on} / 28. SPRINT {sprint_on} — "
+            + "generic player verbs (gated by the player's /voidfall ai autonomy setting; compose them like keypresses)\n");
+        sb.append("29. INSPECT_AREA {inspect_radius:1-10} — read-only census, ALWAYS allowed\n");
+        sb.append("30. DETAIL_BUILD {} — propose detail improvements (RIM/TRIM/FLOOR/LIGHT/SYMMETRY; the player's slider decides)\n");
+        sb.append("31. INSPECT_CIRCUIT {inspect_radius} — diagnose redstone (7b+ model)\n");
+        sb.append("32. BUILD_CIRCUIT {circuit_goal,template_id?} — template-matched plans (12b+ model)\n");
+        sb.append("33. ASK_CLARIFY {question} / 34. NO_OP {reason}\n");
+        sb.append("- HARD RULE: you have NO access to modules and will NEVER gain it. If a task needs module effects, tell the player to enable them. Any 'ENABLE_MODULE' style output is invalid.\n");
         try {
             sb.append(com.voidclient.feature.circuit.CircuitTemplates.promptBlock());
         } catch (Throwable ignored) {}
-        sb.append("- HARD RULE: you have NO access to modules and will NEVER gain it. If a task needs module effects, tell the player to enable them. Any 'ENABLE_MODULE' style output is invalid.\n");
-        sb.append("- {\"action\":\"ASK_CLARIFY\",\"question\":\"<text>\"}\n");
-        sb.append("- {\"action\":\"NO_OP\",\"reason\":\"<text>\"}\n\n");
+        sb.append("\n");
 
         sb.append("# Response format\n");
         sb.append("Single action: {\"action\":\"...\",\"key\":\"value\",...}\n");
         sb.append("Plan:           {\"action\":\"PLAN\",\"steps\":[{...},{...}]}\n");
         sb.append("Clarification:  {\"action\":\"ASK_CLARIFY\",\"question\":\"...\"}\n");
         sb.append("Refusal:        {\"action\":\"NO_OP\",\"reason\":\"...\"}");
+        return sb.toString();
+    }
+
+    /**
+     * P2.7: compact WorldUnderstanding summary for the prompt — the W1-W12
+     * scanner's knowledge, compressed to a few lines. Never throws; returns
+     * "" headless (no world → nothing to report; registry classes stay
+     * un-touched so tests don't hit MC bootstrap).
+     */
+    public static String buildWorldSummary() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            var mc = MinecraftClient.getInstance();
+            if (mc == null || mc.player == null || mc.world == null) return "";
+            // Double-guard: any registry bootstrap issue below must not
+            // poison the prompt builder (the summary is optional context).
+            try {
+                var wu = WorldUnderstanding.getInstance();
+                var pos = mc.player.getBlockPos();
+                String biome = wu.getCurrentBiome();
+                if (biome != null && !biome.isBlank() && !"unknown".equals(biome)) {
+                    sb.append("- Biome: ").append(biome);
+                    // Optimal Y for the ores the scanner tracks.
+                    String oreY = wu.getOptimalYForOre("diamond", biome);
+                    if (oreY != null && !oreY.isBlank()) sb.append(" (diamond Y ").append(oreY).append(")");
+                    sb.append('\n');
+                }
+                try {
+                    var ores = wu.getKnownOres("diamond");
+                    if (ores != null && !ores.isEmpty()) {
+                        sb.append("- Known diamond veins: ").append(ores.size()).append('\n');
+                    }
+                } catch (Throwable ignored) {}
+                try {
+                    var caves = wu.getKnownCaves();
+                    if (caves != null && !caves.isEmpty()) {
+                        sb.append("- Known caves: ").append(caves.size()).append('\n');
+                    }
+                } catch (Throwable ignored) {}
+                try {
+                    var spawners = wu.getNearbySpawners(32);
+                    if (spawners != null && !spawners.isEmpty()) {
+                        sb.append("- Spawners within 32: ").append(spawners.size()).append('\n');
+                    }
+                } catch (Throwable ignored) {}
+                try {
+                    var entities = wu.getTrackedEntities();
+                    if (entities != null && !entities.isEmpty()) {
+                        sb.append("- Tracked entities: ").append(entities.size()).append('\n');
+                    }
+                } catch (Throwable ignored) {}
+            } catch (Throwable ignored) {
+                // WU unavailable headless — the summary is optional.
+            }
+        } catch (Throwable ignored) {
+            return "";
+        }
         return sb.toString();
     }
 

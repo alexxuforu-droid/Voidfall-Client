@@ -1,5 +1,5 @@
 # VOIDFRAME Phase B: fetch the last N game-log lines from the running launcher.
-$root = "Z:\Roblox HACKER\Void client"
+$root = Split-Path -Parent $PSScriptRoot
 $lock = Get-Content "$root\launcher-data\launcher.log" -Raw -ErrorAction SilentlyContinue
 # find the freshest launcher.lock port (process may be dead; logs are on disk too)
 $lockPath = "$root\launcher-data\launcher.lock"

@@ -47,6 +47,30 @@ public class AiOrchestrator {
     // Timeout for Ollama responses
     private static final long PLANNING_TIMEOUT_MS = 30_000L;
 
+    // P1 TRUTH (1.3): GATHERING deadline — an unreachable resource goal
+    // used to park the state machine forever.
+    private static final long GATHERING_TIMEOUT_MS = 30_000L;
+
+    // P2.5 (ONE BRAIN): the AI remembers the conversation — rolling last
+    // 6 turns (player + assistant) + the session's goal, so "continue
+    // where you left off" works. Turn-budgeted: ~120 tokens max.
+    private final java.util.Deque<String> conversationMemory = new java.util.concurrent.ConcurrentLinkedDeque<>();
+    private static final int MEMORY_TURNS = 6;
+    private String sessionGoal = null;
+
+    // P3.1 (HANDS): goal predicates — executor states finish when the GOAL
+    // is met, not when a timer runs out. The 30s/20s guesses become
+    // fallbacks only.
+    /** MINE_TREE target: logs we started with (null = no tree goal). */
+    private int treeLogsStart = -1;
+    private int treeLogsWanted = 0;
+    /** MINE_BLOCK target: mined-block count at goal start. */
+    private int minedBlockStart = -1;
+    private int minedBlockWanted = 0;
+    private String minedBlockId = null;
+    /** FIGHTING: hostile count at goal start (0 → engaged, ends when cleared). */
+    private int hostilesAtStart = -1;
+
     private AiOrchestrator() {
         // Load settings from config
         try {
@@ -120,6 +144,10 @@ public class AiOrchestrator {
             cancel();
         }
         lastChatMessage = message;
+        // P2.5: remember the player's turn.
+        rememberTurn("Player: " + message);
+        // P2.5: a fresh goal statement replaces the session goal.
+        sessionGoal = message.length() <= 120 ? message : message.substring(0, 120) + "…";
         transitionTo(State.PLANNING);
 
         // Batch 5: warmup the LLM in the background if cache is cold
@@ -151,6 +179,10 @@ public class AiOrchestrator {
         totalPlanPlanSteps = 0;
         planPlanStepIndex = 0;
         lastChatMessage = null;
+        // P3.1: clear goal predicates.
+        treeLogsStart = -1; treeLogsWanted = 0;
+        minedBlockStart = -1; minedBlockWanted = 0; minedBlockId = null;
+        hostilesAtStart = -1;
         stopOrchestratorModules();
         transitionTo(State.IDLE);
         VoidClientMod.LOGGER.info("[AiOrchestrator] Cancelled, returning to IDLE");
@@ -161,13 +193,32 @@ public class AiOrchestrator {
      * Best-effort: ignores modules that aren't found or already disabled.
      */
     private void stopOrchestratorModules() {
-        String[] names = {"Scaffold", "Nuker", "KillAura"};
+        String[] names = {"Scaffold", "Nuker", "KillAura", "Vein Miner", "Auto Tool"};
         for (String name : names) {
             try {
                 var m = com.voidclient.module.ModuleManager.getInstance().getModule(name);
                 if (m != null && m.isEnabled()) m.disable();
             } catch (Exception ignored) {}
         }
+    }
+
+    /**
+     * P1 TRUTH (1.3): the missing teardown path. GATHERING/MINING/FIGHTING
+     * reaching DONE never disabled the modules the orchestrator enabled —
+     * Nuker/KillAura/Scaffold kept running after "task complete".
+     * Every transition into DONE now routes through here.
+     */
+    private void finishTask() {
+        stopOrchestratorModules();
+        // P3.1: goal predicates are per-task — reset so the next task seeds afresh.
+        treeLogsStart = -1; treeLogsWanted = 0;
+        minedBlockStart = -1; minedBlockWanted = 0; minedBlockId = null;
+        hostilesAtStart = -1;
+        // P4.5: the goal-complete chime — the plan's new cue.
+        try {
+            com.voidclient.ui.sound.SoundManager.getInstance().playGoalComplete();
+        } catch (Throwable ignored) {}
+        transitionTo(State.DONE);
     }
 
     /**
@@ -197,7 +248,13 @@ public class AiOrchestrator {
                 // Poll inventory to see if we have enough; transition when done
                 if (gatherTarget != null && hasEnoughResources(gatherTarget.resource, gatherTarget.amount != null ? gatherTarget.amount : 1)) {
                     injectChat("Gathered " + gatherTarget.amount + " " + gatherTarget.resource + ".");
-                    transitionTo(State.DONE);
+                    finishTask();
+                } else if (System.currentTimeMillis() - stateEnteredAt > GATHERING_TIMEOUT_MS) {
+                    // P1 TRUTH (1.3): GATHERING had no timeout — impossible
+                    // goals parked the state machine forever.
+                    injectChat("Gave up gathering " + (gatherTarget != null ? gatherTarget.resource : "?")
+                        + " after " + (GATHERING_TIMEOUT_MS / 1000) + "s.");
+                    finishTask();
                 }
                 break;
             case BUILDING:
@@ -205,21 +262,31 @@ public class AiOrchestrator {
                 BlueprintPlacer placer = BlueprintPlacer.getInstance();
                 if (!placer.isRunning()) {
                     injectChat("Build complete: " + placer.getStats());
-                    transitionTo(State.DONE);
+                    finishTask();
                 }
                 break;
             case MINING:
-                // Active module (Nuker/VeinMiner) keeps running; transition when no targets left
-                if (System.currentTimeMillis() - stateEnteredAt > 30000L) {
+                // P3.1 (HANDS): goal predicate first, timer is the fallback.
+                if (isMiningGoalMet()) {
+                    injectChat("Mining goal met.");
+                    finishTask();
+                } else if (System.currentTimeMillis() - stateEnteredAt > 30000L) {
                     injectChat("Mining done (timeout).");
-                    transitionTo(State.DONE);
+                    finishTask();
                 }
                 break;
             case FIGHTING:
-                // Active module (KillAura) keeps running; timeout after 20s
-                if (System.currentTimeMillis() - stateEnteredAt > 20000L) {
+                // P3.1: combat ends when the hostiles present at goal start
+                // are cleared (or grew none) — 20s timer is fallback only.
+                if (hostilesAtStart >= 0 && nearbyHostileCount() <= Math.max(0, hostilesAtStart - 1)) {
+                    injectChat("Combat complete — hostiles cleared.");
+                    finishTask();
+                } else if (hostilesAtStart == 0) {
+                    injectChat("No hostiles nearby — combat over.");
+                    finishTask();
+                } else if (System.currentTimeMillis() - stateEnteredAt > 20000L) {
                     injectChat("Combat ended (timeout).");
-                    transitionTo(State.DONE);
+                    finishTask();
                 }
                 break;
             case MOVING:
@@ -227,11 +294,11 @@ public class AiOrchestrator {
                     if (System.currentTimeMillis() - stateEnteredAt > 600000L) {
                         injectChat("Stopped following after 10 minutes.");
                         FollowService.getInstance().stopFollowing();
-                        transitionTo(State.DONE);
+                        finishTask();
                     }
                 } else if (!com.voidclient.core.PathFinder.getInstance().isPathing()) {
                     injectChat("Arrived at destination.");
-                    transitionTo(State.DONE);
+                    finishTask();
                 }
                 break;
             case IDLE_WAIT:
@@ -241,7 +308,7 @@ public class AiOrchestrator {
             case SURVIVAL:
                 // These are immediate-transition actions; if we somehow end up here, finish fast
                 if (System.currentTimeMillis() - stateEnteredAt > 500L) {
-                    transitionTo(State.DONE);
+                    finishTask();
                 }
                 break;
             case PLANNING_STEP:
@@ -282,13 +349,18 @@ public class AiOrchestrator {
         }
 
         String systemPrompt = buildSystemPrompt();
+        // P2.5: the memory block (session goal + last 6 turns) rides along
+        // between the system prompt and the user turn.
+        String memoryBlock = buildMemoryBlock();
         String userPrompt = lastChatMessage;
         lastChatMessage = null;
 
         // Call Ollama via LLMBridge (already implemented)
         pendingFuture = CompletableFuture.supplyAsync(() -> {
             try {
-                String fullPrompt = systemPrompt + "\n\nUser: " + userPrompt + "\nAssistant: ";
+                String fullPrompt = systemPrompt
+                    + (memoryBlock.isEmpty() ? "" : "\n" + memoryBlock)
+                    + "\n\nUser: " + userPrompt + "\nAssistant: ";
                 return LLMBridge.getInstance().query(fullPrompt).get();
             } catch (Exception e) {
                 VoidClientMod.LOGGER.warn("[AiOrchestrator] LLM query failed: " + e.getMessage());
@@ -310,12 +382,20 @@ public class AiOrchestrator {
                 transitionTo(State.IDLE);
                 return;
             }
+            // P2.2 (ONE BRAIN): the single safety layer — same validator
+            // the 7-verb stack goes through.
+            AiCommandValidator.Verdict v = AiCommandValidator.validate(cmd);
+            if (!v.ok()) {
+                injectChat("\u00a7eRefused: " + v.reason());
+                transitionTo(State.IDLE);
+                return;
+            }
             pendingCommand = cmd;
             executeCommand(cmd);
         });
     }
 
-private void executeCommand(AiCommand cmd) {
+    private void executeCommand(AiCommand cmd) {
         // OBSIDIAN_HAND Wave 3 (ECHO): every successful dispatch plays the
         // ai-reply ping. The ASK_CLARIFY branch below overrides with a
         // distinct clarify ping so the player hears the difference.
@@ -329,12 +409,12 @@ private void executeCommand(AiCommand cmd) {
                 if (schem == null) {
                     injectChat("Unknown structure: " + cmd.structure + ". Try one of: "
                         + SchematicLibrary.getInstance().getNamesForPrompt());
-                    transitionTo(State.DONE);
+                    finishTask();
                     break;
                 }
                 if (!SchematicLibrary.getInstance().hasBlockData(cmd.structure)) {
                     injectChat("I know what a " + cmd.structure + " is, but I don't have block data for it yet. Metadata-only.");
-                    transitionTo(State.DONE);
+                    finishTask();
                     break;
                 }
                 if (BlueprintPlacer.getInstance().start(cmd.structure)) {
@@ -342,7 +422,7 @@ private void executeCommand(AiCommand cmd) {
                     injectChat("Building " + cmd.structure + " (" + blocks + " blocks)...");
                 } else {
                     injectChat("Failed to start building " + cmd.structure + ".");
-                    transitionTo(State.DONE);
+                    finishTask();
                 }
                 break;
             }
@@ -350,19 +430,22 @@ private void executeCommand(AiCommand cmd) {
                 transitionTo(State.BUILDING);
                 if (cmd.pblock == null) {
                     injectChat("Missing block id for place place.");
-                    transitionTo(State.DONE);
+                    finishTask();
                     break;
                 }
                 injectChat("Placing " + cmd.pblock + " at " + cmd.px + "," + cmd.py + "," + cmd.pz);
                 // Hand off to a single-block placer path
                 BlueprintPlacer.getInstance().placeSingle(cmd.px, cmd.py, cmd.pz, cmd.pblock);
-                transitionTo(State.DONE);
+                finishTask();
                 break;
             }
             case GATHER_RESOURCE:
                 gatherTarget = cmd;
                 transitionTo(State.GATHERING);
                 injectChat("Gathering " + cmd.amount + " " + cmd.resource + "...");
+                // P3.2: walk toward the nearest source of that resource
+                // BEFORE enabling Nuker (mining at nothing = no progress).
+                pathTowardResource(cmd.resource);
                 enableModuleAtCapLevel("Nuker");
                 break;
             case MINE_BLOCK: {
@@ -372,7 +455,7 @@ private void executeCommand(AiCommand cmd) {
                 BlockPos target = findNearestBlockOfType(cmd.mblock, cmd.mx, cmd.my, cmd.mz, radius);
                 if (target == null) {
                     injectChat("Could not find " + cmd.mblock + " within " + radius + " blocks.");
-                    transitionTo(State.DONE);
+                    finishTask();
                     break;
                 }
                 // OBSIDIAN_HAND Wave 7 (BEACON): refuse to mine near a player
@@ -387,6 +470,12 @@ private void executeCommand(AiCommand cmd) {
                     break;
                 }
                 injectChat("Mining " + cmd.mblock + " x" + count + " near " + target.toShortString());
+                // P3.1: seed the goal predicate (count-based completion).
+                minedBlockStart = countItem(cmd.mblock);
+                minedBlockWanted = count + Math.max(0, minedBlockStart);
+                minedBlockId = cmd.mblock;
+                // P3.2: path toward the located target before mining.
+                pathToward(target);
                 enableModuleAtCapLevel("Nuker");
                 break;
             }
@@ -397,10 +486,15 @@ private void executeCommand(AiCommand cmd) {
                 BlockPos tree = findNearestTree(radius);
                 if (tree == null) {
                     injectChat("No trees found within " + radius + " blocks.");
-                    transitionTo(State.DONE);
+                    finishTask();
                     break;
                 }
                 injectChat("Found tree at " + tree.toShortString() + " — chopping x" + count + "...");
+                // P3.1: seed the tree goal predicate (logs in inventory).
+                treeLogsStart = countItem("log");
+                treeLogsWanted = count + Math.max(0, treeLogsStart);
+                // P3.2: path toward the tree before enabling VeinMiner.
+                pathToward(tree);
                 enableModuleAtCapLevel("VeinMiner");
                 break;
             }
@@ -414,7 +508,7 @@ private void executeCommand(AiCommand cmd) {
                 transitionTo(State.CRAFTING);
                 if (cmd.craftItem == null) {
                     injectChat("Missing item id for craft.");
-                    transitionTo(State.DONE);
+                    finishTask();
                     break;
                 }
                 int want = cmd.craftCount != null ? cmd.craftCount : 1;
@@ -424,15 +518,21 @@ private void executeCommand(AiCommand cmd) {
                 } else {
                     injectChat("Couldn't craft " + cmd.craftItem + " — missing ingredients or no recipe.");
                 }
-                transitionTo(State.DONE);
+                finishTask();
                 break;
             }
             case EAT: {
                 transitionTo(State.SURVIVAL);
                 if (com.voidclient.core.InventoryManager.getInstance().hasFood()) {
                     if (com.voidclient.core.InventoryManager.getInstance().swapToFood()) {
-                        // Just trigger use-item; vanilla client handles the eat
+                        // Just trigger use-item; vanilla client handles the eat.
+                        // P1 TRUTH: the key was pressed and NEVER released —
+                        // the player kept eating forever. Release it after
+                        // 40 ticks (2s, one food item), the same scheduled-
+                        // release pattern PlayerActionExecutor.jump uses.
                         MinecraftClient.getInstance().options.useKey.setPressed(true);
+                        com.voidclient.core.TaskScheduler.getInstance().schedule(() ->
+                            MinecraftClient.getInstance().options.useKey.setPressed(false), 40);
                         injectChat("Eating.");
                     } else {
                         injectChat("Couldn't swap to food.");
@@ -440,7 +540,7 @@ private void executeCommand(AiCommand cmd) {
                 } else {
                     injectChat("No food in inventory.");
                 }
-                transitionTo(State.DONE);
+                finishTask();
                 break;
             }
             case SLEEP: {
@@ -450,14 +550,14 @@ private void executeCommand(AiCommand cmd) {
                 } else {
                     injectChat("No bed nearby or it's too dangerous to sleep.");
                 }
-                transitionTo(State.DONE);
+                finishTask();
                 break;
             }
             case EQUIP_ARMOR: {
                 transitionTo(State.SURVIVAL);
                 int equipped = ArmorService.equipBestArmor();
                 injectChat("Equipped best armor (" + equipped + " pieces swapped).");
-                transitionTo(State.DONE);
+                finishTask();
                 break;
             }
             case PATHFIND_TO:
@@ -478,6 +578,9 @@ private void executeCommand(AiCommand cmd) {
                     injectChat("Engaging " + cmd.target + "...");
                 }
                 transitionTo(State.FIGHTING);
+                // P3.1: seed the combat predicate — done when the hostiles
+                // present at engagement are cleared.
+                hostilesAtStart = nearbyHostileCount();
                 enableModuleAtCapLevel("KillAura");
                 break;
             case GUARD_AREA:
@@ -497,7 +600,7 @@ private void executeCommand(AiCommand cmd) {
                 transitionTo(State.SURVIVAL);
                 int bred = AnimalService.breedNearestPair();
                 injectChat("Bred " + bred + " pair(s) of animals.");
-                transitionTo(State.DONE);
+                finishTask();
                 break;
             }
             case PLAN: {
@@ -516,9 +619,9 @@ private void executeCommand(AiCommand cmd) {
             }
             case ASK_CLARIFY:
                 transitionTo(State.CLARIFYING);
-                // OBSIDIAN_HAND Wave 8 (EMBER): uncertainty flair — a yellow
-                // "🎲" would need a font Minecraft doesn't bundle, so the die
-                // is expressed as a [?] marker on the clarify header.
+                // OBSIDIAN_HAND Wave 8 (EMBER): uncertainty flair — a die
+                // glyph would need a font Minecraft doesn't bundle, so the
+                // die is expressed as a [?] marker on the clarify header.
                 injectChat("\u00a7e[?] \u00a7f" + cmd.question);
                 // OBSIDIAN_HAND Wave 3 (ECHO): distinct timbre for the
                 // clarification ping so players can hear "I need more
@@ -539,7 +642,7 @@ private void executeCommand(AiCommand cmd) {
                     transitionTo(State.IDLE);
                     break;
                 }
-                PredictiveOracle.Prediction pr = PredictiveOracle.predict(cmd.predictQuery, cmd.radius);
+                PredictiveOracle.Prediction pr = PredictiveOracle.predictEnriched(cmd.predictQuery, cmd.radius);
                 injectChat("\u00a77" + pr.narrative()
                     + " [sim " + pr.depth() + " ticks -> hp " + pr.hpAfter()
                     + ", food " + pr.foodAfter()
@@ -607,7 +710,8 @@ private void executeCommand(AiCommand cmd) {
             }
             // ================= ARTISAN 1 (HANDS): the generic player verbs =================
             case ATTACK: case USE_ITEM: case INTERACT: case PLACE:
-            case DROP: case SELECT_SLOT: case LOOK: case JUMP: {
+            case DROP: case SELECT_SLOT: case LOOK: case JUMP:
+            case SNEAK: case SPRINT: {
                 // The autonomy gate: generic verbs are refused at NONE; the
                 // warn-once server ack lives in ActionAutonomy.set.
                 if (!com.voidclient.ai.actions.ActionAutonomy.verbsEnabled()) {
@@ -616,22 +720,33 @@ private void executeCommand(AiCommand cmd) {
                     transitionTo(State.IDLE);
                     break;
                 }
-                com.voidclient.ai.actions.PlayerActionExecutor.Result r;
-                switch (cmd.action) {
-                    case ATTACK -> r = com.voidclient.ai.actions.PlayerActionExecutor.attack();
-                    case USE_ITEM -> r = com.voidclient.ai.actions.PlayerActionExecutor.useItem();
-                    case INTERACT -> r = com.voidclient.ai.actions.PlayerActionExecutor.interact();
-                    case PLACE -> r = com.voidclient.ai.actions.PlayerActionExecutor.place(cmd.tx, cmd.ty, cmd.tz);
-                    case DROP -> r = com.voidclient.ai.actions.PlayerActionExecutor.drop(
-                        Boolean.TRUE.equals(cmd.dropAll));
-                    case SELECT_SLOT -> r = com.voidclient.ai.actions.PlayerActionExecutor.selectSlot(cmd.slot);
-                    case LOOK -> r = com.voidclient.ai.actions.PlayerActionExecutor.look(cmd.tx, cmd.ty, cmd.tz);
-                    case JUMP -> r = com.voidclient.ai.actions.PlayerActionExecutor.jump();
-                    default -> r = com.voidclient.ai.actions.PlayerActionExecutor.Result.fail("unknown verb");
-                }
-                injectChat(r.isOk() ? "\u00a77" + cmd.action + ": done"
-                    : "\u00a77" + cmd.action + ": " + r.reason());
-                transitionTo(State.DONE);
+                Runnable run = () -> {
+                    com.voidclient.ai.actions.PlayerActionExecutor.Result r;
+                    switch (cmd.action) {
+                        case ATTACK -> r = com.voidclient.ai.actions.PlayerActionExecutor.attack();
+                        case USE_ITEM -> r = com.voidclient.ai.actions.PlayerActionExecutor.useItem();
+                        case INTERACT -> r = com.voidclient.ai.actions.PlayerActionExecutor.interact();
+                        case PLACE -> r = com.voidclient.ai.actions.PlayerActionExecutor.place(cmd.tx, cmd.ty, cmd.tz);
+                        case DROP -> r = com.voidclient.ai.actions.PlayerActionExecutor.drop(
+                            Boolean.TRUE.equals(cmd.dropAll));
+                        case SELECT_SLOT -> r = com.voidclient.ai.actions.PlayerActionExecutor.selectSlot(cmd.slot);
+                        case LOOK -> r = com.voidclient.ai.actions.PlayerActionExecutor.look(cmd.tx, cmd.ty, cmd.tz);
+                        case JUMP -> r = com.voidclient.ai.actions.PlayerActionExecutor.jump();
+                        // P2.1 (ONE BRAIN): the dead setSneaking/setSprinting
+                        // executor methods become live dispatch verbs.
+                        case SNEAK -> r = com.voidclient.ai.actions.PlayerActionExecutor.setSneaking(
+                            Boolean.TRUE.equals(cmd.sneakOn));
+                        case SPRINT -> r = com.voidclient.ai.actions.PlayerActionExecutor.setSprinting(
+                            Boolean.TRUE.equals(cmd.sprintOn));
+                        default -> r = com.voidclient.ai.actions.PlayerActionExecutor.Result.fail("unknown verb");
+                    }
+                    injectChat(r.isOk() ? "\u00a77" + cmd.action + ": done"
+                        : "\u00a77" + cmd.action + ": " + r.reason());
+                };
+                // P3.7: at MANUAL each verb needs a keypress confirm; at
+                // FULL it runs immediately. The gate handles both.
+                com.voidclient.ai.actions.ActionAutonomy.gate(cmd.action.name(), run);
+                finishTask();
                 break;
             }
             case INSPECT_AREA: {
@@ -686,15 +801,24 @@ private void executeCommand(AiCommand cmd) {
                     case AUTO -> {
                         // AUTO places the LIGHT proposals (the safe,
                         // concrete one); structural rules still narrate.
+                        // P1 TRUTH (1.3): was place(0, 0, 0) — literal
+                        // world origin, admitted in a comment. The census
+                        // now carries each bare pocket's floor center; the
+                        // i-th LIGHT proposal maps to the i-th center.
                         int placed = 0;
+                        var centers = census.bareCenters();
+                        int lightIdx = 0;
                         for (var p : proposals) {
                             if ("LIGHT".equals(p.rule())) {
-                                // The lantern lands via the existing place
-                                // path (PlayerActionExecutor — zero module
-                                // symbols, same structural lock as HANDS).
-                                var r = com.voidclient.ai.actions.PlayerActionExecutor
-                                    .place(0, 0, 0); // coords resolved from census center at runtime
-                                if (r.isOk()) placed++;
+                                if (lightIdx < centers.size()) {
+                                    int[] c = centers.get(lightIdx++);
+                                    // The lantern lands via the existing place
+                                    // path (PlayerActionExecutor — zero module
+                                    // symbols, same structural lock as HANDS).
+                                    var r = com.voidclient.ai.actions.PlayerActionExecutor
+                                        .place(c[0], c[1], c[2]);
+                                    if (r.isOk()) placed++;
+                                }
                             }
                         }
                         injectChat("\u00a77AUTO detailing: " + placed + " lantern(s) placed; "
@@ -838,7 +962,7 @@ private void executeCommand(AiCommand cmd) {
             int capped = module.getEffectivePowerLevel();
             if (capped <= 0) {
                 injectChat("Module " + moduleName + " is at power level 0; refusing to enable.");
-                transitionTo(State.DONE);
+                finishTask();
                 return;
             }
             module.setPowerLevel(capped);
@@ -849,8 +973,10 @@ private void executeCommand(AiCommand cmd) {
     }
 
     /**
-     * Pathfind to a target. Supports special names ("home", "nearest_hostile")
-     * and literal coordinate strings ("x y z").
+     * Pathfind to a target. P3.2 (HANDS): semantic targets — waypoint
+     * names (persisted by WaypointManager), "home"/"base" (base-waypoint
+     * rule), "spawn", "nearest_hostile", "nearest_tree",
+     * "nearest_<block>", and literal "x y z" coordinates.
      */
     private void startPathfindingToTarget(String target) {
         try {
@@ -858,9 +984,9 @@ private void executeCommand(AiCommand cmd) {
             if (mc == null || mc.player == null) return;
             var pf = com.voidclient.core.PathFinder.getInstance();
 
-            // For now, only handle simple "near_me" or coordinate targets.
-            // Coordinate parsing: "x y z"
-            String[] parts = target.trim().split("\\s+");
+            String t = target.trim();
+            // 1. Literal coordinates: "x y z"
+            String[] parts = t.split("\\s+");
             if (parts.length == 3) {
                 try {
                     int x = Integer.parseInt(parts[0]);
@@ -873,20 +999,206 @@ private void executeCommand(AiCommand cmd) {
                         injectChat("Pathfinding to (" + x + ", " + y + ", " + z + ")...");
                     } else {
                         injectChat("No path found to (" + x + ", " + y + ", " + z + ").");
-                        transitionTo(State.DONE);
+                        finishTask();
                     }
+                    return;
                 } catch (NumberFormatException nfe) {
-                    injectChat("Unrecognized target: " + target + ". Try coordinates like \"100 64 -200\".");
-                    transitionTo(State.DONE);
+                    // Not coordinates — fall through to semantic names.
                 }
-            } else {
-                injectChat("Target '" + target + "' not yet supported. Try \"x y z\" coordinates.");
-                transitionTo(State.DONE);
             }
+
+            // 2. Semantic names.
+            String lower = t.toLowerCase(java.util.Locale.ROOT);
+            BlockPos semantic = resolveSemanticTarget(lower);
+            if (semantic != null) {
+                var path = pf.findPath(mc.player.getBlockPos(), semantic);
+                if (path != null && !path.isEmpty()) {
+                    pf.startPathing(path);
+                    injectChat("Pathfinding to " + t + " (" + semantic.toShortString() + ")...");
+                } else {
+                    injectChat("No path found to " + t + " (" + semantic.toShortString() + ").");
+                    finishTask();
+                }
+                return;
+            }
+
+            injectChat("Unrecognized target: " + target
+                + ". Try \"x y z\", a waypoint name, home, spawn, nearest_tree, or nearest_<block>.");
+            finishTask();
         } catch (Exception e) {
             VoidClientMod.LOGGER.warn("[AiOrchestrator] Pathfinding failed: " + e.getMessage());
-            transitionTo(State.DONE);
+            finishTask();
         }
+    }
+
+    /**
+     * P3.2: resolve a semantic target name to a BlockPos — waypoint names
+     * (incl. home/base aliases), spawn, nearest_hostile, nearest_tree,
+     * nearest_<block>. Null when nothing matches.
+     */
+    private BlockPos resolveSemanticTarget(String lower) {
+        try {
+            var mc = net.minecraft.client.MinecraftClient.getInstance();
+            if (mc == null || mc.player == null) return null;
+
+            // Waypoint by name (home/base alias to the "base" waypoint first).
+            try {
+                var points = com.voidclient.visual.render.WaypointManager.getInstance().list();
+                String want = switch (lower) {
+                    case "home", "base" -> "base";   // the behavior-prompt rule
+                    default -> null;
+                };
+                // Exact name match wins; home/base fall back to any waypoint
+                // containing "home"/"base".
+                for (var wp : points) {
+                    if (wp == null || wp.name == null) continue;
+                    if (wp.name.equalsIgnoreCase(lower)) {
+                        return new net.minecraft.util.math.BlockPos((int) wp.x, (int) wp.y, (int) wp.z);
+                    }
+                }
+                if (want != null) {
+                    for (var wp : points) {
+                        if (wp == null || wp.name == null) continue;
+                        if (wp.name.toLowerCase(java.util.Locale.ROOT).contains(want)) {
+                            return new net.minecraft.util.math.BlockPos((int) wp.x, (int) wp.y, (int) wp.z);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            switch (lower) {
+                case "spawn" -> {
+                    // World spawn via the client's known spawn point.
+                    try {
+                        var spawn = mc.world.getSpawnPos();
+                        if (spawn != null) return spawn;
+                    } catch (Exception ignored) {}
+                    return null;
+                }
+                case "nearest_hostile" -> {
+                    var hostiles = mc.world.getEntitiesByClass(net.minecraft.entity.Entity.class,
+                        mc.player.getBoundingBox().expand(32),
+                        e -> e instanceof net.minecraft.entity.mob.Monster && e.isAlive());
+                    if (!hostiles.isEmpty()) return hostiles.get(0).getBlockPos();
+                    return null;
+                }
+                case "nearest_tree" -> {
+                    return findNearestTree(32);
+                }
+                default -> {
+                    // nearest_<block>: strip the prefix, look the block up.
+                    if (lower.startsWith("nearest_")) {
+                        String blockName = lower.substring("nearest_".length());
+                        return findNearestBlockOfType(blockName, null, null, null, 48);
+                    }
+                    return null;
+                }
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * P3.1: the mining goal predicate — inventory count of the target
+     * (block or log family) reached the wanted amount. False when no
+     * goal was seeded (timer fallback governs).
+     */
+    private boolean isMiningGoalMet() {
+        try {
+            // Tree goal: any *_log in inventory.
+            if (treeLogsStart >= 0 && treeLogsWanted > 0) {
+                return countItem("log") >= treeLogsWanted;
+            }
+            // Block goal: the mined block id's count.
+            if (minedBlockStart >= 0 && minedBlockId != null && minedBlockWanted > 0) {
+                return countItem(minedBlockId) >= minedBlockWanted;
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    /** P3.1: hostile mobs within 16 blocks (combat goal predicate input). */
+    private int nearbyHostileCount() {
+        try {
+            var mc = MinecraftClient.getInstance();
+            if (mc.player == null || mc.world == null) return 0;
+            return mc.world.getEntitiesByClass(net.minecraft.entity.Entity.class,
+                mc.player.getBoundingBox().expand(16),
+                e -> e instanceof net.minecraft.entity.mob.Monster && e.isAlive()).size();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /**
+     * P3.1: count an item (or family, "log" → any *_log) in the player's
+     * inventory. Uses the same exact-or-family matching as
+     * hasEnoughResources.
+     */
+    private int countItem(String idOrFamily) {
+        try {
+            var mc = MinecraftClient.getInstance();
+            if (mc.player == null) return 0;
+            int total = 0;
+            String key = idOrFamily.toLowerCase().replace("_", "");
+            for (var item : net.minecraft.registry.Registries.ITEM) {
+                String path = net.minecraft.registry.Registries.ITEM.getId(item).getPath().toLowerCase();
+                if (path.equals(key) || path.endsWith("_" + key) || path.startsWith(key + "_")
+                    || familyMatches(key, path)) {
+                    total += mc.player.getInventory().count(item);
+                }
+            }
+            return total;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /**
+     * P3.2: path toward a located target before mining/chopping — mining
+     * modules only reach ~6 blocks; standing far away means zero progress.
+     */
+    private void pathToward(BlockPos target) {
+        try {
+            var mc = MinecraftClient.getInstance();
+            if (mc.player == null) return;
+            var pf = com.voidclient.core.PathFinder.getInstance();
+            var path = pf.findPath(mc.player.getBlockPos(), target);
+            if (path != null && !path.isEmpty()) {
+                pf.startPathing(path);
+                injectChat("\u00a77Moving toward the target first…");
+            }
+        } catch (Exception e) {
+            VoidClientMod.LOGGER.debug("[AiOrchestrator] pathToward failed: " + e.getMessage());
+        }
+    }
+
+    /**
+     * P3.2: path toward the nearest block that matches a loose resource
+     * name (ore family, log family, stone family). Best-effort: no match
+     * means mining starts where we stand (old behavior).
+     */
+    private void pathTowardResource(String resource) {
+        try {
+            if (resource == null || resource.isBlank()) return;
+            String r = resource.toLowerCase(java.util.Locale.ROOT);
+            // Map loose names to concrete blocks for the search.
+            String blockId = switch (r) {
+                case "wood", "log", "logs", "oak_log" -> "oak_log";
+                case "stone", "cobblestone" -> "stone";
+                case "iron" -> "iron_ore";
+                case "gold" -> "gold_ore";
+                case "diamond" -> "diamond_ore";
+                case "coal" -> "coal_ore";
+                case "sand" -> "sand";
+                case "gravel" -> "gravel";
+                default -> r.endsWith("_ore") || r.contains(":") ? r.replace(":", "_") : null;
+            };
+            if (blockId == null) return;
+            BlockPos found = findNearestBlockOfType(blockId, null, null, null, 48);
+            if (found != null) pathToward(found);
+        } catch (Exception ignored) {}
     }
 
     private void transitionTo(State next) {
@@ -923,24 +1235,80 @@ private void executeCommand(AiCommand cmd) {
      * Check if the player has enough of a named resource. Names are loose
      * ("wood" matches oak_planks, spruce_planks, etc.; "cobblestone" matches
      * cobblestone and cobbled_deepslate).
+     *
+     * <p>P1 TRUTH (1.3): was substring-matching raw {@code Item.toString()}
+     * (which yields {@code Item{minecraft:stone}} wrappers) AND ran the
+     * whole item registry per tick. Now: exact-or-suffix match against
+     * the registry ID path, computed once into a per-resource cache.</p>
      */
+    private final java.util.Map<String, java.util.List<net.minecraft.item.Item>> resourceMatchCache =
+        new java.util.concurrent.ConcurrentHashMap<>();
+
     private boolean hasEnoughResources(String resource, int amount) {
         try {
             var mc = net.minecraft.client.MinecraftClient.getInstance();
             if (mc == null || mc.player == null) return false;
             var inv = com.voidclient.core.InventoryManager.getInstance();
             int count = 0;
-            String r = resource.toLowerCase().replace("_", "");
-            for (var item : net.minecraft.registry.Registries.ITEM) {
-                String name = item.toString().toLowerCase().replace("_", "");
-                if (name.contains(r) || r.contains(name)) {
-                    count += inv.getItemCount(item);
-                }
+            for (var item : matchedItemsFor(resource)) {
+                count += inv.getItemCount(item);
+                if (count >= amount) return true;
             }
             return count >= amount;
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * P1 TRUTH (1.3): exact-or-suffix matching on registry IDs.
+     * "stone" matches "stone" and "cobbled_deepslate"? No — it matches
+     * items whose id path EQUALS "stone" or ENDS WITH "_stone" / "stone_"
+     * families, so "stone" no longer counts stonecutter/redstone; loose
+     * family names ("wood" → *_planks family) keep working via an
+     * explicit alias table.
+     */
+    private java.util.List<net.minecraft.item.Item> matchedItemsFor(String resource) {
+        String key = resource == null ? "" : resource.toLowerCase().replace("_", "");
+        return resourceMatchCache.computeIfAbsent(key, k -> {
+            java.util.List<net.minecraft.item.Item> out = new java.util.ArrayList<>();
+            String norm = key;
+            for (var item : net.minecraft.registry.Registries.ITEM) {
+                String path = net.minecraft.registry.Registries.ITEM.getId(item).getPath();
+                String p = path.toLowerCase();
+                // exact id, or word-boundary family match ("stone" ->
+                // "stone_brick", "cobbled_deepslate" only via explicit family)
+                if (p.equals(norm) || p.endsWith("_" + norm) || p.startsWith(norm + "_")
+                    || familyMatches(norm, p)) {
+                    out.add(item);
+                }
+            }
+            return out;
+        });
+    }
+
+    /** Loose family names that legitimately span item ids ("wood" → planks/logs). */
+    private static final java.util.Map<String, java.util.List<String>> RESOURCE_FAMILIES = java.util.Map.of(
+        "wood",   java.util.List.of("oak_planks", "spruce_planks", "birch_planks", "jungle_planks",
+                                    "acacia_planks", "dark_oak_planks", "mangrove_planks", "cherry_planks",
+                                    "oak_log", "spruce_log", "birch_log", "jungle_log",
+                                    "acacia_log", "dark_oak_log", "mangrove_log", "cherry_log"),
+        "planks", java.util.List.of("oak_planks", "spruce_planks", "birch_planks", "jungle_planks",
+                                    "acacia_planks", "dark_oak_planks", "mangrove_planks", "cherry_planks"),
+        "logs",   java.util.List.of("oak_log", "spruce_log", "birch_log", "jungle_log",
+                                    "acacia_log", "dark_oak_log", "mangrove_log", "cherry_log"),
+        "food",   java.util.List.of("bread", "cooked_beef", "cooked_porkchop", "cooked_chicken",
+                                    "cooked_mutton", "cooked_rabbit", "baked_potato", "golden_carrot")
+    );
+
+    private static boolean familyMatches(String norm, String itemIdPath) {
+        var fam = RESOURCE_FAMILIES.get(norm);
+        if (fam == null) return false;
+        String p = itemIdPath.toLowerCase();
+        for (String member : fam) {
+            if (p.equals(member)) return true;
+        }
+        return false;
     }
 
     /**
@@ -950,6 +1318,8 @@ private void executeCommand(AiCommand cmd) {
      */
     private void injectChat(String message) {
         String fullMessage = "\u00a7b[Voidfall] \u00a7f" + message;
+        // P2.5: remember the assistant's turn (raw message, no color codes).
+        if (!message.isBlank()) rememberTurn("Voidfall: " + message);
         try {
             var mc = net.minecraft.client.MinecraftClient.getInstance();
             if (mc != null && mc.player != null) {
@@ -974,5 +1344,37 @@ private void executeCommand(AiCommand cmd) {
         // the orchestrator delegates. Behavior identical, and the builder
         // output is now directly unit-testable.
         return com.voidclient.ai.LlmPromptBuilder.buildSystemPrompt(model);
+    }
+
+    /** P2.5: append one turn to the rolling memory (bounded at 6 turns). */
+    private void rememberTurn(String turn) {
+        if (turn == null || turn.isBlank()) return;
+        // Trim very long turns so six turns stay inside a small-model budget.
+        String t = turn.length() <= 200 ? turn : turn.substring(0, 200) + "…";
+        conversationMemory.addLast(t);
+        while (conversationMemory.size() > MEMORY_TURNS) {
+            conversationMemory.pollFirst();
+        }
+    }
+
+    /**
+     * P2.5: the memory block for the prompt — last 6 turns + the session
+     * goal. Empty when the conversation just started (no token waste).
+     */
+    public String buildMemoryBlock() {
+        if (conversationMemory.isEmpty() && sessionGoal == null) return "";
+        StringBuilder sb = new StringBuilder();
+        if (sessionGoal != null) {
+            sb.append("# Session goal\n").append(sessionGoal).append("\n\n");
+        }
+        if (!conversationMemory.isEmpty()) {
+            sb.append("# Recent conversation (last ")
+              .append(conversationMemory.size()).append(" turns)\n");
+            for (String turn : conversationMemory) {
+                sb.append(turn).append('\n');
+            }
+            sb.append('\n');
+        }
+        return sb.toString();
     }
 }

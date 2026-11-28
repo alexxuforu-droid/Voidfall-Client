@@ -1,7 +1,7 @@
 # Portable zip artifact: dist\VoidfallLauncher.exe + loader libs + icon,
 # zipped for the no-installer crowd. ASCII only.
 $ErrorActionPreference = "Stop"
-$root = "Z:\Roblox HACKER\Void client"
+$root = Split-Path -Parent $PSScriptRoot
 $dist = "$root\dist"
 $stage = "$dist\portable-stage\Voidfall"
 

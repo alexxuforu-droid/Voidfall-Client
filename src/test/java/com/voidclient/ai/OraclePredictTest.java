@@ -85,12 +85,12 @@ class OraclePredictTest {
             "the orchestrator dispatches PREDICT");
         assertTrue(orch.contains("Too far to predict reliably"),
             "the refusal phrasing from the plan's risk note");
-        assertTrue(orch.contains("PredictiveOracle.predict("),
-            "dispatch routes through the oracle");
+        assertTrue(orch.contains("PredictiveOracle.predictEnriched("),
+            "dispatch routes through the oracle (P3.6: the predictor-wired enriched path)");
         String builder = Files.readString(Path.of(
             "src/main/java/com/voidclient/ai/LlmPromptBuilder.java"));
-        assertTrue(builder.contains("\\\"action\\\":\\\"PREDICT\\\""),
-            "the system prompt documents the new action");
+        assertTrue(builder.contains("18. PREDICT {predict_query,radius:1-5}"),
+            "the system prompt documents the new action (P2.7 compressed line)");
         assertTrue(builder.contains("max depth 5"),
             "the behavior rules explain the cap");
     }

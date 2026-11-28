@@ -20,4 +20,8 @@ public interface ModuleView {
     default ModuleLifecycle lifecycle() {
         return ModuleLifecycle.from(enabled(), paused(), !dependenciesMet());
     }
+    /** 7.0.0: power for the HUD pips (0 = dormant, 5 = godlike). */
+    default int powerLevel() { return 3; }
+    /** 7.0.0: the anti-detection-capped level actually in effect. */
+    default int effectivePower() { return powerLevel(); }
 }

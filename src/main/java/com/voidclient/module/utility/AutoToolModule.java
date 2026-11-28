@@ -32,7 +32,7 @@ public class AutoToolModule extends Module {
 
     @Override
     protected void registerSettings() {
-        addSetting(ModuleSetting.toggle("enabled", "Enabled", "Toggle auto tool", false));
+        // 7.0.0 P0.1: dead internal "enabled" toggle deleted (never read).
         addSetting(ModuleSetting.toggle("swapBack", "Swap Back", "Return to previous slot after breaking", true));
         addSetting(ModuleSetting.number("swapDelay", "Swap Delay", "Ticks to wait before swapping back", 0, 20, 5));
         addSetting(ModuleSetting.toggle("onlyWhenMining", "Only When Mining", "Only swap when holding attack key", true));
@@ -72,7 +72,6 @@ public class AutoToolModule extends Module {
     public void onTick() {
         var client = MinecraftClient.getInstance();
         if (client.player == null || client.world == null) return;
-        if (!getToggle("enabled")) return;
         if (swapCooldown > 0) { swapCooldown--; return; }
 
         if (getToggle("onlyWhenMining") && !client.options.attackKey.isPressed()) {

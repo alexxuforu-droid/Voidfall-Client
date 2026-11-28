@@ -130,6 +130,15 @@ public class ModuleListUI extends VoidScreen {
         return view == null ? module.hasSettings() : view.hasSettings();
     }
 
+    /**
+     * 5.1.0 VOIDFORGE: every module can now expand — the POWER row is
+     * always present (the old gate kept zero-setting modules permanently
+     * collapsed, which is exactly why the power setting was unfINDABLE).
+     */
+    private boolean canExpand(Module module) {
+        return true;
+    }
+
     // ==================== helpers ====================
 
     /**
@@ -217,7 +226,8 @@ public class ModuleListUI extends VoidScreen {
     private int settingsFullExtra(Module m) {
         ModuleSnapshot view = viewFor(m);
         int count = view == null ? m.getSettings().size() : view.settingCount();
-        return 16 + count * 32;
+        // 5.1.0: +1 row for POWER (always present), +6 for the power bar pad.
+        return 16 + (count + 1) * 32 + 6;
     }
 
     private int settingsRevealExtra(Module m, float step) {
@@ -229,7 +239,7 @@ public class ModuleListUI extends VoidScreen {
         int y = ROWS_TOP - Math.round(scrollCur);
         for (int i = 0; i < index; i++) {
             Module m = modules.get(i);
-            int extra = (i == expandedModuleIndex && hasSettings(m))
+            int extra = (i == expandedModuleIndex && canExpand(m))
                 ? settingsRevealExtra(m, expandStep(i, now)) : 0;
             y += Math.round((cardHeight + cardSpacing) * visPeek(m)) + extra;
         }
@@ -240,7 +250,7 @@ public class ModuleListUI extends VoidScreen {
         int hgt = 0;
         for (int i = 0; i < modules.size(); i++) {
             Module m = modules.get(i);
-            int extra = (i == expandedModuleIndex && hasSettings(m))
+            int extra = (i == expandedModuleIndex && canExpand(m))
                 ? settingsFullExtra(m) : 0;
             hgt += Math.round((cardHeight + cardSpacing) * visPeek(m)) + extra;
         }
@@ -474,7 +484,7 @@ public class ModuleListUI extends VoidScreen {
 
         boolean hover = mouseX >= 30 && mouseX <= 30 + cardWidth
             && mouseY >= yBase && mouseY <= yBase + cardHeight;
-        boolean expanded = index == expandedModuleIndex && hasSettings(module);
+        boolean expanded = index == expandedModuleIndex && canExpand(module);
         // HV05 neighbor parallax — siblings shift 1px away from hovered element (spatial pressure)
         float neighborParallax = 0f;
         if (anyHover && index != hoveredModule) {
@@ -598,8 +608,8 @@ public class ModuleListUI extends VoidScreen {
             VoidRender.drawTooltip(ctx, tooltip, mouseX + 10, mouseY - tooltip.size() * 12);
         }
 
-        // gear
-        if (hasSettings(module)) {
+        // gear — 5.1.0: every module has one now (the POWER row lives inside)
+        if (canExpand(module)) {
             ctx.drawTextWithShadow(tr, Text.of(index == expandedModuleIndex ? "\u00a7c\u2699" : "\u00a77\u2699"),
                 30 + cardWidth - 80, y + 12, VoidRender.withAlpha(VoidRender.TEXT_2, a));
         }
@@ -614,7 +624,8 @@ public class ModuleListUI extends VoidScreen {
         }
 
         // settings panel — M11 4-step unfold / M12 collapse
-        if (step > 0f && hasSettings(module)) {
+        // 5.1.0: expands for every module (POWER row is always present).
+        if (step > 0f && canExpand(module)) {
             renderSettingsPanel(ctx, module, 35, y + cardHeight + 4, cardWidth - 10, step, a);
         }
     }
@@ -685,7 +696,8 @@ public class ModuleListUI extends VoidScreen {
     private void renderSettingsPanel(DrawContext ctx, Module module, int x, int y, int w,
                                      float step, int a) {
         TextRenderer tr = this.textRenderer;
-        int fullH = 8 + module.getSettings().size() * 32 + 8;
+        // 5.1.0: +1 row for POWER (always) — matches settingsFullExtra.
+        int fullH = 8 + (module.getSettings().size() + 1) * 32 + 8 + 6;
         int revH = Math.round(fullH * step);
         if (revH <= 0) return;
         int cut = y + revH;
@@ -744,6 +756,44 @@ public class ModuleListUI extends VoidScreen {
                 }
             }
             sy += 32;
+        }
+
+        // ==================== 5.1.0: THE POWER ROW ====================
+        // Every module gets it. 0-5 stepper; writes Module.setPowerLevel +
+        // persists via VoidConfig.setModulePowerLevel. Shows the effective
+        // (server-capped) level when anti-detection clamps it.
+        if (sy + 16 <= cut) {
+            int controlX = x + w - 120;
+            int controlW = 110;
+
+            ctx.drawTextWithShadow(tr, Text.of("\u00a7f\u00a7lPOWER"),
+                x + 8, sy + 2, VoidRender.TEXT);
+            int p = module.getPowerLevel();
+            int eff = module.getEffectivePowerLevel();
+            String pLabel = eff < p ? p + " (" + eff + " capped)" : String.valueOf(p);
+            // The power bar: 5 segments, filled up to the effective level.
+            for (int i = 0; i < 5; i++) {
+                int segX = controlX + 18 + i * 15;
+                boolean filled = i < eff;
+                boolean isSurge = filled && eff > 3;
+                ctx.fill(segX, sy + 3, segX + 12, sy + 15,
+                    filled
+                        ? VoidRender.withAlpha(isSurge ? VoidRender.ACCENT_HI : VoidRender.ACCENT, 200)
+                        : VoidRender.withAlpha(VoidRender.SURFACE_3, 200));
+            }
+            // Stepper buttons.
+            VoidRender.chamferPanel(ctx, controlX - 4, sy, 22, 18, 3, VoidRender.SURFACE, VoidRender.LINE);
+            ctx.drawCenteredTextWithShadow(tr, Text.of("\u00a7c-"), controlX + 7, sy + 5, VoidRender.TEXT);
+            ctx.drawTextWithShadow(tr, Text.of("\u00a77" + pLabel), controlX - 4 + 30, sy + 5, VoidRender.TEXT_2);
+            VoidRender.chamferPanel(ctx, controlX + controlW - 22, sy, 22, 18, 3, VoidRender.SURFACE, VoidRender.LINE);
+            ctx.drawCenteredTextWithShadow(tr, Text.of("\u00a7a+"), controlX + controlW - 11, sy + 5, VoidRender.TEXT);
+
+            if (savedMouseX >= x && savedMouseX <= x + w && savedMouseY >= sy && savedMouseY <= sy + 16) {
+                VoidRender.drawTooltip(ctx, List.of(
+                    "\u00a7fPower level " + p + " (effective " + eff + ")",
+                    "\u00a77P1 = base · P3 = 2x · P5 = godlike",
+                    "\u00a78/voidfall power " + module.getName().toLowerCase().replace(" ", "_") + " <0-5>"), savedMouseX + 10, savedMouseY - 40);
+            }
         }
     }
 
@@ -807,10 +857,10 @@ public class ModuleListUI extends VoidScreen {
                 return true;
             }
 
-            // expanded settings panel interactions
+            // expanded settings panel interactions — 5.1.0: every module has one
             if (expandedModuleIndex >= 0 && expandedModuleIndex < modules.size()) {
                 Module em = modules.get(expandedModuleIndex);
-                if (hasSettings(em) && handleSettingsClick(em, mouseX, mouseY)) return true;
+                if (canExpand(em) && handleSettingsClick(em, mouseX, mouseY)) return true;
             }
 
             // cards
@@ -818,8 +868,8 @@ public class ModuleListUI extends VoidScreen {
                 Module module = modules.get(hoveredModule);
                 int cardY = rowY(hoveredModule, now);
 
-                // gear — M11/M12 expand toggle
-                if (hasSettings(module)
+                // gear — M11/M12 expand toggle (every module, 5.1.0)
+                if (canExpand(module)
                     && mouseX >= 30 + cardWidth - 90 && mouseX <= 30 + cardWidth - 70
                     && mouseY >= cardY + 8 && mouseY <= cardY + 24) {
                     SoundManager.getInstance().playClick();
@@ -868,7 +918,8 @@ public class ModuleListUI extends VoidScreen {
         int panelX = 35;
         int panelW = cardWidth - 10;
         float step = expandStep(expandedModuleIndex, System.currentTimeMillis());
-        int cut = panelY + Math.round((8 + module.getSettings().size() * 32 + 8) * step);
+        // 5.1.0: +1 POWER row in the height (matches renderSettingsPanel).
+        int cut = panelY + Math.round((8 + (module.getSettings().size() + 1) * 32 + 8 + 6) * step);
         int sy = panelY + 18;
 
         for (ModuleSetting setting : module.getSettings()) {
@@ -937,7 +988,51 @@ public class ModuleListUI extends VoidScreen {
             }
             sy += 32;
         }
+
+        // ==================== 5.1.0: POWER stepper clicks ====================
+        if (sy + 16 <= cut) {
+            int controlX = panelX + panelW - 120;
+            int controlW = 110;
+            // Minus button (left of the power bar).
+            if (mouseX >= controlX - 4 && mouseX <= controlX - 4 + 22 && mouseY >= sy && mouseY <= sy + 18) {
+                setPower(module, module.getPowerLevel() - 1);
+                SoundManager.getInstance().playClick();
+                return true;
+            }
+            // Plus button.
+            if (mouseX >= controlX + controlW - 22 && mouseX <= controlX + controlW && mouseY >= sy && mouseY <= sy + 18) {
+                setPower(module, module.getPowerLevel() + 1);
+                SoundManager.getInstance().playClick();
+                return true;
+            }
+            // Clicking a segment jumps straight to that power level.
+            for (int i = 0; i < 5; i++) {
+                int segX = controlX + 18 + i * 15;
+                if (mouseX >= segX && mouseX <= segX + 12 && mouseY >= sy && mouseY <= sy + 15) {
+                    setPower(module, i + 1);
+                    SoundManager.getInstance().playClick();
+                    return true;
+                }
+            }
+        }
         return false;
+    }
+
+    /** 5.1.0: set + persist a module's power level (0-5). */
+    private void setPower(Module module, int level) {
+        int clamped = Math.max(0, Math.min(5, level));
+        module.setPowerLevel(clamped);
+        try {
+            com.voidclient.config.VoidConfig.getInstance()
+                .setModulePowerLevel(module.getName(), clamped);
+        } catch (Throwable ignored) {}
+        // 6.0.0: the power-dial soundscape — a rising tick per level,
+        // the godlike triad when you pin it at 5.
+        if (clamped >= 5) {
+            SoundManager.getInstance().playGodlike();
+        } else {
+            SoundManager.getInstance().playPowerChange(clamped);
+        }
     }
 
     @Override

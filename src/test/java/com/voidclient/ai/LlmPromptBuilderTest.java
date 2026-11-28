@@ -47,9 +47,10 @@ class LlmPromptBuilderTest {
         // The BLACK_MILK ORACLE rule:
         assertTrue(p.contains("PREDICT runs in-memory what-if simulation (max depth 5)"),
             "the PREDICT rule + cap (ORACLE)");
-        // The action vocabulary incl. the 19th:
-        assertTrue(p.contains("\\\"action\\\":\\\"PREDICT\\\""), "the PREDICT action format");
-        assertTrue(p.contains("\\\"action\\\":\\\"PLAN\\\""), "PLAN chains");
+        // The action vocabulary incl. the 19th — P2.7 compressed one-liner
+        // format (numbered list, not the old escaped-JSON lines):
+        assertTrue(p.contains("18. PREDICT {predict_query,radius:1-5}"), "the PREDICT action format");
+        assertTrue(p.contains("1. PLAN {steps:"), "PLAN chains");
         // The MIRROR fix:
         assertTrue(p.contains("[H]        Toggle HUD"), "the real HUD keybind");
         assertFalse(p.contains("[V]        Toggle HUD"), "no stale unbound key");

@@ -1,7 +1,7 @@
 # UI smoke: launch the real launcher window, screenshot each view, kill.
 # ASCII only. Usage: powershell -File scripts\ui-smoke.ps1
 $ErrorActionPreference = "Continue"
-$root = "Z:\Roblox HACKER\Void client"
+$root = Split-Path -Parent $PSScriptRoot
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 

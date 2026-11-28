@@ -2,8 +2,10 @@
 # evidence, capture logs, kill the process tree, verify tasklist clean.
 # ASCII only. Usage: powershell -File scripts\e2e-launch-full.ps1
 $ErrorActionPreference = "Continue"
-$root = "Z:\Roblox HACKER\Void client"
+$root = Split-Path -Parent $PSScriptRoot
 $lockPath = "$root\launcher-data\launcher.lock"
+$javaExe = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME "bin\java.exe" } else { (Get-Command java -ErrorAction SilentlyContinue).Source }
+if (-not $javaExe) { Write-Output "FATAL: java not found - set JAVA_HOME or put java on PATH"; exit 1 }
 
 Remove-Item $lockPath -Force -ErrorAction SilentlyContinue
 $proc = Start-Process "$root\VoidfallLauncher.exe" -WorkingDirectory $root -PassThru
@@ -17,7 +19,7 @@ Write-Output "launcher pid: $($proc.Id)  port: $port"
 
 # configure java + ram
 $settings = @{
-    java = "C:/Program Files/Eclipse Adoptium/jdk-21.0.9.10-hotspot/bin/java.exe"
+    java = $javaExe
     ramMB = 4096
 } | ConvertTo-Json
 $r = Invoke-WebRequest -Uri "$base/api/settings" -Method POST -Body $settings -ContentType "application/json" -UseBasicParsing -TimeoutSec 10
